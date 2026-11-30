@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { authorizeExtensionDailyIdeas, checkExtensionDailyIdeas, readExtensionDailyIdeas, validExtensionReadRef } from '@/lib/extension-daily-ideas-native-authorization';
 export const dynamic = 'force-dynamic';
 export const maxDuration = 30;
-export async function GET(request: Request) {
+async function nativeGET(request: Request) {
   const startedAt=Date.now(),deadline=performance.now()+25_000,signal=request.signal;
   const names=['authorization','x-ytv-read-ref','x-ytv-view-ref','x-ytv-language','x-ytv-requested-date'],headers=new Map(names.map(name=>[name,request.headers.get(name)]));
   const captured={signal,headers:{get:(name:string)=>headers.get(name.toLowerCase())??null}} as Request;
@@ -31,4 +31,13 @@ export async function GET(request: Request) {
     check(); const response = json(result); check(); return response;
   } catch { return json({ error:'daily_ideas_unconfirmed',code:'daily_ideas_unconfirmed', readRef }, 503); }
   finally { clearTimeout(timer); signal.removeEventListener('abort', retire); }
+}
+
+export async function GET(request: Request) {
+  // Extensión publicada (v2.11.1) sin cabeceras nuevas → handler anterior. Ver lib/extension-legacy/detect.ts
+  if (!request.headers.has('idempotency-key') && !request.headers.has('x-ytv-read-ref')) {
+    const legacy = await import('@/lib/extension-legacy/daily-ideas');
+    return legacy.GET(request as Parameters<typeof legacy.GET>[0]);
+  }
+  return nativeGET(request);
 }

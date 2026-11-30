@@ -7,7 +7,7 @@ export const maxDuration = 60;
 
 // GET — cuenta de tests activos, para pintar "N/M activos" en el panel de la
 // extensión sin traer los 20 registros completos que sí devuelve la ruta web.
-export async function GET(request: Request) {
+async function nativeGET(request: Request) {
   const deadline = performance.now() + 25000;
   let retired = false, rejectWait!: (error: Error) => void, nativeCheck: (() => void) | undefined;
   const stopped = new Promise<never>((_, reject) => { rejectWait = reject; });
@@ -39,7 +39,7 @@ export async function GET(request: Request) {
   finally { clearTimeout(timer); request.signal.removeEventListener('abort', retire); }
 }
 
-export async function POST(request: NextRequest) {
+async function nativePOST(request: NextRequest) {
   const deadline = performance.now() + 55000;
   let retired = false, rejectWait!: (error: Error) => void, nativeCheck: (() => void) | undefined;
   const stopped = new Promise<never>((_, reject) => { rejectWait = reject; }); void stopped.catch(() => {});
@@ -73,4 +73,22 @@ export async function POST(request: NextRequest) {
     check(); return response;
   } catch { return json({ error: 'ab_creation_unconfirmed' }, 503); }
   finally { clearTimeout(timer); request.signal.removeEventListener('abort', retire); }
+}
+
+export async function GET(request: Request) {
+  // Extensión publicada (v2.11.1) sin cabeceras nuevas → handler anterior. Ver lib/extension-legacy/detect.ts
+  if (!request.headers.has('idempotency-key') && !request.headers.has('x-ytv-read-ref')) {
+    const legacy = await import('@/lib/extension-legacy/ab-test');
+    return legacy.GET(request as Parameters<typeof legacy.GET>[0]);
+  }
+  return nativeGET(request);
+}
+
+export async function POST(request: Request) {
+  // Extensión publicada (v2.11.1) sin cabeceras nuevas → handler anterior. Ver lib/extension-legacy/detect.ts
+  if (!request.headers.has('idempotency-key') && !request.headers.has('x-ytv-read-ref')) {
+    const legacy = await import('@/lib/extension-legacy/ab-test');
+    return legacy.POST(request as Parameters<typeof legacy.POST>[0]);
+  }
+  return nativePOST(request as Parameters<typeof nativePOST>[0]);
 }

@@ -3,7 +3,7 @@ import { authorizeNativeExtensionPassword, mintNativeExtensionToken, checkNative
 import { rateLimitRequest } from '@/lib/rate-limit-db';
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
-export async function POST(request: Request) {
+async function nativePOST(request: Request) {
   const deadline = performance.now() + 55_000;
   let retired = false, rejectWait!: (error: Error) => void;
   let nativeCheck: (() => void) | undefined;
@@ -32,4 +32,13 @@ export async function POST(request: Request) {
     check(); const response = json(result); check(); return response;
   } catch { return json({ code: 'extension_login_unconfirmed' }, 503); }
   finally { clearTimeout(timer); request.signal.removeEventListener('abort', retire); }
+}
+
+export async function POST(request: Request) {
+  // Extensión publicada (v2.11.1) sin cabeceras nuevas → handler anterior. Ver lib/extension-legacy/detect.ts
+  if (!request.headers.has('idempotency-key') && !request.headers.has('x-ytv-read-ref')) {
+    const legacy = await import('@/lib/extension-legacy/login');
+    return legacy.POST(request as Parameters<typeof legacy.POST>[0]);
+  }
+  return nativePOST(request);
 }

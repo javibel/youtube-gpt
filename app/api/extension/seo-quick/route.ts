@@ -4,7 +4,7 @@ import { readSeoYoutubeVideo, readSeoInputBody } from '@/lib/extension-seo-youtu
 import { scoreExtensionVideo } from '@/lib/extension-seo-score';
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
-export async function POST(request: Request) {
+async function nativePOST(request: Request) {
   const deadline = performance.now() + 55_000, transport = new AbortController();
   let retired = false, rejectWait!: (e: Error) => void, nativeCheck: (() => void) | undefined;
   const stopped = new Promise<never>((_, reject) => { rejectWait = reject; }); void stopped.catch(() => {});
@@ -35,4 +35,13 @@ export async function POST(request: Request) {
     check(); return response;
   } catch { return json({ code: 'seo_unconfirmed', operationKey: key }, 503); }
   finally { clearTimeout(timer); request.signal.removeEventListener('abort', retire); }
+}
+
+export async function POST(request: Request) {
+  // Extensión publicada (v2.11.1) sin cabeceras nuevas → handler anterior. Ver lib/extension-legacy/detect.ts
+  if (!request.headers.has('idempotency-key') && !request.headers.has('x-ytv-read-ref')) {
+    const legacy = await import('@/lib/extension-legacy/seo-quick');
+    return legacy.POST(request as Parameters<typeof legacy.POST>[0]);
+  }
+  return nativePOST(request);
 }

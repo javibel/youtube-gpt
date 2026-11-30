@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { authorizeExtensionMe, checkExtensionMe, readExtensionMe, validExtensionReadRef } from '@/lib/extension-me-native-authorization';
 export const dynamic = 'force-dynamic';
 export const maxDuration = 30;
-export async function GET(request: Request) {
+async function nativeGET(request: Request) {
   const deadline = performance.now() + 25_000;
   let retired = false, rejectWait!: (error: Error) => void;
   let nativeCheck: (() => void) | undefined;
@@ -28,4 +28,13 @@ export async function GET(request: Request) {
     check(); const response = json(result); check(); return response;
   } catch { return json({ code: 'extension_identity_unconfirmed', readRef }, 503); }
   finally { clearTimeout(timer); request.signal.removeEventListener('abort', retire); }
+}
+
+export async function GET(request: Request) {
+  // Extensión publicada (v2.11.1) sin cabeceras nuevas → handler anterior. Ver lib/extension-legacy/detect.ts
+  if (!request.headers.has('idempotency-key') && !request.headers.has('x-ytv-read-ref')) {
+    const legacy = await import('@/lib/extension-legacy/me');
+    return legacy.GET(request as Parameters<typeof legacy.GET>[0]);
+  }
+  return nativeGET(request);
 }
