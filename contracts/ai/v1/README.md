@@ -58,6 +58,16 @@ be reconciled, never retried automatically. A claim reserves the right to send;
 it is not evidence that a provider actually received the request. Failure after
 claiming can conservatively leave a consumed claim without any provider call.
 
+Operating web stores opt into `requireDispatchClaim`: admission persists a
+versioned deadline in `runs.usage.reservationLease` and `task-runner.run` claims
+dispatch before executing. `releaseExpiredUndispatched({budgetId})` settles at
+zero only expired versioned leases without a dispatch receipt or saved result.
+It locks reservations before runs, skips busy rows, and commits up to 100 rows
+per call. Web readiness and each authorized task invoke it before headroom
+checks. Normal reconciliation replaces the temporary lease with usage evidence.
+Legacy NULL dispatch receipts, dispatched timeouts and unknown costs are never
+proof of free execution; these holds require original provider cost evidence.
+
 `task-runner.runClaimed` is the opt-in execution path for a request admitted
 before it was queued. It uses `claimDispatch` to recover the pinned snapshot
 and remaining deadline, then runs that snapshot and reconciles the result.

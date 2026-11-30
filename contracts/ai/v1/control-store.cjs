@@ -19,7 +19,8 @@ function sqlForControlSchema(schema,sql){
 const headLock=tx=>tx.query("SELECT 1 AS locked FROM pg_advisory_xact_lock(hashtext('__ytv_control__:active'))");
 function createControlStore(database,registry,options={}){
  if(!['reader','activator','executor'].includes(database.role)||typeof database.transaction!=='function')fail('configuration','A role-bound database adapter is required');
- if(!options||typeof options!=='object'||Array.isArray(options)||Object.keys(options).some(k=>k!=='validateAdmission')||options.validateAdmission!==undefined&&typeof options.validateAdmission!=='function')fail('configuration','Original admission restriction required');
+ if(!options||typeof options!=='object'||Array.isArray(options)||Object.keys(options).some(k=>!['validateAdmission','requireDispatchClaim'].includes(k))||options.validateAdmission!==undefined&&typeof options.validateAdmission!=='function'||options.requireDispatchClaim!==undefined&&typeof options.requireDispatchClaim!=='boolean')fail('configuration','Original admission restriction required');
+ const requireDispatchClaim=options.requireDispatchClaim===true;
  const validateAdmission=options.validateAdmission;
  const restrict=(taskType,snapshot,budgetId,executor)=>{if(validateAdmission&&validateAdmission(immutable({taskType,snapshot,budgetId,executor}))!==true)fail('permissions','Admission is outside the configured operating scope');};
  const nativeDescriptor=Object.getOwnPropertyDescriptor(database,'transactionOriginal');
@@ -131,8 +132,11 @@ function createControlStore(database,registry,options={}){
     const reserved=await tx.query('UPDATE __ytv_control__.budgets SET reserved_micros=reserved_micros+$2 WHERE budget_id=$1 AND NOT blocked AND reserved_micros+settled_micros+$2<=limit_micros RETURNING budget_id',[budgetId,request.budget.maxCostMicros]);
     if(reserved.length!==1)fail('quota','Insufficient unreserved budget');
     await tx.query("INSERT INTO __ytv_control__.runs(run_id,request_id,task_type,idempotency_key,request_fingerprint,revision,snapshot,agent_id,status) VALUES($1,$2,$3,$4,$5,$6,$7::jsonb,$8,'running')",[runId,requestId,request.taskType,request.idempotencyKey??null,fingerprint,cfg.revision,JSON.stringify(snapshot),agentId??null]);
+    // Opt-in web protocol: older direct runs have no dispatch receipt, so NULL
+    // alone is never evidence of non-execution. Persist the original deadline.
+    if(requireDispatchClaim)await tx.query('UPDATE __ytv_control__.runs SET usage=$2::jsonb WHERE run_id=$1',[runId,JSON.stringify({reservationLease:{version:1,deadlineMs:request.budget.deadlineMs}})]);
     await tx.query("INSERT INTO __ytv_control__.reservations(run_id,budget_id,amount_micros,state) VALUES($1,$2,$3,'reserved')",[runId,budgetId,request.budget.maxCostMicros]);
-    return {runId,snapshot,status:'running',replay:false};
+    return {runId,snapshot,status:'running',replay:false,...(requireDispatchClaim?{requiresDispatchClaim:true}:{})};
    });
   },
   // A retained, settled result may be read without admitting or dispatching a
@@ -170,6 +174,38 @@ function createControlStore(database,registry,options={}){
       ||stable(normalized)!==stable(result))fail('uncertain','Retained result unavailable');
     return {runId,snapshot:immutable(saved.snapshot),status:saved.status,replay:true,
      result:immutable(result),accounting:{state:'settled',replay:true}};
+   });
+  },
+  async releaseExpiredUndispatched({budgetId}={}){
+   requireRole('executor');
+   if(typeof budgetId!=='string'||!budgetId)fail('invalid_format','Budget identity required');
+   // Committed separately from admission: a subsequent quota/dispatch rejection
+   // must not roll back cleanup. Claim/reconcile/sweep all lock reservation first.
+   return database.transaction(async tx=>{
+    const expired=`r.status='running' AND r.dispatch_digest IS NULL AND r.dispatched_at IS NULL
+     AND r.usage->'reservationLease'->'version'='1'::jsonb
+     AND CASE WHEN jsonb_typeof(r.usage->'reservationLease'->'deadlineMs')='number'
+      AND (r.usage->'reservationLease'->>'deadlineMs') ~ '^[0-9]{1,10}$'
+      THEN (r.usage->'reservationLease'->>'deadlineMs')::bigint BETWEEN 1 AND 2147483647
+       AND r.created_at + ((r.usage->'reservationLease'->>'deadlineMs')::bigint * interval '1 millisecond') <= clock_timestamp()
+      ELSE false END
+     AND NOT EXISTS (SELECT 1 FROM __ytv_control__.results o WHERE o.run_id=r.run_id)`;
+    const candidates=await tx.query(`SELECT q.run_id FROM __ytv_control__.reservations q JOIN __ytv_control__.runs r USING(run_id)
+     WHERE q.budget_id=$1 AND q.state='reserved' AND ${expired}
+     ORDER BY q.run_id LIMIT 100 FOR UPDATE OF q SKIP LOCKED`,[budgetId]);
+    let releasedMicros=0,released=0;
+    for(const candidate of candidates){
+     const run=(await tx.query(`SELECT r.run_id FROM __ytv_control__.runs r WHERE r.run_id=$1 AND ${expired} FOR UPDATE OF r`,[candidate.run_id]))[0];
+     if(!run)continue;
+     const q=(await tx.query('SELECT amount_micros FROM __ytv_control__.reservations WHERE run_id=$1',[run.run_id]))[0];
+     const b=(await tx.query('SELECT currency FROM __ytv_control__.budgets WHERE budget_id=$1',[budgetId]))[0];
+     const usage={costMicros:0,currency:b.currency,priceVersion:'not-dispatched-v1',estimated:false};
+     await tx.query('UPDATE __ytv_control__.budgets SET reserved_micros=reserved_micros-$2 WHERE budget_id=$1',[budgetId,q.amount_micros]);
+     await tx.query("UPDATE __ytv_control__.reservations SET state='settled',actual_micros=0 WHERE run_id=$1",[run.run_id]);
+     await tx.query("UPDATE __ytv_control__.runs SET status='cancelled',usage=$2::jsonb,finished_at=clock_timestamp() WHERE run_id=$1",[run.run_id,JSON.stringify(usage)]);
+     released++;releasedMicros+=Number(q.amount_micros);
+    }
+    return {released,releasedMicros};
    });
   },
   async claimDispatch(rawRequest,{runId,budgetId,agentId,principalId,executor='ai',dispatchDigest}={}){
