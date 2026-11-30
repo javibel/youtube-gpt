@@ -1,7 +1,7 @@
 'use strict';
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict'),{randomUUID}=require('node:crypto');
 const {createFilePolicy}=require('./runtime-file-policy.cjs');
-const parent=path.resolve(__dirname,'../../../migration-file-fixtures');fs.mkdirSync(parent,{recursive:true});
+const parent=path.resolve(__dirname,'fixtures/runtime-file-policy');fs.mkdirSync(parent,{recursive:true});
 const root=path.join(parent,randomUUID()),writable=path.join(root,'writable'),blocked=path.join(root,'operational-fixture');
 fs.mkdirSync(root);fs.mkdirSync(writable);fs.mkdirSync(blocked);
 let count=0;function test(fn){fn();count++;}

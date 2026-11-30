@@ -1,0 +1,25 @@
+{
+  "format": "Unmodified public git sources; UTF-8 with LF line endings. The .txt suffix excludes historical code from application compilation.",
+  "files": {
+    "comments.ts.txt": {
+      "commit": "e6d49934694a44e5b9ee446eba25f65468635d5e",
+      "source": "app/api/extension/comments/route.ts",
+      "sha256": "77918610bdd2c9d0fda0a1a01bddb8c1cfb413ac435d54e8a4e44028d76180dc"
+    },
+    "keywords.ts.txt": {
+      "commit": "1600ccb6606962972b9820ad1756af5a62f669e6",
+      "source": "app/api/research/keywords/route.ts",
+      "sha256": "6cb9c391e8dc6e6d56c9e257574d48e962c955053f8f740ecb1d03682bdb4739"
+    },
+    "signout.ts.txt": {
+      "commit": "3c2310f73200e029825acb36b868f4a11e6d1864",
+      "source": "lib/signout-client.ts",
+      "sha256": "87f6278a9de359e28c3810fc3435e81bcbddcdaf16a39ce6c3626d0f76e1bc30"
+    },
+    "totp.ts.txt": {
+      "commit": "3c2310f73200e029825acb36b868f4a11e6d1864",
+      "source": "lib/totp-client-command.ts",
+      "sha256": "b7b6b6feb55de91342c3c27071a492719f6e483de3418a1509e0381dc6fa36ed"
+    }
+  }
+}

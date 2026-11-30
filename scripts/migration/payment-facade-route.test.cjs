@@ -3,9 +3,8 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('n
 const Module=require('node:module'),ts=require('typescript');
 const {validate}=require('./isolation.cjs');
 const runtime=require('./payment-fixtures.cjs');
-const repo=path.resolve(__dirname,'../..'),root=path.dirname(repo);
-const config=JSON.parse(fs.readFileSync(path.join(root,'migration-config.json'),'utf8'));
-const context={root,operationalRoots:['C:/Users/jimen/youtube-gpt/youtube-gpt','C:/Users/jimen/youtube-gpt/local-agent']};
+const repo=path.resolve(__dirname,'../..');
+const {config, context} = require('./offline-isolation-fixture.cjs')();
 validate(config,{...context,environment:process.env});
 function compile(relative){
  const file=path.join(repo,relative),entry=new Module(file,module);

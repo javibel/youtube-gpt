@@ -4,7 +4,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('n
 const {deferred,flush}=require('./chat-widget-harness.cjs');
 const reply=(data,status=200)=>Response.json(data,{status});
 const deferredBody=held=>new Response(new ReadableStream({async pull(c){c.enqueue(new TextEncoder().encode(JSON.stringify(await held.promise)));c.close();}},{highWaterMark:0}),{headers:{'content-type':'application/json'}});
-const root=path.resolve(__dirname,'../..'),parentRoot=path.resolve(root,'../../outputs/inventario-v1.1/session-cookie-writer-candidate-2026-10-13/parent');
+const root=path.resolve(__dirname,'../..'),parentRoot=path.join(__dirname,'fixtures/historical');
 const owner={id:'fixture-one',email:'fixture-one@example.invalid',authSessionRef:'fixture-session-one'},context={};
 function fixture({parent=false}={}){
  const cache=new Map(),requests=[],timers=new Map(),control={},active={totp:true,signout:true};let serial=0,now=0;
@@ -16,7 +16,7 @@ function fixture({parent=false}={}){
   if(url==='/api/auth/session')return control.session?control.session(request):reply(cleared);
   return control.signout?control.signout(request):reply({url:'http://127.0.0.1:4300/'});
  }};
- function load(name){if(cache.has(name))return cache.get(name);const file=parent&&['lib/signout-client.ts','lib/totp-client-command.ts'].includes(name)?path.join(parentRoot,name):path.join(root,name),entry={exports:{}};
+ function load(name){if(cache.has(name))return cache.get(name);const file=parent&&['lib/signout-client.ts','lib/totp-client-command.ts'].includes(name)?path.join(parentRoot,name==='lib/signout-client.ts'?'signout.ts.txt':'totp.ts.txt'):path.join(root,name),entry={exports:{}};
   vm.runInNewContext(ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText,{module:entry,exports:entry.exports,require:id=>{assert.ok(id.startsWith('@/lib/'));return load(id.slice(2)+'.ts');},...globals});cache.set(name,entry.exports);return entry.exports;}
  const totp=load('lib/totp-client-command.ts'),signout=load('lib/signout-client.ts'),lane=load('lib/session-cookie-writer.ts');
  const start=kind=>kind==='totp'?totp.beginTotp(owner,context,'123456',()=>active.totp):signout.beginSignout({userId:owner.id,email:owner.email,authSessionRef:owner.authSessionRef},'http://127.0.0.1:4300',context,()=>active.signout);
