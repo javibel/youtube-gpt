@@ -796,99 +796,99 @@
   },
   "budgetBindings": {
     "brand.gmail-reply": [
-      "ytv-operating-models:2026-11"
+      "ytv-operating-models:2026-12"
     ],
     "brand.image-generation": [],
     "brand.image-prompt": [
-      "ytv-operating-models:2026-11"
+      "ytv-operating-models:2026-12"
     ],
     "brand.social-post": [
-      "ytv-operating-models:2026-11"
+      "ytv-operating-models:2026-12"
     ],
     "brand.youtube-reply": [
-      "ytv-operating-models:2026-11"
+      "ytv-operating-models:2026-12"
     ],
     "calendar.suggestions": [
-      "ytv-operating-models:2026-11"
+      "ytv-operating-models:2026-12"
     ],
     "channel.coach": [
-      "ytv-operating-models:2026-11"
+      "ytv-operating-models:2026-12"
     ],
     "content.bulk-generate": [
-      "ytv-operating-models:2026-11"
+      "ytv-operating-models:2026-12"
     ],
     "content.generate": [
-      "ytv-operating-models:2026-11"
+      "ytv-operating-models:2026-12"
     ],
     "content.storyboard": [
-      "ytv-operating-models:2026-11"
+      "ytv-operating-models:2026-12"
     ],
     "creator.daily-ideas": [
-      "ytv-operating-models:2026-11"
+      "ytv-operating-models:2026-12"
     ],
     "creator.trend-alerts": [
-      "ytv-operating-models:2026-11"
+      "ytv-operating-models:2026-12"
     ],
     "public.seo-tip": [
-      "ytv-operating-models:2026-11"
+      "ytv-operating-models:2026-12"
     ],
     "public.thumbnail-review": [
-      "ytv-operating-models:2026-11"
+      "ytv-operating-models:2026-12"
     ],
     "site.daily-tip": [
-      "ytv-operating-models:2026-11"
+      "ytv-operating-models:2026-12"
     ],
     "support.chat": [
-      "ytv-operating-models:2026-11"
+      "ytv-operating-models:2026-12"
     ],
     "thumbnail.background-prompt": [
-      "ytv-operating-models:2026-11"
+      "ytv-operating-models:2026-12"
     ],
     "thumbnail.image-prompt": [
-      "ytv-operating-models:2026-11"
+      "ytv-operating-models:2026-12"
     ],
     "youtube.ab-title-suggestions": [
-      "ytv-operating-models:2026-11"
+      "ytv-operating-models:2026-12"
     ],
     "youtube.analytics-insight": [
-      "ytv-operating-models:2026-11"
+      "ytv-operating-models:2026-12"
     ],
     "youtube.audit-summary": [
-      "ytv-operating-models:2026-11"
+      "ytv-operating-models:2026-12"
     ],
     "youtube.best-time-tip": [
-      "ytv-operating-models:2026-11"
+      "ytv-operating-models:2026-12"
     ],
     "youtube.competitor-opportunities": [
-      "ytv-operating-models:2026-11"
+      "ytv-operating-models:2026-12"
     ],
     "youtube.optimization-tip": [
-      "ytv-operating-models:2026-11"
+      "ytv-operating-models:2026-12"
     ],
     "youtube.performance-prediction": [
-      "ytv-operating-models:2026-11"
+      "ytv-operating-models:2026-12"
     ],
     "youtube.retention-insights": [
-      "ytv-operating-models:2026-11"
+      "ytv-operating-models:2026-12"
     ],
     "youtube.revenue-insights": [
-      "ytv-operating-models:2026-11"
+      "ytv-operating-models:2026-12"
     ],
     "youtube.seo-tip": [
-      "ytv-operating-models:2026-11"
+      "ytv-operating-models:2026-12"
     ],
     "youtube.subscribers-insights": [
-      "ytv-operating-models:2026-11"
+      "ytv-operating-models:2026-12"
     ],
     "youtube.thumbnail-preview": [
-      "ytv-operating-models:2026-11"
+      "ytv-operating-models:2026-12"
     ],
     "youtube.thumbnail-review": [
-      "ytv-operating-models:2026-11"
+      "ytv-operating-models:2026-12"
     ]
   },
   "operatingBudget": {
-    "budgetId": "ytv-operating-models:2026-11",
+    "budgetId": "ytv-operating-models:2026-12",
     "currency": "USD",
     "monthlyLimitMicros": 30000000,
     "dailyLimitMicros": 3000000,

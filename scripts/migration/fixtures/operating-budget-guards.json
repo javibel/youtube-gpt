@@ -1,0 +1,66 @@
+[
+  {
+    "name": "ytv_operating_model_budget_row_v1",
+    "table": "budgets",
+    "fn": "guard_operating_model_budget_row_v1",
+    "functionSchema": "ytv_ai_v1",
+    "type": 23,
+    "enabled": "O",
+    "internal": false,
+    "conditional": false,
+    "deferrable": false,
+    "securityDefiner": false,
+    "config": [
+      "search_path=pg_catalog"
+    ],
+    "args": 0,
+    "returnsTrigger": true,
+    "language": "plpgsql",
+    "body": "\nBEGIN\n IF TG_OP='UPDATE' AND OLD.budget_id LIKE 'ytv-operating-models:%' AND NEW.budget_id IS DISTINCT FROM OLD.budget_id THEN\n  RAISE EXCEPTION 'Original operating budget identity is immutable' USING ERRCODE='P0B01';\n END IF;\n IF NEW.budget_id NOT LIKE 'ytv-operating-models:%' THEN RETURN NEW; END IF;\n IF NEW.budget_id !~ '^ytv-operating-models:[0-9]{4}-(0[1-9]|1[0-2])$'\n  OR NEW.currency<>'USD' OR NEW.limit_micros>30000000 THEN\n  RAISE EXCEPTION 'Operating budget differs from approved USD monthly cap' USING ERRCODE='P0B01';\n END IF;\n RETURN NEW;\nEND ",
+    "columns": []
+  },
+  {
+    "name": "ytv_operating_model_reservation_v1",
+    "table": "reservations",
+    "fn": "guard_operating_model_reservation_v1",
+    "functionSchema": "ytv_ai_v1",
+    "type": 23,
+    "enabled": "O",
+    "internal": false,
+    "conditional": false,
+    "deferrable": false,
+    "securityDefiner": false,
+    "config": [
+      "search_path=pg_catalog"
+    ],
+    "args": 0,
+    "returnsTrigger": true,
+    "language": "plpgsql",
+    "body": "\nDECLARE\n native_now timestamptz; admission_time timestamptz; day_start timestamptz;\n day_end timestamptz; encumbered numeric; approved ytv_ai_v1.budgets%ROWTYPE;\nBEGIN\n IF TG_OP='UPDATE' AND OLD.budget_id LIKE 'ytv-operating-models:%' THEN\n  IF NEW.run_id IS DISTINCT FROM OLD.run_id OR NEW.budget_id IS DISTINCT FROM OLD.budget_id\n   OR NEW.amount_micros IS DISTINCT FROM OLD.amount_micros THEN\n   RAISE EXCEPTION 'Original operating reservation terms are immutable' USING ERRCODE='P0B01';\n  END IF;\n END IF;\n IF NEW.budget_id NOT LIKE 'ytv-operating-models:%' THEN RETURN NEW; END IF;\n IF TG_OP='UPDATE' THEN\n  IF NEW.state='settled' AND (NEW.actual_micros IS NULL OR NEW.actual_micros>NEW.amount_micros) THEN\n   RAISE EXCEPTION 'Operating settlement exceeds its original reservation' USING ERRCODE='P0B01';\n  END IF;\n  RETURN NEW;\n END IF;\n -- Every original control-store admission first updates this same monthly row.\n -- This lock is held through the daily check and the original transaction.\n SELECT * INTO STRICT approved FROM ytv_ai_v1.budgets WHERE budget_id=NEW.budget_id FOR UPDATE;\n native_now:=clock_timestamp();\n IF approved.currency<>'USD' OR approved.limit_micros>30000000 OR approved.blocked\n  OR NEW.budget_id<>('ytv-operating-models:'||to_char(native_now AT TIME ZONE 'Europe/Madrid','YYYY-MM'))\n  OR NEW.state<>'reserved' OR NEW.actual_micros IS NOT NULL OR NEW.amount_micros>3000000 THEN\n  RAISE EXCEPTION 'Operating admission does not match the current approved period' USING ERRCODE='P0B01';\n END IF;\n SELECT created_at INTO STRICT admission_time FROM ytv_ai_v1.runs WHERE run_id=NEW.run_id;\n day_start:=(date_trunc('day',native_now AT TIME ZONE 'Europe/Madrid') AT TIME ZONE 'Europe/Madrid');\n day_end:=((date_trunc('day',native_now AT TIME ZONE 'Europe/Madrid')+interval '1 day') AT TIME ZONE 'Europe/Madrid');\n IF admission_time<day_start OR admission_time>=day_end OR admission_time>native_now THEN\n  RAISE EXCEPTION 'Original operating admission time is outside the current day' USING ERRCODE='P0B01';\n END IF;\n SELECT coalesce(sum(CASE WHEN q.state='settled' THEN q.actual_micros ELSE q.amount_micros END),0)\n INTO encumbered FROM ytv_ai_v1.reservations q JOIN ytv_ai_v1.runs r USING(run_id)\n WHERE q.budget_id=NEW.budget_id AND r.created_at>=day_start AND r.created_at<day_end;\n IF encumbered+NEW.amount_micros>3000000 THEN\n  RAISE EXCEPTION 'Operating daily reservation cap reached' USING ERRCODE='P0B01';\n END IF;\n RETURN NEW;\nEND ",
+    "columns": []
+  },
+  {
+    "name": "ytv_operating_model_dispatch_v1",
+    "table": "runs",
+    "fn": "guard_operating_model_dispatch_v1",
+    "functionSchema": "ytv_ai_v1",
+    "type": 19,
+    "enabled": "O",
+    "internal": false,
+    "conditional": false,
+    "deferrable": false,
+    "securityDefiner": false,
+    "config": [
+      "search_path=pg_catalog"
+    ],
+    "args": 0,
+    "returnsTrigger": true,
+    "language": "plpgsql",
+    "body": "\nDECLARE original_budget text; native_now timestamptz;\nBEGIN\n SELECT budget_id INTO original_budget FROM ytv_ai_v1.reservations WHERE run_id=OLD.run_id;\n IF original_budget IS NULL OR original_budget NOT LIKE 'ytv-operating-models:%' THEN RETURN NEW; END IF;\n IF NEW.created_at IS DISTINCT FROM OLD.created_at THEN\n  RAISE EXCEPTION 'Original operating admission time is immutable' USING ERRCODE='P0B01';\n END IF;\n IF OLD.dispatch_digest IS NULL AND NEW.dispatch_digest IS NOT NULL THEN\n  native_now:=clock_timestamp();\n  IF original_budget<>('ytv-operating-models:'||to_char(native_now AT TIME ZONE 'Europe/Madrid','YYYY-MM'))\n   OR (OLD.created_at AT TIME ZONE 'Europe/Madrid')::date<>(native_now AT TIME ZONE 'Europe/Madrid')::date THEN\n   RAISE EXCEPTION 'Operating dispatch left its original calendar period; retain its claim' USING ERRCODE='P0B01';\n  END IF;\n END IF;\n RETURN NEW;\nEND ",
+    "columns": [
+      "created_at",
+      "dispatch_digest",
+      "dispatched_at"
+    ]
+  }
+]
