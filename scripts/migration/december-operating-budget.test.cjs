@@ -97,10 +97,10 @@ test('missing, blocked, wrong-currency and oversized December rows cannot open s
   await assert.rejects(guard.requestMaximum(admission('2026-12',change),scope(guard.taskTypes[0])),{code:'quota'});
  }
 });
-test('daily and monthly headroom still narrow requests and exhausted limits reject them',async()=>{
+test('headroom gates new work while the policy ceiling remains stable and DB guards cap quotes',async()=>{
  const s=scope(guard.taskTypes[0]);
- assert.equal(await guard.requestMaximum(admission('2026-12',{daily_encumbered_micros:'2900000'}),s),100000);
- assert.equal(await guard.requestMaximum(admission('2026-12',{settled_micros:'29950000'}),s),50000);
+ assert.equal(await guard.requestMaximum(admission('2026-12',{daily_encumbered_micros:'2900000'}),s),s.maximumCostMicros);
+ assert.equal(await guard.requestMaximum(admission('2026-12',{settled_micros:'29950000'}),s),s.maximumCostMicros);
  for(const change of [{daily_encumbered_micros:'3000000'},{settled_micros:'30000000'}])await assert.rejects(guard.requestMaximum(admission('2026-12',change),s),{code:'quota'});
 });
 test('24 USD alert integrity is unchanged',async()=>{
@@ -114,6 +114,6 @@ test('tampered SQL guard and writable status view remain denied',async()=>{
 });
 test('previous November operation cannot be rebound to December; same-month retry keeps original ceiling',async()=>{
  const s=scope(guard.taskTypes[0]),previous={run_id:s.runId,request_id:s.requestId,task_type:s.taskType,budget_id:budgetId,amount_micros:'12345'};
- assert.equal(await guard.requestMaximum(admission('2026-12',{},[previous]),s),12345);
+ assert.equal(await guard.requestMaximum(admission('2026-12',{},[previous]),s),s.maximumCostMicros);
  await assert.rejects(guard.requestMaximum(admission('2026-12',{},[{...previous,budget_id:'ytv-operating-models:2026-11'}]),s),{code:'uncertain'});
 });

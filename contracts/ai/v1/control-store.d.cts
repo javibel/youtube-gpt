@@ -1,4 +1,4 @@
-import type { Registry, Configuration, AiRequest, CodingRequest, Snapshot, Usage, Status, Result } from './core.cjs';
+import type { PreparedReservation, Registry, Configuration, AiRequest, CodingRequest, Snapshot, Usage, Status, Result } from './core.cjs';
 export interface Transaction { query(sql: string, parameters?: unknown[]): Promise<Record<string, unknown>[]> }
 export type ControlSchema = 'ytv_ai_test_v1' | 'ytv_ai_v1';
 export interface RoleBoundDatabase {
@@ -7,7 +7,7 @@ export interface RoleBoundDatabase {
   transaction<T>(work: (transaction: Transaction) => Promise<T>): Promise<T>;
   transactionOriginal?<T>(work:(transaction:Transaction)=>Promise<T>,options?:{signal?:AbortSignal}):Readonly<{result:Promise<T>;settled:Promise<void>}>;
 }
-export interface Admission { runId: string; snapshot: Readonly<Snapshot>; status: Status | 'running' | 'uncertain'; replay: boolean; requiresDispatchClaim?: boolean; result?: Readonly<Result>; accounting?: { state: 'settled' | 'uncertain'; replay: boolean } }
+export interface Admission { runId: string; snapshot: Readonly<Snapshot>; status: Status | 'running' | 'uncertain'; replay: boolean; requiresDispatchClaim?: boolean; prepared?: PreparedReservation; result?: Readonly<Result>; accounting?: { state: 'settled' | 'uncertain'; replay: boolean } }
 export interface MetricGroup { providerId: string; revision: string; taskType: string; agentId: string | null; currency: string; runs: number; completed: number; noncompleted: number; unsettled: number; knownCostMicros: string; retainedMicros: string; reportedUnsettledCostMicros: string; heldWithoutCostCount: number; latencySamples: number; latencyP95Ms: number | null }
 export interface ControlStore {
   publish(configuration: Configuration, actor: { actor: string }): Promise<{ revision: string }>;
@@ -16,7 +16,7 @@ export interface ControlStore {
   bindingOriginal(revision:string,options?:{signal?:AbortSignal}):Readonly<{result:Promise<Readonly<{active:Configuration|null;revision:Configuration|null}>>;settled:Promise<void>}>;
   revision(revision: string): Promise<Configuration | null>;
   metrics(interval: { from: string; to: string }): Promise<ReadonlyArray<Readonly<MetricGroup>>>;
-  admit(request: AiRequest | CodingRequest, context: { runId: string; budgetId: string; agentId?: string; principalId?: string; executor?: 'ai' | 'coding' }): Promise<Admission>;
+  admit(request: AiRequest | CodingRequest, context: { runId: string; budgetId: string; agentId?: string; principalId?: string; executor?: 'ai' | 'coding'; signal?: AbortSignal }): Promise<Admission>;
   retrieve(request: AiRequest, context: { runId: string; budgetId: string; agentId?: string; principalId: string; executor?: 'ai' }): Promise<Admission | null>;
   claimDispatch(request: AiRequest | CodingRequest, context: { runId: string; budgetId: string; agentId?: string; principalId?: string; executor?: 'ai' | 'coding'; dispatchDigest: string }): Promise<{ runId: string; snapshot: Readonly<Snapshot>; dispatchDigest: string; remainingDeadlineMs: number }>;
   releaseExpiredUndispatched(context: { budgetId: string }): Promise<{ released: number; releasedMicros: number }>;

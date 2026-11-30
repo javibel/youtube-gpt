@@ -52,13 +52,16 @@ export interface CodingData {
   commands: { argv: string[]; exitCode: number }[];
   validations: { name: string; passed: boolean }[]; pending: string[];
 }
+export interface PreparedReservation { readonly reservationMicros: number }
 export interface Provider {
   providerId: string; adapterVersion: string; enabled: boolean; credentialRef: string;
   models: Record<string, { verified: true; executors: ('ai' | 'coding')[]; capabilities: string[] }>;
+  prepare?(context: { request: Readonly<AiRequest>; snapshot: Readonly<Snapshot>; runId: string; signal?: AbortSignal }): Promise<{ reservationMicros: number; currency: string; interruptionUsage?: Partial<Usage>; execute: Provider['execute'] }>;
   execute(context: { request: Readonly<AiRequest | CodingRequest>; snapshot: Readonly<Snapshot>; runId: string; signal: AbortSignal }): Promise<AdapterResult & { checkpoint?: Checkpoint }>;
 }
 export interface Registry {
-  runPinned(snapshot: Snapshot, request: AiRequest | CodingRequest, context: { runId: string; signal?: AbortSignal }): Promise<Readonly<Result & { checkpoint?: Checkpoint | null }>>;
+  preparePinned(snapshot: Snapshot, request: AiRequest, context: { runId: string; signal?: AbortSignal }): Promise<PreparedReservation | null>;
+  runPinned(snapshot: Snapshot, request: AiRequest | CodingRequest, context: { runId: string; signal?: AbortSignal; prepared?: PreparedReservation }): Promise<Readonly<Result & { checkpoint?: Checkpoint | null }>>;
   register(provider: Provider): void;
   resolve(configuration: Configuration, request: Pick<CommonRequest, 'taskType' | 'requiredCapabilities'>, context?: { agentId?: string; executor?: 'ai' | 'coding' }): Readonly<Snapshot>;
   run(configuration: Configuration, request: AiRequest, context: { runId: string; agentId?: string; signal?: AbortSignal }): Promise<Readonly<Result>>;

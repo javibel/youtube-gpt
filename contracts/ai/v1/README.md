@@ -102,3 +102,35 @@ configuration; original per-task authorization, reservations and dispatch checks
 remain mandatory. The approved cap is 30 USD/calendar month and 3 USD/day, with a
 24 USD observation threshold. Native admission accounts retained uncertain holds.
 
+
+
+### Adapter-sized reservations (web)
+
+An optional provider `prepare` capability returns a bounded reservation amount and
+an execution closure. Admission resolves replay first, pins the selected snapshot,
+then obtains the quote under its existing transaction/head lock before reserving.
+Only token counting is permitted during preparation; generation follows committed
+admission and the one-shot dispatch claim. The opaque in-process receipt binds the
+request, snapshot and run, allows only a shorter remaining deadline, and is consumed
+once. Adapters without this capability retain their existing admission behavior.
+The native Anthropic web owner reuses its counted/context quote without recounting.
+
+The policy ceiling stays separate from reservation size so retries keep the same
+fingerprint. Monthly/daily SQL guards and limits are unchanged. Older operations
+whose fingerprints used a narrowed ceiling may fail replay closed; no historical
+operation is rewritten or re-executed. The December pool starts with this policy.
+A crash loses the in-process receipt: it never authorizes an automatic redispatch.
+
+For this native owner only, cancellation/deadline after admission with no usage
+settles the quoted amount as **estimated**, with a `quote-interruption-v1` price
+suffix. This is conservative accounting, not proof of provider billing or remote
+cancellation; counted quotes for tool responses are estimates, not guaranteed caps.
+Known non-dispatch remains exact zero. Completed usage uses the pinned tariff or a
+`measured-token-upper-bound-v1` charge based on measured tokens, worst cache TTL,
+and permitted searches where counts are missing. Incompatible billing modes,
+unknown fees, incomplete cache counters on cache-enabled requests, invalid usage
+and over-reservation costs still fail closed under the existing SQL guards.
+
+Changes to these public contracts are delivered in this web copy only; installing
+them and equivalent provider preparation/pricing in the separate agent runtime is
+a distinct integration. Web catalog entries for `agent.blog.*` do not execute there.

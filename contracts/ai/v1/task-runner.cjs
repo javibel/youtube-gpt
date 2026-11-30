@@ -10,7 +10,7 @@ function createTaskRunner({store,registry,executor='ai',clock=Date.now}){
   }else if(remaining<=0){
    result=validateResult({status:'failed',error:{code:'deadline',message:'Deadline elapsed before dispatch'},usage:{costMicros:0,currency:request.budget.currency,priceVersion:'not-dispatched-v1',estimated:false}},validated,admission.snapshot,admission.runId);
   }else{
-   try{result=await registry.runPinned(admission.snapshot,{...request,budget:{...request.budget,deadlineMs:remaining}},{runId:admission.runId,signal});}
+   try{result=await registry.runPinned(admission.snapshot,{...request,budget:{...request.budget,deadlineMs:remaining}},{runId:admission.runId,signal,...(admission.prepared?{prepared:admission.prepared}:{})});}
    catch(error){result=validateResult({status:'failed',error:{code:error instanceof ContractError?error.code:'uncertain',message:'Execution could not be normalized'}},validated,admission.snapshot,admission.runId);}
   }
   let accounting;
@@ -22,7 +22,7 @@ function createTaskRunner({store,registry,executor='ai',clock=Date.now}){
   const started=clock();
   const validated=executor==='coding'?require('./coding.cjs').validateCodingRequest(rawRequest):validateRequest(rawRequest);
   const request=executor==='coding'?Object.fromEntries(Object.entries(validated).filter(([key])=>key!=='outputSchema')):validated;
-  const admission=await store.admit(request,{runId,budgetId,agentId,principalId,executor});
+  const admission=await store.admit(request,{runId,budgetId,agentId,principalId,executor,signal});
   if(admission?.replay&&admission.result)return {kind:'result',result:admission.result,accounting:admission.accounting};
   if(admission?.replay)return {kind:'existing-run',runId:admission.runId,status:admission.status,snapshot:admission.snapshot};
   if(admission?.runId!==runId||!admission.snapshot||typeof admission.snapshot!=='object')throw new ContractError('uncertain','Fresh admission receipt does not match the requested execution; reconcile before retrying');

@@ -2,21 +2,21 @@
   "contractVersion": "1.0",
   "normalization": "utf8-lf",
   "files": {
-    "core.cjs": "0d1e2968ef9ef01140fe6c8e195dd082bd65693bf3d47a136875798a1f24d9ed",
-    "core.d.cts": "b2d638d602a81eb47909d8375234b4b9c4116228b827282d4a7fb0562072c9c6",
+    "core.cjs": "418708d1a1bd2e33121a59f55313d6c37fe0834b1c6e13776f1ce3c8015cc828",
+    "core.d.cts": "0969c87e9ba101ba73a6a783df5c8b75d65255e440c7836f826b8d713fe7852c",
     "core.test.cjs": "5162dbd79ab65439a96acb83388f32aa748e9acf1e837746cac5c7cb3408e358",
     "coding.cjs": "c6239a227218a35c8fa68527734df4be936f68a3726c966ae7061a0948fd2359",
     "coding.d.cts": "b9e06e02bc7effb98483b10a4c05cfc1ee0b5260071cd6154ae9438458135978",
     "coding.test.cjs": "15d7d422871fe8a96f27a2319e14043174e6a75dcc9ad0c976ac600f3158f32d",
-    "control-store.cjs": "efa498d0d2fe5fc5529cbf4f77bbca73a49f0b02befb48b0e83107ea69720695",
-    "control-store.d.cts": "6e73de259a76be3ab5e794959c848871cfb914bf0e70e7dd476536b7200d94c1",
+    "control-store.cjs": "42d2576c0d7cd80cd7605f7a68c99a37b74c25b4130b955b82b1b86113bc0ae7",
+    "control-store.d.cts": "b53f850bb739a1ce349f61104ecde16541ca1627f399a2baa6854a5544c37714",
     "control-test.sql": "87fc0398b4ffd3bd9253177b5a3e3f8b05a76233b298afd1cd09937e50186d5f",
     "control-operational.sql": "83c5d7005ce88988565d736e5fdf1587c44fcac6ec5ee5db28f7c7022bc8d5e5",
     "postgres-storage.cjs": "b2b4e2aa5e8e183cca642ce70599faec3e83c21aba6136ce1475f7ef0aac8e17",
     "postgres-storage.d.cts": "9f5624c8e58043f3273865052580de100b90581f010f17915dad966e9157b697",
     "postgres-connections.cjs": "78a3014450680c2cefbefa8e0bff3daa48737a61592ef8583606c3bc529dd6be",
     "postgres-connections.d.cts": "52a2ba8ed37037dd410f33d2c8f66ed2dfbe6c6604f3a1cc190a4c8f28be63fa",
-    "task-runner.cjs": "4888366b588762de10f543929d563e1aefca4143b9e46f0c16abfaa1a36dac5f",
+    "task-runner.cjs": "daf7127323fb94b50eb48a0f41e5b1b51065a0b369214ea2a982da94fa250221",
     "task-runner.d.cts": "41186fcade079cf8ac74109a97c22062f9b68239a980a0cf4497096e7bef4b71",
     "task-runner.test.cjs": "9eed433b665310fa67d6dcfb9c16b76aa100cc0654339fc6b85eff4f60ca0750",
     "build-schemas.cjs": "1d9e47a4822a7c0c2244ca3ecec09a7a8b9a32b5227e3abd3347f3f14a0487d5",
@@ -28,9 +28,9 @@
     "output-schema.schema.json": "6c0cf62a0a766658969582e564aea96527082ab34d555dab9b66bea4aaa9d4b6",
     "compiled-blog.cjs": "5b1c6bd67747d14119dda9ecd8021b4e0b530c2489f0a339a8d1099a95e416ff",
     "compiled-blog.d.cts": "c7233b4c70f984759d152b5fcd99d68736cfcbb7344bf9ab062d6fcdbf4d239b",
-    "operating-budget.cjs": "ac4ed8d506f66e71a1ddee81d4b6be1117c3c30e30700f703c9a9c2a72ce03d9",
+    "operating-budget.cjs": "caba3df4608adff77fe584641a1df080b6922a2baac71207e6a5a88b9d285147",
     "operating-budget.d.cts": "344a47b60daac4e3c2066b954de4ed0cb70ac5525ac4451c95ccd8c6047d24f0",
     "operating-budget.test.cjs": "7ecbba050511d5d2c49b31631207a78e6aa16008c4da2ebd70c89b29b4710e29",
-    "README.md": "9e92157731e2459f876653bee52f4b8af7ef8957dc88085e6c52b30fa52fdcfe"
+    "README.md": "7e8c52a4c6e8ab2adaac884836102a4fe339eeca5f80fdf9a61c666bd7408cd1"
   }
 }

@@ -92,10 +92,11 @@ function validateResult(result,request,snapshot,runId){
 }
 async function executeBounded(execute,context,parentSignal){
   const controller=new AbortController();let timer;let onCancel;let dispatched=false;let stopTimer;
-  const cancelled=()=>({status:'cancelled',error:{code:'cancelled',message:'Cancelled'},...(!dispatched?{usage:{costMicros:0,currency:context.request.budget.currency,priceVersion:'not-dispatched-v1',estimated:false}}:{})});
+  const interruptedUsage=()=>!dispatched?{usage:{costMicros:0,currency:context.request.budget.currency,priceVersion:'not-dispatched-v1',estimated:false}}:context.interruptionUsage?{usage:context.interruptionUsage}:{};
+  const cancelled=()=>({status:'cancelled',error:{code:'cancelled',message:'Cancelled'},...interruptedUsage()});
   if(parentSignal?.aborted)return cancelled();
   const interruption=new Promise(resolve=>{
-    timer=setTimeout(()=>{controller.abort(new ContractError('deadline','Deadline reached'));resolve({status:'failed',error:{code:'deadline',message:'Deadline reached'}});},context.request.budget.deadlineMs);
+    timer=setTimeout(()=>{controller.abort(new ContractError('deadline','Deadline reached'));resolve({status:'failed',error:{code:'deadline',message:'Deadline reached'},...interruptedUsage()});},context.request.budget.deadlineMs);
     onCancel=()=>{controller.abort(new ContractError('cancelled','Cancelled'));resolve(cancelled());};
     parentSignal?.addEventListener('abort',onCancel,{once:true});
   });
@@ -111,10 +112,12 @@ async function executeBounded(execute,context,parentSignal){
   } finally {clearTimeout(timer);clearTimeout(stopTimer);parentSignal?.removeEventListener('abort',onCancel);}
 }
 function createRegistry(){
-  const providers=new Map();
+  const providers=new Map(),preparedRuns=new WeakMap();
+  const preparationKey=(snapshot,request,runId)=>JSON.stringify({snapshot,request:{...request,budget:{...request.budget,deadlineMs:0}},runId});
   return Object.freeze({
     register(definition){
-      only(definition,['providerId','adapterVersion','enabled','credentialRef','models','execute'],'provider');
+      only(definition,['providerId','adapterVersion','enabled','credentialRef','models','execute','prepare'],'provider');
+      if(definition.prepare!==undefined&&typeof definition.prepare!=='function')fail('configuration','Invalid preparation capability');
       if(!text(definition.providerId)||!text(definition.adapterVersion)||typeof definition.enabled!=='boolean'||! /^(test|env|vault):[A-Za-z0-9._-]+$/.test(definition.credentialRef)||!record(definition.models)||typeof definition.execute!=='function')fail('configuration','Invalid provider registration');
       if(providers.has(definition.providerId))fail('configuration','Provider is already registered');
       if(Object.keys(definition.models).length===0)fail('configuration','Provider requires model entries');
@@ -122,7 +125,7 @@ function createRegistry(){
         only(model,['executors','capabilities','verified'],'model');
         if(!text(modelId)||!Array.isArray(model.executors)||model.executors.length===0||model.executors.some(x=>!['ai','coding'].includes(x))||!Array.isArray(model.capabilities)||model.capabilities.some(x=>!text(x))||model.verified!==true)fail('configuration','Models require verified capabilities and executors');
       }
-      const {execute,...metadata}=definition;providers.set(definition.providerId,{metadata:freeze(clone(metadata)),execute});
+      const {execute,prepare,...metadata}=definition;providers.set(definition.providerId,{metadata:freeze(clone(metadata)),execute,prepare});
     },
     resolve(config,request,{agentId,executor='ai'}={}){
       if(!['ai','coding'].includes(executor))fail('configuration','Unknown executor');
@@ -163,7 +166,20 @@ function createRegistry(){
       const result=await executeBounded(providers.get(snapshot.providerId).execute,{request,snapshot,runId},signal);
       return validateCodingResult(result,request,snapshot,runId);
     },
-    async runPinned(rawSnapshot,rawRequest,{runId,signal}={}){
+    async preparePinned(snapshot,rawRequest,{runId,signal}={}){
+      only(snapshot,['providerId','model','adapterVersion','credentialRef','configRevision','profileId','executor','exception'],'snapshot');
+      if(!text(runId)||!text(snapshot.configRevision))fail('invalid_format','Invalid pinned preparation');
+      const provider=providers.get(snapshot.providerId);if(!provider?.prepare||snapshot.executor!=='ai')return null;
+      const request=validateRequest(rawRequest),model=provider.metadata.models[snapshot.model];
+      if(!provider.metadata.enabled||snapshot.adapterVersion!==provider.metadata.adapterVersion||snapshot.credentialRef!==provider.metadata.credentialRef||!model?.executors.includes('ai')||request.requiredCapabilities.some(cap=>!model.capabilities.includes(cap)))fail('capability','Pinned preparation unavailable');
+      if(signal?.aborted)fail('cancelled','Cancelled before quote');
+      const prepared=await provider.prepare({request,snapshot:freeze(clone(snapshot)),runId,signal});
+      if(!prepared||!integer(prepared.reservationMicros)||prepared.reservationMicros>request.budget.maxCostMicros||prepared.currency!==request.budget.currency||typeof prepared.execute!=='function')fail('configuration','Invalid adapter reservation quote');
+      if(prepared.interruptionUsage){const u=prepared.interruptionUsage;if(u.costMicros!==prepared.reservationMicros||u.currency!==prepared.currency||u.estimated!==true||!text(u.priceVersion))fail('configuration','Invalid interruption accounting');}
+      const receipt=Object.freeze({reservationMicros:prepared.reservationMicros});
+      preparedRuns.set(receipt,{...prepared,...(prepared.interruptionUsage?{interruptionUsage:freeze(clone(prepared.interruptionUsage))}:{}),deadlineMs:request.budget.deadlineMs,key:preparationKey(snapshot,request,runId)});return receipt;
+    },
+    async runPinned(rawSnapshot,rawRequest,{runId,signal,prepared}={}){
       only(rawSnapshot,['providerId','model','adapterVersion','credentialRef','configRevision','profileId','executor','exception'],'snapshot');
       if(!text(runId)||!text(rawSnapshot.configRevision)||!['ai','coding'].includes(rawSnapshot.executor))fail('invalid_format','Invalid pinned execution');
       const coding=rawSnapshot.executor==='coding';
@@ -172,7 +188,10 @@ function createRegistry(){
       const model=provider&&Object.hasOwn(provider.metadata.models,rawSnapshot.model)?provider.metadata.models[rawSnapshot.model]:null;
       if(!provider?.metadata.enabled||provider.metadata.adapterVersion!==rawSnapshot.adapterVersion||provider.metadata.credentialRef!==rawSnapshot.credentialRef||!model?.executors.includes(rawSnapshot.executor)||request.requiredCapabilities.some(cap=>!model.capabilities.includes(cap)))fail('capability','Pinned adapter revision is unavailable or incompatible');
       const snapshot=freeze(clone(rawSnapshot));
-      const result=await executeBounded(provider.execute,{request,snapshot,runId},signal);
+      const preparation=prepared===undefined?null:preparedRuns.get(prepared);
+      if(prepared!==undefined&&(!preparation||preparation.key!==preparationKey(snapshot,request,runId)||request.budget.deadlineMs>preparation.deadlineMs))fail('permissions','Preparation differs from pinned execution');
+      if(preparation)preparedRuns.delete(prepared);
+      const result=await executeBounded(preparation?.execute??provider.execute,{request,snapshot,runId,...(preparation?.interruptionUsage?{interruptionUsage:preparation.interruptionUsage}:{})},signal);
       return coding?require('./coding.cjs').validateCodingResult(result,request,snapshot,runId):validateResult(result,request,snapshot,runId);
     },
   });

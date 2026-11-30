@@ -102,7 +102,7 @@ function createControlStore(database,registry,options={}){
      heldWithoutCostCount:row.held_without_cost_count,latencySamples:row.latency_samples,latencyP95Ms:row.latency_p95_ms===null?null:Number(row.latency_p95_ms)}));
    });
   },
-  async admit(rawRequest,{runId,budgetId,agentId,principalId,executor='ai'}={}){
+  async admit(rawRequest,{runId,budgetId,agentId,principalId,executor='ai',signal}={}){
    requireRole('executor');if(!['ai','coding'].includes(executor))fail('configuration','Unknown executor');
    const request=executor==='coding'?require('./coding.cjs').validateCodingRequest(rawRequest):validateRequest(rawRequest);
    if(typeof runId!=='string'||!runId||typeof budgetId!=='string'||!budgetId)fail('invalid_format','Run and budget identity required');
@@ -129,14 +129,19 @@ function createControlStore(database,registry,options={}){
     restrict(request.taskType,snapshot,budgetId,executor);
     const budget=(await tx.query('SELECT currency FROM __ytv_control__.budgets WHERE budget_id=$1',[budgetId]))[0];
     if(!budget||budget.currency!==request.budget.currency)fail('configuration','Budget group or currency mismatch');
-    const reserved=await tx.query('UPDATE __ytv_control__.budgets SET reserved_micros=reserved_micros+$2 WHERE budget_id=$1 AND NOT blocked AND reserved_micros+settled_micros+$2<=limit_micros RETURNING budget_id',[budgetId,request.budget.maxCostMicros]);
+    // Quote the pinned adapter before reserving. No generation occurs here;
+    // replay was resolved above and the same prepared quote is consumed once.
+    const prepared=typeof registry.preparePinned==='function'?await registry.preparePinned(snapshot,request,{runId,signal}):null;
+    if(signal?.aborted)fail('cancelled','Cancelled during admission');
+    const amount=prepared?.reservationMicros??request.budget.maxCostMicros;
+    const reserved=await tx.query('UPDATE __ytv_control__.budgets SET reserved_micros=reserved_micros+$2 WHERE budget_id=$1 AND NOT blocked AND reserved_micros+settled_micros+$2<=limit_micros RETURNING budget_id',[budgetId,amount]);
     if(reserved.length!==1)fail('quota','Insufficient unreserved budget');
     await tx.query("INSERT INTO __ytv_control__.runs(run_id,request_id,task_type,idempotency_key,request_fingerprint,revision,snapshot,agent_id,status) VALUES($1,$2,$3,$4,$5,$6,$7::jsonb,$8,'running')",[runId,requestId,request.taskType,request.idempotencyKey??null,fingerprint,cfg.revision,JSON.stringify(snapshot),agentId??null]);
     // Opt-in web protocol: older direct runs have no dispatch receipt, so NULL
     // alone is never evidence of non-execution. Persist the original deadline.
     if(requireDispatchClaim)await tx.query('UPDATE __ytv_control__.runs SET usage=$2::jsonb WHERE run_id=$1',[runId,JSON.stringify({reservationLease:{version:1,deadlineMs:request.budget.deadlineMs}})]);
-    await tx.query("INSERT INTO __ytv_control__.reservations(run_id,budget_id,amount_micros,state) VALUES($1,$2,$3,'reserved')",[runId,budgetId,request.budget.maxCostMicros]);
-    return {runId,snapshot,status:'running',replay:false,...(requireDispatchClaim?{requiresDispatchClaim:true}:{})};
+    await tx.query("INSERT INTO __ytv_control__.reservations(run_id,budget_id,amount_micros,state) VALUES($1,$2,$3,'reserved')",[runId,budgetId,amount]);
+    return {runId,snapshot,status:'running',replay:false,...(prepared?{prepared}:{}),...(requireDispatchClaim?{requiresDispatchClaim:true}:{})};
    });
   },
   // A retained, settled result may be read without admitting or dispatching a

@@ -33,3 +33,8 @@ test('failed cleanup denies admission without a provider retry',async()=>{
  const r=rig(),prepared=await r.bootstrap.prepare();r.fail();
  await assert.rejects(prepared.factory({userId:'owner',taskType:'summary',language:'es',instructionsVersion:'fixture-v1'}));assert.deepEqual(r.events,['sweep','verify','sweep']);assert.equal(r.h.state.dispatches.length,0);
 });
+
+
+test('operating readiness permits positive headroom below the old request ceiling; admission quotes decide fit',async()=>{
+ const r=rig();r.h.state.budgets[0].limit_micros='1';await r.bootstrap.prepare();assert.deepEqual(r.events,['sweep','verify']);
+});
