@@ -13,6 +13,8 @@ export interface ControlStore {
   publish(configuration: Configuration, actor: { actor: string }): Promise<{ revision: string }>;
   activate(revision: string, context: { expectedRevision?: string | null; actor: string; reason: string }): Promise<{ previousRevision: string | null; revision: string }>;
   active(): Promise<Configuration | null>;
+  previousRevision(revision: string): Promise<string | null>;
+  operatingBudgetStatus(): Promise<{budgetId:string;currency:'USD';limitMicros:number;reservedMicros:number;settledMicros:number;blocked:boolean} | null>;
   bindingOriginal(revision:string,options?:{signal?:AbortSignal}):Readonly<{result:Promise<Readonly<{active:Configuration|null;revision:Configuration|null}>>;settled:Promise<void>}>;
   revision(revision: string): Promise<Configuration | null>;
   metrics(interval: { from: string; to: string }): Promise<ReadonlyArray<Readonly<MetricGroup>>>;

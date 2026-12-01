@@ -2,7 +2,7 @@ import type { Registry, Configuration } from '../../contracts/ai/v1/core.cjs';
 import type { ControlStore } from '../../contracts/ai/v1/control-store.cjs';
 export interface ConfigurationDependencies {
   registry: Registry;
-  reader: Pick<ControlStore, 'active' | 'revision'> & Partial<Pick<ControlStore,'bindingOriginal'>>;
+  reader: Pick<ControlStore, 'active' | 'revision'> & Partial<Pick<ControlStore,'bindingOriginal' | 'previousRevision' | 'operatingBudgetStatus'>>;
   activator: Pick<ControlStore, 'publish' | 'activate'>;
   taskCatalog: Record<string, { executor: 'ai' | 'coding'; capabilities: string[]; runtimeIds: string[]; agentIds?: string[] }>;
   getActor: (action: string) => Promise<string | null>;
@@ -16,6 +16,8 @@ export interface ConfigurationDependencies {
 }
 export interface ConfigurationService {
   current(): Promise<Configuration | null>;
+  panelState?(): Promise<unknown>;
+  previewProvider?(command:{scope:string;providerId:string;reason:string;revision:string;expectedRevision:string}): Promise<unknown>;
   validate(configuration: unknown): Promise<unknown>;
   preview(configuration: unknown, context: { reason: string }): Promise<unknown>;
   previewRollback(revision: string, context: { reason: string }): Promise<unknown>;

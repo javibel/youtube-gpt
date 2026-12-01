@@ -64,6 +64,20 @@ function createControlStore(database,registry,options={}){
    });
   },
   async active(){return database.transaction(async tx=>(await tx.query('SELECT r.payload FROM __ytv_control__.active_revision a JOIN __ytv_control__.revisions r ON r.revision=a.revision WHERE a.singleton=true'))[0]?.payload??null);},
+  async previousRevision(revision){
+   requireRole('reader');
+   return database.transaction(async tx=>(await tx.query('SELECT previous_revision FROM __ytv_control__.switch_events WHERE revision=$1 ORDER BY event_id DESC LIMIT 1',[revision]))[0]?.previous_revision??null);
+  },
+  async operatingBudgetStatus(){
+   requireRole('reader');if(controlSchema!=='ytv_ai_v1')return null;
+   return database.transaction(async tx=>{
+    const rows=await tx.query("SELECT budget_id,currency,limit_micros,reserved_micros,settled_micros,blocked FROM ytv_ai_v1.operating_model_budget_status_v1 WHERE budget_id='ytv-operating-models:'||to_char(clock_timestamp() AT TIME ZONE 'Europe/Madrid','YYYY-MM')");
+    const row=rows[0];if(rows.length!==1||row.currency!=='USD'||typeof row.blocked!=='boolean')return null;
+    const amounts=['limit_micros','reserved_micros','settled_micros'].map(k=>Number(row[k]));
+    if(amounts.some(n=>!Number.isSafeInteger(n)||n<0)||amounts[0]>30000000)return null;
+    return {budgetId:row.budget_id,currency:'USD',limitMicros:amounts[0],reservedMicros:amounts[1],settledMicros:amounts[2],blocked:row.blocked};
+   });
+  },
   async revision(revision){if(typeof revision!=='string'||!revision.trim())fail('invalid_format','Revision identity required');return database.transaction(async tx=>(await tx.query('SELECT payload FROM __ytv_control__.revisions WHERE revision=$1',[revision]))[0]?.payload??null);},
   bindingOriginal(revision,invocation={}){
    requireRole('reader');if(!originalRead)fail('permissions','Original native read settlement capability required');

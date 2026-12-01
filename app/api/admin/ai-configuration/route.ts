@@ -40,7 +40,7 @@ export async function GET(request: Request) {
     await wait.run(waitForOperationalWebRuntime);
     const service = getConfigurationService();
     if (!service) return json({ error: 'El control de configuración todavía no está disponible' }, 503);
-    return json({ configuration: await wait.run(() => service.current()) });
+    return json(service.panelState ? await wait.run(() => service.panelState!()) : { configuration: await wait.run(() => service.current()) });
   }
   catch { return json({ error: 'No se pudo consultar la configuración' }, 503); }
   finally { wait.close(); }
@@ -87,9 +87,11 @@ export async function POST(request: Request) {
     const allowed: Record<string, string[]> = {
       validate: ['action', 'configuration'], preview: ['action', 'configuration', 'reason'],
       rollback: ['action', 'revision', 'reason'], activate: ['action', 'previewId'],
+      provider: ['action', 'scope', 'providerId', 'reason', 'revision', 'expectedRevision'],
     };
     if (typeof command.action !== 'string' || !Object.hasOwn(allowed, command.action) || Object.keys(command).some(key => !allowed[command.action as string].includes(key))) return invalid();
-    if (['preview', 'rollback'].includes(command.action) && (typeof command.reason !== 'string' || !command.reason.trim() || command.reason.length > 1000)) return invalid();
+    if (['preview', 'rollback', 'provider'].includes(command.action) && (typeof command.reason !== 'string' || !command.reason.trim() || command.reason.length > 1000)) return invalid();
+    if (command.action === 'provider' && (!['anthropic','openai'].includes(String(command.providerId)) || ['scope','revision','expectedRevision'].some(k => typeof command[k] !== 'string' || !(command[k] as string).trim() || (command[k] as string).length > 128))) return invalid();
     if (command.action === 'activate' && (typeof command.previewId !== 'string' || !command.previewId || command.previewId.length > 128)) return invalid();
     if (command.action === 'rollback' && (typeof command.revision !== 'string' || !command.revision || command.revision.length > 128)) return invalid();
     if (['validate', 'preview'].includes(command.action) && (!command.configuration || typeof command.configuration !== 'object' || Array.isArray(command.configuration))) return invalid();
@@ -99,6 +101,9 @@ export async function POST(request: Request) {
     try {
       let result: unknown;
       switch (command.action) {
+        case 'provider':
+          if (!service.previewProvider) return invalid();
+          result = await wait.run(() => service.previewProvider!({scope:command.scope as string,providerId:command.providerId as string,reason:command.reason as string,revision:command.revision as string,expectedRevision:command.expectedRevision as string})); break;
         case 'validate': result = await wait.run(() => service.validate(command.configuration)); break;
         case 'preview': result = await wait.run(() => service.preview(command.configuration, { reason: command.reason as string })); break;
         case 'rollback': result = await wait.run(() => service.previewRollback(command.revision as string, { reason: command.reason as string })); break;

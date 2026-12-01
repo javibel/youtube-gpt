@@ -7,15 +7,30 @@ type Preview = { previewId: string; expiresAt: number; previousRevision: string 
   assignments: { profile: string; taskType: string; agentId: string | null; providerId: string; model: string }[];
   exceptions: Configuration['exceptions'] };
 type Flight = { waiting: ReturnType<typeof createClientReadWait>; promise: Promise<void> | null };
+type ProviderOptions = {tasks:{task:string;providers:string[]}[];preserved:{task:string;reason:string;selection:{providerId:string;model:string}}[]};
+type OperatingBudget = {budgetId:string;currency:'USD';limitMicros:number;reservedMicros:number;settledMicros:number;blocked:boolean};
 const endpoint = '/api/admin/ai-configuration';
 const uncertain = 'No se pudo confirmar la activación. Consulta el estado antes de intentarlo de nuevo.';
 const initial = () => ({ configuration: null as Configuration | null, profile: '', reason: '', preview: null as Preview | null,
+  changeScope: 'web', providerId: 'anthropic', providerOptions: null as ProviderOptions | null, operatingBudget: null as OperatingBudget | null,
   attempt: null as Preview | null, checked: false, previousRevision: null as string | null,
   readBusy: false, commandBusy: false, loaded: false, message: '', error: '',
   observationStarted: false, observationRequestIds: [] as string[] });
 const record = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
 const label = (v: unknown): v is string => typeof v === 'string' && v.length > 0 && v.length <= 1000;
 const selection = (v: unknown) => record(v) && label(v.providerId) && label(v.model);
+function providerOptions(value: unknown): ProviderOptions | null {
+  if (value == null) return null;
+  if (!record(value) || !Array.isArray(value.tasks) || !value.tasks.every(t => record(t) && label(t.task) && Array.isArray(t.providers) && t.providers.length > 0 && t.providers.every(p => ['anthropic','openai'].includes(String(p))))
+    || !Array.isArray(value.preserved) || !value.preserved.every(t => record(t) && label(t.task) && label(t.reason) && selection(t.selection))) throw Error('Invalid provider options');
+  return value as ProviderOptions;
+}
+function operatingBudget(value: unknown): OperatingBudget | null {
+  if (value == null) return null;
+  if (!record(value) || typeof value.budgetId !== 'string' || !/^ytv-operating-models:\d{4}-(0[1-9]|1[0-2])$/.test(value.budgetId) || value.currency !== 'USD' || typeof value.blocked !== 'boolean'
+    || !['limitMicros','reservedMicros','settledMicros'].every(k => Number.isSafeInteger(value[k]) && (value[k] as number) >= 0) || (value.limitMicros as number) > 30000000) throw Error('Invalid budget status');
+  return value as OperatingBudget;
+}
 const exceptions = (v: unknown) => Array.isArray(v) && v.every(e => record(e) && ['task','agent'].includes(String(e.scope))
   && label(e.id) && selection(e.selection) && label(e.reason) && label(e.authorizedBy));
 function configuration(value: unknown): Configuration | null {
@@ -62,7 +77,11 @@ export function useConfigurationPanel(userId: string | null | undefined, email: 
         if (!valid()) return;
         if (!record(body) || !Object.hasOwn(body, 'configuration')) throw Error('Invalid configuration response');
         const value = configuration(body.configuration);
-        update(v => ({ ...v, configuration: value, loaded: true, profile: v.preview || v.attempt ? v.profile : value?.activeProfile ?? '',
+        const options = providerOptions(body.providerOptions), budget = operatingBudget(body.operatingBudget);
+        if (body.previousRevision !== undefined && body.previousRevision !== null && !label(body.previousRevision)) throw Error('Invalid prior revision');
+        update(v => ({ ...v, configuration: value, providerOptions: options, operatingBudget: budget,
+          previousRevision: body.previousRevision === undefined ? v.previousRevision : body.previousRevision as string | null,
+          loaded: true, profile: v.preview || v.attempt ? v.profile : value?.activeProfile ?? '',
           checked: !!v.attempt, message: v.attempt ? (value?.revision === v.attempt.revision
             ? 'El servidor muestra el perfil solicitado. La petición original sigue sin acuse.'
             : 'Estado consultado. La petición original sigue sin acuse; la consulta no la cancela.') : v.message }));
@@ -108,12 +127,17 @@ export function useConfigurationPanel(userId: string | null | undefined, email: 
     if (scope.command) return scope.command.promise;
     const v = scope.state;
     if (scope.read || v.attempt || !v.configuration || !v.reason.trim() || (rollback && !v.previousRevision)
-      || (!rollback && (v.profile === v.configuration.activeProfile || !Object.hasOwn(v.configuration.profiles, v.profile)))) return;
+      || (!rollback && !v.providerOptions && (v.profile === v.configuration.activeProfile || !Object.hasOwn(v.configuration.profiles, v.profile)))) return;
+    if (!rollback && v.providerOptions && v.changeScope !== 'web' && !v.providerOptions.tasks.find(t => t.task === v.changeScope)?.providers.includes(v.providerId)) return;
     const candidate = { ...v.configuration, revision: crypto.randomUUID(), activeProfile: v.profile };
     const revision = rollback ? v.previousRevision! : candidate.revision;
     update(s => ({ ...s, preview: null, message: '' }));
-    return run(rollback ? { action: 'rollback', revision, reason: v.reason } : { action: 'preview', configuration: candidate, reason: v.reason }, value => {
-      const result = preview(value, revision, rollback ? undefined : candidate.activeProfile);
+    const body = rollback ? { action: 'rollback', revision, reason: v.reason } : v.providerOptions
+      ? {action:'provider',scope:v.changeScope,providerId:v.providerId,reason:v.reason,revision,expectedRevision:v.configuration.revision}
+      : { action: 'preview', configuration: candidate, reason: v.reason };
+    return run(body, value => {
+      const expectedProfile = v.providerOptions ? v.changeScope === 'web' ? v.providerId === 'openai' ? 'web OpenAI' : 'web Claude' : v.configuration!.activeProfile : candidate.activeProfile;
+      const result = preview(value, revision, rollback ? undefined : expectedProfile);
       update(s => ({ ...s, preview: result, checked: false }));
     });
   }, [scope,current,update,run]);
@@ -162,7 +186,8 @@ export function useConfigurationPanel(userId: string | null | undefined, email: 
     return () => clearTimeout(timer);
   }, [view.preview,update]);
   const busy = view.readBusy || view.commandBusy || status === 'loading' || (current() && !view.loaded && !view.error);
-  const edit = (field: 'profile' | 'reason', value: string) => { if (current() && !scope.read && !scope.command && !scope.state.attempt) update(v => ({ ...v, [field]: value, preview: null })); };
+  const edit = (field: 'profile' | 'reason' | 'changeScope' | 'providerId', value: string) => { if (current() && !scope.read && !scope.command && !scope.state.attempt) update(v => ({ ...v, [field]: value, preview: null })); };
   return { ...view, busy, error: view.error || (status === 'unauthenticated' || (status === 'authenticated' && (!userId || !email)) ? 'Necesitas una sesión administrativa para consultar el estado.' : ''),
-    refresh: () => read(true), prepare, activate, createObservations, setProfile: (value: string) => edit('profile', value), setReason: (value: string) => edit('reason', value) };
+    refresh: () => read(true), prepare, activate, createObservations, setProfile: (value: string) => edit('profile', value), setReason: (value: string) => edit('reason', value),
+    setChangeScope: (value:string) => edit('changeScope',value), setProviderId: (value:string) => edit('providerId',value) };
 }

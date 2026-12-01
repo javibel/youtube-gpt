@@ -84,7 +84,7 @@ test('optional absent OpenAI key permits Claude binding; OpenAI still fails clos
  const b=entry.exports.createNativePlatformBindings({providerIds:['anthropic','openai'],optionalCredentialProviderIds:['openai'],authorizeCredentialAccess:()=>true,stopTimeoutMs:1000});
  try{const c={runtimeId:'web',signal:new AbortController().signal};assert.equal(await b.readCredential({...c,providerId:'anthropic',credentialRef:'env:ANTHROPIC_API_KEY'}),'synthetic-claude');await assert.rejects(b.readCredential({...c,providerId:'openai',credentialRef:'env:OPENAI_API_KEY'}),e=>e.code==='native_platform_credentials');}finally{await b.stop();}
 });
-test('shared readiness accepts dormant OpenAI without key, but rejects any assigned OpenAI profile',async()=>{
+test('shared readiness accepts dormant OpenAI without key, but rejects an active OpenAI profile',async()=>{
  const {harness,loadBootstrap}=require('./shared-runtime.test.cjs');
  const h=harness(),seen=[];
  h.state.head.profiles.other.summary={providerId:'anthropic',model:'fixture'};
