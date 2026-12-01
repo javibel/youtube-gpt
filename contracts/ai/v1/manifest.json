@@ -28,8 +28,8 @@
     "output-schema.schema.json": "6c0cf62a0a766658969582e564aea96527082ab34d555dab9b66bea4aaa9d4b6",
     "compiled-blog.cjs": "5b1c6bd67747d14119dda9ecd8021b4e0b530c2489f0a339a8d1099a95e416ff",
     "compiled-blog.d.cts": "c7233b4c70f984759d152b5fcd99d68736cfcbb7344bf9ab062d6fcdbf4d239b",
-    "operating-budget.cjs": "caba3df4608adff77fe584641a1df080b6922a2baac71207e6a5a88b9d285147",
-    "operating-budget.d.cts": "344a47b60daac4e3c2066b954de4ed0cb70ac5525ac4451c95ccd8c6047d24f0",
+    "operating-budget.cjs": "495e1faca28bebc793eb0ac6d8567784768e57f240410d60da75418e2997b8f2",
+    "operating-budget.d.cts": "6c90a2af15d551226c9fc87fc7c452fb9b80d2a53c14ec4ca67e290a1bfb03cb",
     "operating-budget.test.cjs": "7ecbba050511d5d2c49b31631207a78e6aa16008c4da2ebd70c89b29b4710e29",
     "README.md": "7e8c52a4c6e8ab2adaac884836102a4fe339eeca5f80fdf9a61c666bd7408cd1"
   }

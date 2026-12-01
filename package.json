@@ -31,7 +31,8 @@
     "migration:test:email-verification:db": "node scripts/migration/email-verification-database.test.cjs",
     "migration:test:email-verification-resend": "node scripts/migration/email-verification-resend.test.cjs",
     "migration:test:email-resend:db": "node scripts/migration/email-resend-database.test.cjs",
-    "migration:test:public-thumbnail": "node scripts/migration/public-seo-accounting.test.cjs && node scripts/migration/public-thumbnail-client.test.cjs && node scripts/migration/public-seo.test.cjs"
+    "migration:test:public-thumbnail": "node scripts/migration/public-seo-accounting.test.cjs && node scripts/migration/public-thumbnail-client.test.cjs && node scripts/migration/public-seo.test.cjs",
+    "migration:test:monthly-budget": "node scripts/migration/monthly-operating-budget.test.cjs && node scripts/migration/december-operating-budget.test.cjs && node contracts/ai/v1/operating-budget.test.cjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.92.0",

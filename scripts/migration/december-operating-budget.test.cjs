@@ -5,7 +5,9 @@ const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
 const {createRequire}=require('node:module');
 const {createHash,createPublicKey}=require('node:crypto');
 const {captureOperatingBudget}=require('../../contracts/ai/v1/operating-budget.cjs');
-const release=require('../../lib/ai/ytubviral-native-release.json');
+// Keep historical fixed-month guard coverage alongside the rolling release tests.
+const currentRelease=require('../../lib/ai/ytubviral-native-release.json');
+const release=JSON.parse(JSON.stringify(currentRelease).replaceAll('ytv-operating-models:{native_month}','ytv-operating-models:2026-12'));
 // Public trigger bodies captured from the reviewed operating-models-budget.sql.
 // Their hashes are checked by the actual verifyStorage implementation, unmocked.
 const guards=require('./fixtures/operating-budget-guards.json');
@@ -44,13 +46,13 @@ test('December release captures all 30 model tasks, the same 30/3/24 USD limits,
  const assignments=Object.entries(release.configuration.profiles.Preservado).filter(([taskType])=>Object.hasOwn(release.budgetBindings,taskType)).map(([taskType,s])=>({taskType,providerId:s.providerId}));
  guard.verifyAssignments(assignments);
 });
-test('release hash admits actual registration and authorization returns December for every bound task',()=>{
+test('release hash admits registration and the current native-month binding for every bound task',()=>{
  const file=path.resolve(__dirname,'../../lib/ai/ytubviral-native-release.cjs'),real=createRequire(file),mod={exports:{}};let registered;
  vm.runInNewContext(fs.readFileSync(file,'utf8'),{module:mod,AbortSignal,Buffer,require:id=>id==='./platform-web-host-registration.cjs'?{getOriginalPlatformWebHostFactory:()=>null,registerOriginalNativePlatformWebHostConfiguration:c=>{registered=c;}}:real(id)},{filename:file});
  mod.exports.registerYTubViralNativeRelease({getAdministrativeActor:async()=>({})});
  assert(registered);
- assert.deepEqual(registered.deployment.runtime.operatingBudget,release.operatingBudget);
- for(const taskType of guard.taskTypes)assert.equal(registered.deployment.runtime.authorize({taskType,userId:'synthetic-user'}).budgetId,budgetId);
+ assert.deepEqual(registered.deployment.runtime.operatingBudget,currentRelease.operatingBudget);
+ for(const taskType of guard.taskTypes)assert.equal(registered.deployment.runtime.authorize({taskType,userId:'synthetic-user'}).budgetId,currentRelease.operatingBudget.budgetId);
  assert.throws(()=>registered.deployment.runtime.authorize({taskType:'brand.image-generation',userId:'synthetic-user'}));
 });
 test('observer configuration digest and public-key pins still match their unchanged inputs',()=>{
