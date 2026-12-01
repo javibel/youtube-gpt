@@ -187,6 +187,12 @@ function checkTags(tags: string[], title: string): CheckItem[] {
 
 // ── POST: analyze any public video by URL ──────────────────────────────────
 
+// Models sometimes wrap the requested JSON in ```json fences. Trim first, then strip
+// the fences (a leading newline would otherwise keep them), then parse.
+function parseModelJson<T>(text: string): T {
+  return JSON.parse(text.trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '').trim()) as T;
+}
+
 export async function POST(request: Request) {
   // F1 security: this endpoint is PUBLIC (no auth) and hits the YouTube API + Anthropic (costs
   // money per call). Rate-limit by IP — atomic in DB so it holds across serverless instances.
@@ -348,7 +354,7 @@ Reply in this exact JSON format: {"es":"tip en español","en":"tip in english"}`
           }],
         });
         const text = (msg.content[0] as { type: string; text: string }).text;
-        return JSON.parse(text) as { es: string; en: string };
+        return parseModelJson<{ es: string; en: string }>(text);
       })(),
       thumbUrl ? (async () => {
         const task = await getMessagesTask({ serviceId: 'public-seo', taskType: 'public.thumbnail-review', language: 'es', instructionsVersion: 'public.thumbnail-review-v2',
@@ -380,7 +386,7 @@ Reply in this exact JSON: {"rating":"good"|"needs_improvement","es":"evaluación
           }],
         });
         const text = (msg.content[0] as { type: string; text: string }).text;
-        return JSON.parse(text) as { rating: string; es: string; en: string };
+        return parseModelJson<{ rating: string; es: string; en: string }>(text);
       })() : Promise.resolve(null),
     ]);
 
