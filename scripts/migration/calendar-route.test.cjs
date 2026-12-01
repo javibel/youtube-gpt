@@ -25,6 +25,10 @@ function harness(options={}) {
 const results=[];
 async function test(name,fn,known=false){try{await fn();results.push({name,status:known?'KNOWN_DEFECT_REPRODUCED':'PASS'});}catch(error){results.push({name,status:'FAIL',error:error.message});}}
 (async()=>{
+ for(const leading of ['', '\n'])for(const opening of ['', '\n'])await test('fenced suggestions preserve every field: '+JSON.stringify({leading,opening}),async()=>{
+  const text=leading+'```json'+opening+JSON.stringify([suggestion])+'\n```';
+  const h=harness({text}),r=await h.run();assert.equal(r.status,200);assert.deepEqual(r.body.suggestions,[suggestion]);assert.equal(h.requests.length,1);
+ });
  for (const [name, headers] of [
   ['recovery without key', {'X-Calendar-Recovery':'retained-only-v1'}],
   ['unknown recovery mode', {'Idempotency-Key':'fixture-key','X-Calendar-Recovery':'fresh'}],

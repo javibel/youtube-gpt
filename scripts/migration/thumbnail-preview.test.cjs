@@ -10,6 +10,10 @@ function harness(options={}){
 }
 const results=[];async function test(name,fn){try{await fn();results.push({name,status:'PASS'});}catch(e){results.push({name,status:'FAIL',error:e.message});}}
 (async()=>{
+ for(const leading of ['', '\n'])for(const opening of ['', '\n'])await test('fenced thumbnail assessment is present: '+JSON.stringify({leading,opening}),async()=>{
+  const text=leading+'```json'+opening+JSON.stringify(sample)+'\n```';
+  const h=harness({text}),r=await h.run();assert.equal(r.status,200);assert.deepEqual(r.body.ctrAnalysis,sample);assert.equal(r.body.competitors.length,1);assert.equal(h.calls.length,1);
+ });
  for(const [options,status] of [[{anonymous:true},401],[{free:true},403],[{noKey:true},503]])await test('entry restriction '+JSON.stringify(options),async()=>{const h=harness(options);assert.equal((await h.run()).status,status);assert.equal(h.requests.length,0);assert.equal(h.calls.length,0);});
  for(const body of [null,{},[],{keyword:42},{keyword:' '},{keyword:'Synthetic',thumbnailUrl:42}])await test('invalid input '+JSON.stringify(body),async()=>{const h=harness();assert.equal((await h.run(body)).status,400);assert.equal(h.requests.length,0);assert.equal(h.calls.length,0);});
  await test('typed image assessment and competitors',async()=>{const h=harness();const r=await h.run();assert.equal(r.status,200);assert.deepEqual(r.body.ctrAnalysis,sample);assert.equal(r.body.competitors[0].views,100);assert.equal(h.calls[0].messages[0].content[0].source.url,'https://example.invalid/thumb.jpg');});

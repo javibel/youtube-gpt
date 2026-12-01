@@ -7,13 +7,14 @@ const {harness,entries}=require('./shared-runtime.test.cjs'),{load}=require('./r
 const model='claude-haiku-4-5-20251001',tasks=['public.seo-tip','public.thumbnail-review'];
 const release=require('../../lib/ai/ytubviral-native-release.json');
 const thumbnailCap=release.policies[tasks[1]].budget.maxOutputTokens;
-async function exercise({geo='not_available',minimal=false,stop='end_turn',responseModel=model,extraUsage={},requiredTokens=126}={}){
+async function exercise({geo='not_available',minimal=false,stop='end_turn',responseModel=model,extraUsage={},requiredTokens=126,fence=null}={}){
  const h=harness(),runs=new Map(),reservations=new Map(),results=new Map(),calls=[];
  const ownerFile=path.resolve(__dirname,'../../lib/ai/adapters/native-provider-owner.cjs'),entry={exports:{}},nativeRequire=createRequire(ownerFile);
  const fakeFetch=()=>{const fetch=async(url,options)=>{
   const body=JSON.parse(options.body),count=url.endsWith('/count_tokens'),vision=body.messages.some(m=>m.content.some(p=>p.type==='image'));calls.push({count,body});
   const reason=vision?(requiredTokens>body.max_tokens?'max_tokens':stop):'end_turn';
   const value=count?{input_tokens:370}:{model:responseModel,stop_reason:reason,content:[{type:'text',text:reason!=='end_turn'?'{"es":"truncated':JSON.stringify({es:'Consejo sintético completo: aumenta el contraste del texto para que destaque en pantallas pequeñas.',en:'Complete synthetic tip: increase text contrast so it stands out on small screens.',...(vision?{rating:'good'}:{})})}],usage:{input_tokens:370,output_tokens:vision?(reason==='max_tokens'?body.max_tokens:requiredTokens):126,...(minimal?{}:{cache_read_input_tokens:0,cache_creation_input_tokens:0}),service_tier:'standard',inference_geo:geo,...extraUsage}};
+  if(!count&&reason==='end_turn'&&fence)value.content[0].text=fence.leading+'```json'+fence.opening+value.content[0].text+'\n```';
   const response=new Response(JSON.stringify(value),{headers:{'content-type':'application/json'}});Object.defineProperty(response,'url',{value:url});response.nativeClosed=async()=>{};return response;
  };fetch.stop=async()=>({drained:true,uncertain:false});return fetch;};
  vm.runInNewContext(fs.readFileSync(ownerFile,'utf8'),{module:entry,require:id=>id==='./anthropic-https.cjs'?{createAnthropicHttpsFetch:fakeFetch}:nativeRequire(id),AbortController,AbortSignal,structuredClone,setTimeout,clearTimeout,Buffer},{filename:ownerFile});
@@ -49,9 +50,15 @@ async function exercise({geo='not_available',minimal=false,stop='end_turn',respo
   assert.equal(calls.filter(c=>c.count).length,1);assert.equal(calls.filter(c=>!c.count).length,2);
   assert.deepEqual([...reservations.values()].map(q=>q.amount_micros).sort((a,b)=>a-b),[7045,250000+thumbnailCap*5]);
   assert.equal(runs.size,2);
-  return {runs:[...runs.values()],reservations:[...reservations.values()],budget,body:await response.json(),calls};
+  return {runs:[...runs.values()],results:[...results.values()],reservations:[...reservations.values()],budget,body:await response.json(),calls};
  }finally{assert.equal((await owner.stop()).drained,true);}
 }
+for(const leading of ['', '\n'])for(const opening of ['', '\n'])test('fenced SEO results retain raw payload and expose both insights: '+JSON.stringify({leading,opening}),async()=>{
+ const out=await exercise({fence:{leading,opening}});assert.equal(out.results.length,2);
+ for(const result of out.results){assert.equal(result.status,'completed');assert.equal(result.text,leading+'```json'+opening+JSON.stringify(result.data)+'\n```');}
+ for(const key of ['ai_tip','thumbnail_quality'])assert(out.body.checklist.some(c=>c.key===key&&c.detail.es.includes('completo')&&c.detail.en.includes('Complete')));
+ assert(out.reservations.every(q=>q.state==='settled'));assert.equal(out.budget.reserved_micros,0);
+});
 for(const geo of [null,'global','not_available'])for(const minimal of [false,true])test('SEO route settles Haiku geography '+geo+' with '+(minimal?'minimal':'complete')+' cache metadata',async()=>{
  const out=await exercise({geo,minimal});for(const run of out.runs){assert.equal(run.status,'completed');assert.equal(run.usage.costMicros,1000);assert.equal(run.usage.estimated,minimal);if(minimal)assert.match(run.usage.priceVersion,/:measured-token-upper-bound-v1$/);}
  assert(out.reservations.every(q=>q.state==='settled'&&q.actual_micros===1000));assert.equal(out.budget.reserved_micros,0);assert.equal(out.budget.settled_micros,2000);

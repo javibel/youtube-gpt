@@ -16,6 +16,22 @@ function rig(options={}){
 }
 const results=[];async function test(name,fn){try{await fn();results.push({name,status:'PASS'});}catch(error){results.push({name,status:'FAIL',error:error.message});}}
 (async()=>{
+ const schema={type:'object',properties:{score:{type:'integer'}},required:['score'],additionalProperties:false};
+ for(const leading of ['', '\n'])for(const opening of ['', '\n'])await test('structured facade canonicalizes fences but preserves raw execution: '+JSON.stringify({leading,opening}),async()=>{
+  const text=leading+'```json'+opening+'{"score":7}'+'\n```';
+  const r=rig({outputSchema:schema,reply:{content:[{type:'text',text}],stop_reason:'end_turn'}}),out=await r.facade.create(parameters());
+  assert.equal(out.content[0].text,'{"score":7}');assert.deepEqual(out.execution.data,{score:7});assert.equal(out.execution.text,text);assert.equal(r.settled.result.text,text);
+  let retrieved=0;
+  const retained=createMessagesFacade({runner:{run:()=>assert.fail('Retrieval must not dispatch'),retrieve:async()=>{retrieved++;return {kind:'result',result:out.execution,accounting:{state:'settled'}};}},context,taskType:'summary',instructionsVersion:'fixture-v1',language:'es',outputSchema:schema});
+  const recovered=await retained.retrieve(parameters());assert.equal(retrieved,1);assert.equal(recovered.content[0].text,'{"score":7}');assert.equal(recovered.execution.text,text);
+ });
+ await test('text-only facade preserves intentional Markdown fences',async()=>{
+  const text='\n```json\n{"score":7}\n```',out=await rig({reply:{content:[{type:'text',text}],stop_reason:'end_turn'}}).facade.create(parameters());
+  assert.equal(out.content[0].text,text);
+ });
+ for(const text of ['```json\n{"score":"wrong"}\n```','```json\n{"score":7','```json\nnot JSON\n```'])await test('fences do not bypass schema or completeness: '+text,async()=>{
+  const r=rig({outputSchema:schema,reply:{content:[{type:'text',text}],stop_reason:'end_turn'}});await assert.rejects(r.facade.create(parameters()),e=>e.code==='invalid_format');
+ });
  await test('legacy response shape passes through full simulated contract chain',async()=>{const r=rig();const out=await r.facade.create(parameters());assert.equal(out.content[0].text,'Synthetic response');assert.equal(out.stop_reason,'end_turn');assert.equal(out.model,'fixture-model');assert.deepEqual(r.events,['admit','provider','reconcile']);assert.equal(r.admitted.taskType,'summary');assert.equal(r.admitted.instructionsVersion,'fixture-v1');});
  await test('missing usage remains null in compatibility shape',async()=>{const out=await rig().facade.create(parameters());assert.equal(out.usage.input_tokens,7);assert.equal(out.usage.output_tokens,null);});
  for(const key of ['model','providerId','temperature','stream','metadata'])await test('legacy override '+key+' rejected before admission',async()=>{const r=rig();await assert.rejects(r.facade.create({...parameters(),[key]:'injected'}),e=>e.code==='invalid_format');assert.deepEqual(r.events,[]);});

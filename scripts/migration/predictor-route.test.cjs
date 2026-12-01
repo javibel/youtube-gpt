@@ -32,6 +32,10 @@ function harness(options={}){
 const results=[];
 async function test(name,fn,known=false){try{await fn();results.push({name,status:known?'KNOWN_DEFECT_REPRODUCED':'PASS'});}catch(error){results.push({name,status:'FAIL',error:error.message});}}
 (async()=>{
+ for(const leading of ['', '\n'])for(const opening of ['', '\n'])await test('fenced prediction preserves every field: '+JSON.stringify({leading,opening}),async()=>{
+  const text=leading+'```json'+opening+JSON.stringify(prediction)+'\n```';
+  const h=harness({text}),r=await h.run();assert.equal(r.status,200);assert.deepEqual(r.body.prediction,prediction);assert.equal(h.requests.filter(q=>q.url==='synthetic:provider').length,1);
+ });
  for(const headers of [
   {'X-Predictor-Recovery':'retained-only-v1'}, {'X-Predictor-Recovery':'fresh','Idempotency-Key':'synthetic-retained'},
   {'X-Predictor-Recovery':'','Idempotency-Key':'synthetic-retained'}, {'Idempotency-Key':'invalid key'}, {'Idempotency-Key':''},
