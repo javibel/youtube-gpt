@@ -117,3 +117,15 @@ test('measured overrun settles actual spend and does not latch subsequent calls'
  const snapshot=h.registry.resolve(h.cfg,req());await h.registry.preparePinned(snapshot,req(),{runId:'after-overrun'});
  }finally{await h.owner.stop();}
 });
+
+for(const model of ['gpt-6.1-terra','gpt-6-luna','gpt-6.2-sol'])test(model+' uses lowest reasoning for public and short JSON',()=>{
+ const r=req();r.budget.maxOutputTokens=512;
+ assert.equal(toResponse(r,model).reasoning.effort,model==='gpt-6.2-sol'?'low':'none');
+ r.taskType='content.generate';r.requiredCapabilities.push('json');r.outputSchema={type:'object'};
+ assert.equal(toResponse(r,model).reasoning.effort,model==='gpt-6.2-sol'?'low':'none');
+ assert.equal(toResponse(r,model).max_output_tokens,512);
+});
+for(const missing of [false,true])test('incomplete reasoning-only response settles '+(missing?'quote':'measured usage'),async()=>{
+ const h=rig(undefined,r=>{r.status='incomplete';r.incomplete_details={reason:'max_output_tokens'};r.output=[{type:'reasoning',summary:[]}];if(missing)delete r.usage;});
+ try{const out=await h.run();assert.equal(out.result.status,'incomplete');assert.equal(out.accounting.state,'settled');assert.equal(h.budget.reserved_micros,0);assert.equal(out.result.usage.estimated,missing);assert(h.budget.settled_micros>0);}finally{await h.owner.stop();}
+});
