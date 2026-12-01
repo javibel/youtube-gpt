@@ -30,7 +30,8 @@
     "migration:test:email-verification-server": "node scripts/migration/email-verification-server.test.cjs",
     "migration:test:email-verification:db": "node scripts/migration/email-verification-database.test.cjs",
     "migration:test:email-verification-resend": "node scripts/migration/email-verification-resend.test.cjs",
-    "migration:test:email-resend:db": "node scripts/migration/email-resend-database.test.cjs"
+    "migration:test:email-resend:db": "node scripts/migration/email-resend-database.test.cjs",
+    "migration:test:public-thumbnail": "node scripts/migration/public-seo-accounting.test.cjs && node scripts/migration/public-thumbnail-client.test.cjs && node scripts/migration/public-seo.test.cjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.92.0",

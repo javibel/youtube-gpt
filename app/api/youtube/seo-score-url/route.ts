@@ -351,14 +351,14 @@ Reply in this exact JSON format: {"es":"tip en español","en":"tip in english"}`
         return JSON.parse(text) as { es: string; en: string };
       })(),
       thumbUrl ? (async () => {
-        const task = await getMessagesTask({ serviceId: 'public-seo', taskType: 'public.thumbnail-review', language: 'es', instructionsVersion: 'public.thumbnail-review-v1',
+        const task = await getMessagesTask({ serviceId: 'public-seo', taskType: 'public.thumbnail-review', language: 'es', instructionsVersion: 'public.thumbnail-review-v2',
           outputSchema: { type: 'object', required: ['es', 'en', 'rating'], properties: {
             es: { type: 'string', minLength: 1 }, en: { type: 'string', minLength: 1 },
             rating: { type: 'string', enum: ['good', 'needs_improvement'] },
           }, additionalProperties: false },
         });
         const msg = await task.create({
-          max_tokens: 250,
+          max_tokens: 512,
           messages: [{
             role: 'user',
             content: [
@@ -372,6 +372,7 @@ Reply in this exact JSON format: {"es":"tip en español","en":"tip in english"}`
 4. Overall clickability
 
 Rate it as "good" or "needs_improvement" and give ONE specific actionable tip.
+Summarize in at most two short sentences per language (40 words maximum each). Do not list each criterion. Return only JSON, without markdown.
 
 Reply in this exact JSON: {"rating":"good"|"needs_improvement","es":"evaluación + tip en español","en":"evaluation + tip in english"}`,
               },

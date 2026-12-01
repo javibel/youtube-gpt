@@ -5,19 +5,22 @@
 const assert=require('node:assert/strict'),test=require('node:test'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),{createRequire}=require('node:module');
 const {harness,entries}=require('./shared-runtime.test.cjs'),{load}=require('./route-harness.cjs');
 const model='claude-haiku-4-5-20251001',tasks=['public.seo-tip','public.thumbnail-review'];
-async function exercise({geo='not_available',minimal=false,stop='end_turn',responseModel=model,extraUsage={}}={}){
+const release=require('../../lib/ai/ytubviral-native-release.json');
+const thumbnailCap=release.policies[tasks[1]].budget.maxOutputTokens;
+async function exercise({geo='not_available',minimal=false,stop='end_turn',responseModel=model,extraUsage={},requiredTokens=126}={}){
  const h=harness(),runs=new Map(),reservations=new Map(),results=new Map(),calls=[];
  const ownerFile=path.resolve(__dirname,'../../lib/ai/adapters/native-provider-owner.cjs'),entry={exports:{}},nativeRequire=createRequire(ownerFile);
  const fakeFetch=()=>{const fetch=async(url,options)=>{
   const body=JSON.parse(options.body),count=url.endsWith('/count_tokens'),vision=body.messages.some(m=>m.content.some(p=>p.type==='image'));calls.push({count,body});
-  const value=count?{input_tokens:370}:{model:responseModel,stop_reason:vision?stop:'end_turn',content:[{type:'text',text:vision&&stop!=='end_turn'?'{"es":"truncated':JSON.stringify({es:'Consejo sintético',en:'Synthetic tip',...(vision?{rating:'good'}:{})})}],usage:{input_tokens:370,output_tokens:vision&&stop==='max_tokens'?250:126,...(minimal?{}:{cache_read_input_tokens:0,cache_creation_input_tokens:0}),service_tier:'standard',inference_geo:geo,...extraUsage}};
+  const reason=vision?(requiredTokens>body.max_tokens?'max_tokens':stop):'end_turn';
+  const value=count?{input_tokens:370}:{model:responseModel,stop_reason:reason,content:[{type:'text',text:reason!=='end_turn'?'{"es":"truncated':JSON.stringify({es:'Consejo sintético completo: aumenta el contraste del texto para que destaque en pantallas pequeñas.',en:'Complete synthetic tip: increase text contrast so it stands out on small screens.',...(vision?{rating:'good'}:{})})}],usage:{input_tokens:370,output_tokens:vision?(reason==='max_tokens'?body.max_tokens:requiredTokens):126,...(minimal?{}:{cache_read_input_tokens:0,cache_creation_input_tokens:0}),service_tier:'standard',inference_geo:geo,...extraUsage}};
   const response=new Response(JSON.stringify(value),{headers:{'content-type':'application/json'}});Object.defineProperty(response,'url',{value:url});response.nativeClosed=async()=>{};return response;
  };fetch.stop=async()=>({drained:true,uncertain:false});return fetch;};
  vm.runInNewContext(fs.readFileSync(ownerFile,'utf8'),{module:entry,require:id=>id==='./anthropic-https.cjs'?{createAnthropicHttpsFetch:fakeFetch}:nativeRequire(id),AbortController,AbortSignal,structuredClone,setTimeout,clearTimeout,Buffer},{filename:ownerFile});
  const owner=entry.exports.createNativeWebProviderOwner({stopTimeoutMs:500,anthropic:{models:{[model]:{verified:true,executors:['ai'],capabilities:['text','json','vision']}},credentialRef:'test:seo-accounting',apiVersion:'2023-06-01',workspaceId:null,credentialTimeoutMs:1000,callTimeoutMs:3000,maxRequestBytes:16384,maxResponseBytes:16384,readCredential:()=> 'synthetic-only',resolveAddress:()=>assert.fail('No DNS'),requestReservation:{revision:entry.exports.WEB_RESERVATION_REVISION,pricingSelections:[{model,tariffRevision:'anthropic-public-2026-10-28',mode:'standard-global-direct',cacheWriteTtl:'5m'}],authorizeTokenCount:()=>true,authorizeCountedReservation:()=>true}}});
  const budget={budget_id:'synthetic-budget',currency:'USD',limit_micros:30000000,reserved_micros:0,settled_micros:0,blocked:false};
  h.state.budgets=[budget];h.state.head.profiles={default:Object.fromEntries(tasks.map(t=>[t,{providerId:'anthropic',model}]))};h.state.head.activeProfile='default';h.state.declarations=[{id:'web',contractVersions:['1.0'],adapters:{anthropic:'messages-v1'}}];
- Object.assign(h.options,{adapters:owner.adapters,taskCatalog:Object.fromEntries(tasks.map(t=>[t,{executor:'ai',runtimeIds:['web'],capabilities:['text','json',...(t===tasks[1]?['vision']:[])]}])),policies:Object.fromEntries(tasks.map(t=>[t,{serviceIds:['public-seo'],maxToolCalls:0,budget:{currency:'USD',maxCostMicros:3000000,maxOutputTokens:1024,deadlineMs:3000}}])),budgetBindings:Object.fromEntries(tasks.map(t=>[t,['synthetic-budget']]))});
+ Object.assign(h.options,{adapters:owner.adapters,taskCatalog:Object.fromEntries(tasks.map(t=>[t,{executor:'ai',runtimeIds:['web'],capabilities:['text','json',...(t===tasks[1]?['vision']:[])]}])),policies:Object.fromEntries(tasks.map(t=>[t,{...release.policies[t],budget:{...release.policies[t].budget,deadlineMs:3000}}])),budgetBindings:Object.fromEntries(tasks.map(t=>[t,['synthetic-budget']]))});
  // SQL-shaped memory boundary: the production control-store owns all accounting
  // decisions. This does not claim PostgreSQL concurrency/trigger coverage.
  h.state.executorQuery=async(sql,a=[])=>{
@@ -44,9 +47,9 @@ async function exercise({geo='not_available',minimal=false,stop='end_turn',respo
   const route=load('app/api/youtube/seo-score-url/route.ts',{'next/server':{NextResponse:Response},'@/lib/ai/task-runtime':e.task,'@/lib/prisma':{prisma:{$queryRaw:async()=>[{hits:1}]}}},{process:{env:{YOUTUBE_API_KEY:'synthetic-only'}},fetch:async url=>{assert.equal(new URL(url).hostname,'www.googleapis.com');return Response.json({items:[{snippet:{title:'Synthetic educational video',description:'Synthetic description',tags:['synthetic'],thumbnails:{high:{url:'https://synthetic.invalid/thumbnail.jpg'}}},statistics:{viewCount:'100',likeCount:'8',commentCount:'2'},contentDetails:{duration:'PT2M'}}]});}});
   const response=await route.POST(new Request('https://synthetic.invalid/api/youtube/seo-score-url',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({url:'synthetic01'})}));assert.equal(response.status,200);
   assert.equal(calls.filter(c=>c.count).length,1);assert.equal(calls.filter(c=>!c.count).length,2);
-  assert.deepEqual([...reservations.values()].map(q=>q.amount_micros).sort((a,b)=>a-b),[7045,251250]);
+  assert.deepEqual([...reservations.values()].map(q=>q.amount_micros).sort((a,b)=>a-b),[7045,250000+thumbnailCap*5]);
   assert.equal(runs.size,2);
-  return {runs:[...runs.values()],reservations:[...reservations.values()],budget,body:await response.json()};
+  return {runs:[...runs.values()],reservations:[...reservations.values()],budget,body:await response.json(),calls};
  }finally{assert.equal((await owner.stop()).drained,true);}
 }
 for(const geo of [null,'global','not_available'])for(const minimal of [false,true])test('SEO route settles Haiku geography '+geo+' with '+(minimal?'minimal':'complete')+' cache metadata',async()=>{
@@ -54,8 +57,18 @@ for(const geo of [null,'global','not_available'])for(const minimal of [false,tru
  assert(out.reservations.every(q=>q.state==='settled'&&q.actual_micros===1000));assert.equal(out.budget.reserved_micros,0);assert.equal(out.budget.settled_micros,2000);
 });
 test('truncated thumbnail remains incomplete and is excluded from UI but settles its measured tokens',async()=>{
- const out=await exercise({stop:'max_tokens',minimal:true}),thumbnail=out.runs.find(r=>r.task_type===tasks[1]);assert.equal(thumbnail.status,'incomplete');assert.equal(thumbnail.usage.costMicros,1620);assert(out.reservations.every(q=>q.state==='settled'));assert.equal(out.budget.reserved_micros,0);assert.equal(out.body.checklist.some(c=>c.key==='thumbnail_quality'),false);assert.equal(out.body.checklist.some(c=>c.key==='ai_tip'),true);
+ const out=await exercise({stop:'max_tokens',minimal:true}),thumbnail=out.runs.find(r=>r.task_type===tasks[1]);assert.equal(thumbnail.status,'incomplete');assert.equal(thumbnail.usage.costMicros,370+thumbnailCap*5);assert(out.reservations.every(q=>q.state==='settled'));assert.equal(out.budget.reserved_micros,0);assert.equal(out.body.checklist.some(c=>c.key==='thumbnail_quality'),false);assert.equal(out.body.checklist.some(c=>c.key==='ai_tip'),true);
+});
+
+for(const requiredTokens of [320,512])test('complete thumbnail beyond old 250-token cap reaches checklist and settles actual usage: '+requiredTokens,async()=>{
+ // Token counts supplied by the synthetic transport, not measured provider samples.
+ const out=await exercise({requiredTokens}),thumbnail=out.runs.find(r=>r.task_type===tasks[1]);
+ assert.equal(thumbnail.status,'completed');assert.equal(thumbnail.usage.costMicros,370+requiredTokens*5);
+ assert.equal(out.reservations.find(q=>q.run_id===thumbnail.run_id).state,'settled');
+ assert.equal(out.budget.reserved_micros,0);assert(out.body.checklist.some(c=>c.key==='thumbnail_quality'&&c.detail.es.includes('completo')&&c.detail.en.includes('Complete')));
+ const wire=out.calls.find(c=>!c.count&&c.body.messages[0].content.some(p=>p.type==='image')).body;
+ assert.equal(wire.max_tokens,512);assert.match(wire.messages[0].content.find(p=>p.type==='text').text,/40 words/);
 });
 test('contrary geography, different model, unknown fees and missing tokens retain the quoted reservations',async()=>{
- for(const change of [{geo:'us'},{responseModel:'claude-sonnet-4-6'},{extraUsage:{new_billing_metric:1}},{extraUsage:{input_tokens:null}},{stop:'max_tokens',extraUsage:{new_billing_metric:1}}]){const out=await exercise(change);assert(out.runs.every(r=>r.usage.costMicros===null));assert(out.reservations.every(q=>q.state==='uncertain'));assert.equal(out.budget.reserved_micros,258295);if(change.stop)assert.equal(out.runs.find(r=>r.task_type===tasks[1]).status,'incomplete');}
+ for(const change of [{geo:'us'},{responseModel:'claude-sonnet-4-6'},{extraUsage:{new_billing_metric:1}},{extraUsage:{input_tokens:null}},{stop:'max_tokens',extraUsage:{new_billing_metric:1}}]){const out=await exercise(change);assert(out.runs.every(r=>r.usage.costMicros===null));assert(out.reservations.every(q=>q.state==='uncertain'));assert.equal(out.budget.reserved_micros,7045+250000+thumbnailCap*5);if(change.stop)assert.equal(out.runs.find(r=>r.task_type===tasks[1]).status,'incomplete');}
 });

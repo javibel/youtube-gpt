@@ -633,7 +633,7 @@
       "budget": {
         "currency": "USD",
         "maxCostMicros": 3000000,
-        "maxOutputTokens": 250,
+        "maxOutputTokens": 512,
         "deadlineMs": 90000
       }
     },
