@@ -34,20 +34,22 @@ function rig(model='gpt-6.1-terra',change=()=>{},key='synthetic-key'){
   if(sql.includes('active_revision'))return [{payload:cfg}];
   if(sql.startsWith('SELECT currency'))return [budget];
   if(sql.startsWith('UPDATE ytv_ai_test_v1.budgets SET reserved_micros=reserved_micros+')){if(budget.blocked||budget.reserved_micros+budget.settled_micros+a[1]>budget.limit_micros)return [];budget.reserved_micros+=a[1];return [{budget_id:a[0]}];}
-  if(sql.startsWith('UPDATE ytv_ai_test_v1.budgets SET reserved_micros=reserved_micros-')){budget.reserved_micros-=a[1];budget.settled_micros+=a[2];budget.blocked=budget.blocked||budget.reserved_micros+budget.settled_micros>budget.limit_micros;return [];}
+  if(sql.startsWith('UPDATE ytv_ai_test_v1.budgets SET reserved_micros=reserved_micros-')){assert(budget.reserved_micros-a[1]+budget.settled_micros+a[2]<=budget.limit_micros,'production budgets_check');budget.reserved_micros-=a[1];budget.settled_micros+=a[2];return [];}
+  if(sql.startsWith('UPDATE ytv_ai_test_v1.budgets SET blocked=true')){budget.blocked=true;return [];}
   if(sql.startsWith('INSERT INTO ytv_ai_test_v1.runs')){runs.set(a[0],{request_id:a[1],snapshot:JSON.parse(a[6])});return [];}
   if(sql.startsWith('INSERT INTO ytv_ai_test_v1.reservations')){reservations.set(a[0],{budget_id:a[1],amount_micros:a[2],state:'reserved',actual_micros:null});return [];}
   if(sql.startsWith('SELECT * FROM ytv_ai_test_v1.reservations'))return [reservations.get(a[0])];
   if(sql.startsWith('SELECT request_id,snapshot'))return [runs.get(a[0])];
   if(sql.startsWith('SELECT payload'))return results.has(a[0])?[{payload:results.get(a[0])}]:[];
   if(sql.startsWith('INSERT INTO ytv_ai_test_v1.results')){results.set(a[0],JSON.parse(a[1]));return [];}
-  if(sql.startsWith("UPDATE ytv_ai_test_v1.reservations SET state='settled'")){Object.assign(reservations.get(a[0]),{state:'settled',actual_micros:a[1]});return [];}
+  if(sql.startsWith("UPDATE ytv_ai_test_v1.reservations SET state='settled'")){assert(a[1]!==null&&a[1]<=reservations.get(a[0]).amount_micros,'production reservation guard');Object.assign(reservations.get(a[0]),{state:'settled',actual_micros:a[1]});return [];}
   if(sql.startsWith("UPDATE ytv_ai_test_v1.reservations SET state='uncertain'")){reservations.get(a[0]).state='uncertain';return [];}
   if(sql.startsWith('UPDATE ytv_ai_test_v1.runs SET status=')){Object.assign(runs.get(a[0]),{status:a[1],usage:JSON.parse(a[2])});return [];}
+  if(sql.startsWith('SELECT status,usage'))return [runs.get(a[0])];
   throw Error('Unexpected fixture SQL: '+sql);
  };
  const store=createControlStore({role:'executor',transaction:fn=>fn({query})},registry),runner=createTaskRunner({registry,store});
- return {owner,registry,cfg,calls,budget,reservations,store,run:request=>runner.run(request??req(),{runId:'synthetic-run',budgetId:'synthetic-shared-pool'})};
+ return {owner,registry,cfg,calls,budget,reservations,results,runs,store,run:request=>runner.run(request??req(),{runId:'synthetic-run',budgetId:'synthetic-shared-pool'})};
 }
 test('release preserves every active selection, caps and agent while declaring three web models',()=>{
  const c=captureRelease();assert.equal(release.configuration.activeProfile,'Preservado');
@@ -96,6 +98,33 @@ test('shared readiness accepts dormant OpenAI without key, but rejects an active
  h.state.head.activeProfile='other';
  await assert.rejects(loadBootstrap().createSharedRuntimeBootstrap(h.options).prepare(),e=>e.code==='credentials');
 });
+test('active Claude bootstraps with current storage guards and absent OPENAI_API_KEY',async()=>{
+ const config=captureRelease(),file=path.resolve(__dirname,'../../lib/ai/adapters/native-platform-bindings.cjs'),real=createRequire(file),entry={exports:{}};
+ const env={ANTHROPIC_API_KEY:'synthetic-claude'};assert.equal(Object.hasOwn(env,'OPENAI_API_KEY'),false);
+ vm.runInNewContext(fs.readFileSync(file,'utf8'),{module:entry,AbortSignal,AbortController,Buffer,require:id=>id==='node:process'?{release:{name:'node'},env}:id==='node:dns'?{lookup:()=>assert.fail('No DNS')}:real(id)});
+ const bindings=entry.exports.createNativePlatformBindings({providerIds:['anthropic','openai'],optionalCredentialProviderIds:config.optionalCredentialProviderIds,authorizeCredentialAccess:config.authorizeCredentialAccess,stopTimeoutMs:1000});
+ const {createNativeWebProviderOwner}=require('../../lib/ai/adapters/native-provider-owner.cjs');
+ const owner=createNativeWebProviderOwner({stopTimeoutMs:1000,...Object.fromEntries(['anthropic','openai'].map(providerId=>[providerId,{...config.providers[providerId],credentialRef:providerId==='anthropic'?'env:ANTHROPIC_API_KEY':'env:OPENAI_API_KEY',readCredential:bindings.readCredential,resolveAddress:()=>assert.fail('No DNS')}]))});
+ try{
+  const {harness,loadBootstrap}=require('./shared-runtime.test.cjs'),h=harness(),seen=[],guards=require('./fixtures/operating-budget-guards.json'),budgetId='ytv-operating-models:2026-12';
+  h.options.adapters=owner.adapters;h.options.checkCredential=async c=>{seen.push(c.providerId);return owner.checkCredential(c);};
+  h.state.head.profiles={Claude:{summary:{providerId:'anthropic',model:release.modelIds[0]}},OpenAI:{summary:{providerId:'openai',model:'gpt-6-luna'}}};h.state.head.activeProfile='Claude';
+  h.options.operatingBudget=release.operatingBudget;h.options.budgetBindings={summary:[release.operatingBudget.budgetId]};h.options.policies.summary.budget.currency='USD';
+  const budget={budget_id:budgetId,currency:'USD',limit_micros:'30000000',reserved_micros:'0',settled_micros:'0',blocked:false,encumbered_micros:'0',alert_at_24_usd:false,settled_at_24_usd:false};
+  h.state.executorQuery=async sql=>{
+   if(sql.includes('current_database()'))return[h.state.executorRow];
+   if(sql.includes('ensure_current_operating_model_budget_v1'))return[{budget_id:budgetId}];
+   if(sql.includes('pg_catalog.pg_trigger'))return[{role_name:'ytv_ai_executor',native_month:'2026-12',status_read:true,status_write:false,guards}];
+   if(sql.includes('operating_model_budget_status_v1')||sql.includes('FROM ytv_ai_test_v1.budgets'))return[budget];
+   if(sql.includes('pg_advisory_xact_lock')||sql.includes('reservations'))return[];
+   if(sql.includes('active_revision')||sql.includes('.revisions'))return[{payload:structuredClone(h.state.head)}];
+   throw Error('Unexpected SQL: '+sql);
+  };
+  const ready=await loadBootstrap().createSharedRuntimeBootstrap(h.options).prepare();
+  assert.deepEqual([...ready.readiness.providerIds],['anthropic']);assert(seen.length>0&&seen.every(id=>id==='anthropic'));assert.deepEqual([...ready.readiness.budgetIds],[budgetId]);assert.equal(h.state.dispatches.length,0);
+  h.state.head.activeProfile='OpenAI';await assert.rejects(loadBootstrap().createSharedRuntimeBootstrap(h.options).prepare(),{code:'credentials'});
+ }finally{await owner.stop();await bindings.stop();}
+});
 test('long context, mixed write lifetimes, rounding and unknown model pricing',()=>{
  for(const model of Object.keys(release.openaiModels)){
   const pricing=createOpenAIPricing(),request=req();request.messages[0].content[0].text='x'.repeat(140000);request.budget.maxCostMicros=3000000;
@@ -132,10 +161,14 @@ for(const [model,expected] of [['gpt-6.1-terra',2308840],['gpt-6-luna',230884]])
  }finally{await h.owner.stop();}
 });
 
-test('measured overrun settles actual spend and does not latch subsequent calls',async()=>{
+test('measured overrun settles reservation, audits actual spend and replays without a process latch',async()=>{
  const h=rig(undefined,r=>{r.usage.input_tokens=20000;r.usage.total_tokens=20100;});
- try{const out=await h.run();assert.equal(out.accounting.state,'settled');assert.equal(out.result.usage.reservationPolicyBreached,true);assert.equal(h.budget.settled_micros,20385);assert.equal(h.budget.reserved_micros,0);
- const snapshot=h.registry.resolve(h.cfg,req());await h.registry.preparePinned(snapshot,req(),{runId:'after-overrun'});
+ try{const out=await h.run(),q=h.reservations.get('synthetic-run');assert.equal(out.accounting.state,'settled');assert.equal(out.result.usage.reservationPolicyBreached,true);assert.equal(out.result.usage.costMicros,20385);assert.equal(out.result.usage.estimated,false);assert(q.amount_micros<20385);assert.equal(q.actual_micros,q.amount_micros);assert.equal(h.budget.settled_micros,q.amount_micros);assert.equal(h.budget.reserved_micros,0);assert.equal(h.budget.blocked,false);
+ assert.deepEqual(h.results.get('synthetic-run'),out.result);assert.deepEqual(h.runs.get('synthetic-run').usage,out.result.usage);
+ assert.deepEqual(await h.store.reconcile('synthetic-run',{status:out.result.status,usage:out.result.usage,result:out.result}),{state:'settled',replay:true});assert.equal(h.budget.settled_micros,q.amount_micros);
+ const altered=structuredClone(out.result);altered.usage.costMicros++;await assert.rejects(h.store.reconcile('synthetic-run',{status:altered.status,usage:altered.usage,result:altered}),{code:'uncertain'});
+ for(const model of Object.keys(release.openaiModels)){const snapshot={...h.registry.resolve(h.cfg,req()),model};await h.registry.preparePinned(snapshot,req(),{runId:'after-overrun'});}
+ await h.store.admit({...req(),requestId:'next'},{runId:'next',budgetId:'synthetic-shared-pool'});assert.equal(h.calls.length,1);
  }finally{await h.owner.stop();}
 });
 
@@ -151,9 +184,16 @@ for(const missing of [false,true])test('incomplete reasoning-only response settl
  try{const out=await h.run();assert.equal(out.result.status,'incomplete');assert.equal(out.accounting.state,'settled');assert.equal(h.budget.reserved_micros,0);assert.equal(out.result.usage.estimated,missing);assert(h.budget.settled_micros>0);}finally{await h.owner.stop();}
 });
 
-test('measured monthly overrun remains settled, records all spend and rejects the next admission',async()=>{
+test('measured overrun at the monthly ceiling never exceeds 30 USD and rejects the next admission',async()=>{
  const h=rig(undefined,r=>{r.usage.input_tokens=20000;r.usage.total_tokens=20100;});
- try{h.budget.settled_micros=29985000;const out=await h.run();assert.equal(out.accounting.state,'settled');assert.equal(h.budget.settled_micros,30005385);assert.equal(h.budget.blocked,true);assert.equal(h.budget.reserved_micros,0);
+ try{const snapshot=h.registry.resolve(h.cfg,req()),prepared=await h.registry.preparePinned(snapshot,req(),{runId:'quote'});h.budget.settled_micros=30000000-prepared.reservationMicros;const out=await h.run();assert.equal(out.accounting.state,'settled');assert.equal(out.result.usage.costMicros,20385);assert.equal(h.budget.settled_micros,30000000);assert.equal(h.budget.blocked,false);assert.equal(h.budget.reserved_micros,0);
  await assert.rejects(h.store.admit({...req(),requestId:'next'},{runId:'next',budgetId:'synthetic-shared-pool'}),{code:'quota'});assert.equal(h.calls.length,1);
+ }finally{await h.owner.stop();}
+});
+
+test('uncertain OpenAI overrun retains the reservation instead of settling',async()=>{
+ const h=rig(undefined,r=>{r.usage.input_tokens=20000;r.usage.total_tokens=20100;});
+ try{const request=req(),admission=await h.store.admit(request,{runId:'synthetic-run',budgetId:'synthetic-shared-pool'}),result=await h.registry.runPinned(admission.snapshot,request,{runId:'synthetic-run',prepared:admission.prepared});
+ const receipt=await h.store.reconcile('synthetic-run',{status:'uncertain',usage:result.usage});assert.equal(receipt.state,'uncertain');assert.equal(h.budget.settled_micros,0);assert.equal(h.budget.reserved_micros,h.reservations.get('synthetic-run').amount_micros);assert.equal(h.budget.blocked,true);
  }finally{await h.owner.stop();}
 });

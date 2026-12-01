@@ -24,7 +24,7 @@ CREATE TABLE ytv_ai_v1.budgets (
  reserved_micros bigint NOT NULL DEFAULT 0 CHECK(reserved_micros>=0),
  settled_micros bigint NOT NULL DEFAULT 0 CHECK(settled_micros>=0),
  blocked boolean NOT NULL DEFAULT false,
- CHECK(reserved_micros+settled_micros<=limit_micros OR blocked)
+ CHECK(reserved_micros+settled_micros<=limit_micros)
 );
 CREATE TABLE ytv_ai_v1.runs (
  run_id text PRIMARY KEY, request_id text NOT NULL UNIQUE, task_type text NOT NULL,

@@ -33,9 +33,15 @@ require('node:test')('daily and monthly exhaustion reject both profiles; status 
  const status=await reader.operatingBudgetStatus();assert.equal(status.settledMicros,30000001);assert.equal(status.blocked,true);assert.equal(reads.length,1);assert.match(reads[0],/^SELECT .*operating_model_budget_status_v1/);assert.doesNotMatch(reads[0],/ensure_current|INSERT|UPDATE/);
 });
 
-require('node:test')('prepared overrun migration matches verified SQL body and retains daily admission cap',()=>{
- const fs=require('node:fs'),path=require('node:path'),guards=require('../../../scripts/migration/fixtures/operating-budget-guards.json');
- const sql=fs.readFileSync(path.resolve(__dirname,'../../../prisma/openai-measured-settlement-migration.sql'),'utf8');
- assert(sql.includes(guards[1].body));assert.match(guards[1].body,/reservationPolicyBreached/);assert.match(guards[1].body,/encumbered\+NEW.amount_micros>3000000/);assert.match(sql,/limit_micros OR blocked/);
- const rollback=fs.readFileSync(path.resolve(__dirname,'../../../prisma/openai-measured-settlement-rollback.sql'),'utf8');assert.doesNotMatch(rollback,/reservationPolicyBreached/);
+require('node:test')('verifyStorage accepts current production digests without an A2 migration and rejects changed guards',async()=>{
+ const fs=require('node:fs'),path=require('node:path'),{createHash}=require('node:crypto'),guards=require('../../../scripts/migration/fixtures/operating-budget-guards.json');
+ const currentDigests=['1f0f54199dade13a04704132e85b9a3c76eb1170800477f7af16e2eeec7549cd','2637dbb3ad6ba2901e87423e88077e2ec6c632de9f495a031ebc29535f9a3855','894409723564ba512c4e4a0c76cffe46d034533d6c7be110a2f5f182b3821ab5'];
+ assert.deepEqual(guards.map(g=>createHash('sha256').update(g.body.replace(/\r\n/g,'\n')).digest('hex')),currentDigests);
+ const guard=captureOperatingBudget(policy,bindings,policies),reads=[];
+ const tx=items=>({query:async sql=>{reads.push(sql);assert(sql.startsWith('SELECT '));return sql.includes('pg_catalog.pg_trigger')?[{role_name:'ytv_ai_executor',native_month:'2026-10',status_read:true,status_write:false,guards:items}]:[{budget_id:policy.budgetId,currency:'USD',limit_micros:'30000000',reserved_micros:'0',settled_micros:'0',blocked:false,encumbered_micros:'0',alert_at_24_usd:false,settled_at_24_usd:false}];}});
+ assert.equal((await guard.verifyStorage(tx(guards))).guardsVerified,true);assert.equal(reads.length,2);
+ const changed=structuredClone(guards);changed[1].body+='\n';await assert.rejects(guard.verifyStorage(tx(changed)),{code:'permissions'});
+ assert.match(guards[1].body,/NEW.actual_micros>NEW.amount_micros/);assert.doesNotMatch(guards[1].body,/reservationPolicyBreached/);
+ for(const name of ['control-operational.sql','control-test.sql']){const sql=fs.readFileSync(path.join(__dirname,name),'utf8');assert.match(sql,/CHECK\(reserved_micros\+settled_micros<=limit_micros\)/);assert.doesNotMatch(sql,/limit_micros OR blocked/);}
+ assert(!fs.readdirSync(path.resolve(__dirname,'../../../prisma')).some(name=>/^openai-measured-settlement-.*\.sql$/.test(name)));
 });
