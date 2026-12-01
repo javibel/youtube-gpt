@@ -103,10 +103,17 @@ test('long context, mixed write lifetimes, rounding and unknown model pricing',(
   // 73K ordinary, 100K reads, 50K each write lifetime; long context applies to all.
   assert.equal(result.costMicros,model==='gpt-6.1-terra'?531750:model==='gpt-6-luna'?54175:1063500);
   assert.equal(result.estimated,false);assert.equal(result.reservationPolicyBreached,true);
-  assert.throws(()=>pricing.preflight({payload,request,snapshot}),e=>e.code==='quota');
+  assert.doesNotThrow(()=>pricing.preflight({payload,request,snapshot}));
  }
  assert.throws(()=>createOpenAIPricing().preflight({payload:toResponse(req(),'unknown'),request:req(),snapshot:{providerId:'openai',model:'unknown'}}));
 });
 test('vision quote uses full input context; over-budget or tools reject without generation',async()=>{
  const h=rig();try{const request=req();request.messages[0].content.push({type:'image',url:'https://synthetic.invalid/thumbnail.png',mediaType:'image/png'});request.requiredCapabilities.push('vision');const snapshot=h.registry.resolve(h.cfg,request);const prepared=await h.registry.preparePinned(snapshot,request,{runId:'vision'});assert.equal(prepared.reservationMicros,2312500);request.budget.maxCostMicros=100;await assert.rejects(h.registry.preparePinned(snapshot,request,{runId:'low'}));assert.equal(h.calls.length,0);}finally{await h.owner.stop();}
+});
+
+test('measured overrun settles actual spend and does not latch subsequent calls',async()=>{
+ const h=rig(undefined,r=>{r.usage.input_tokens=20000;r.usage.total_tokens=20100;});
+ try{const out=await h.run();assert.equal(out.accounting.state,'settled');assert.equal(out.result.usage.reservationPolicyBreached,true);assert.equal(h.budget.settled_micros,20385);assert.equal(h.budget.reserved_micros,0);
+ const snapshot=h.registry.resolve(h.cfg,req());await h.registry.preparePinned(snapshot,req(),{runId:'after-overrun'});
+ }finally{await h.owner.stop();}
 });

@@ -25,6 +25,7 @@ export interface Usage {
   inputTokens: number | null; outputTokens: number | null; cacheReadTokens: number | null;
   cacheWriteTokens: number | null; toolCalls: number | null; costMicros: number | null;
   currency: string; priceVersion: string | null; estimated: boolean;
+  reservationPolicyBreached?: boolean;
 }
 export interface AdapterResult {
   status: Status; text?: string | null; data?: unknown; sources?: { url: string; title: string }[];

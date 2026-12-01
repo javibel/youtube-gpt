@@ -134,6 +134,9 @@
         },
         "estimated": {
           "type": "boolean"
+        },
+        "reservationPolicyBreached": {
+          "type": "boolean"
         }
       },
       "required": [

@@ -20,7 +20,7 @@ CREATE TABLE IF NOT EXISTS ytv_ai_test_v1.budgets (
  reserved_micros bigint NOT NULL DEFAULT 0 CHECK(reserved_micros>=0),
  settled_micros bigint NOT NULL DEFAULT 0 CHECK(settled_micros>=0),
  blocked boolean NOT NULL DEFAULT false,
- CHECK(reserved_micros+settled_micros<=limit_micros)
+ CHECK(reserved_micros+settled_micros<=limit_micros OR blocked)
 );
 CREATE TABLE IF NOT EXISTS ytv_ai_test_v1.runs (
  run_id text PRIMARY KEY, request_id text NOT NULL UNIQUE, task_type text NOT NULL,

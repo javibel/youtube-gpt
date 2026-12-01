@@ -8,7 +8,7 @@ const MONTHLY_BUDGET='ytv-operating-models:{native_month}';
 const concreteId=id=>typeof id==='string'&&/^ytv-operating-models:[0-9]{4}-(0[1-9]|1[0-2])$/.test(id);
 const guards=Object.freeze([
  Object.freeze({name:'ytv_operating_model_budget_row_v1',table:'budgets',fn:'guard_operating_model_budget_row_v1',type:23,columns:[],digest:'1f0f54199dade13a04704132e85b9a3c76eb1170800477f7af16e2eeec7549cd'}),
- Object.freeze({name:'ytv_operating_model_reservation_v1',table:'reservations',fn:'guard_operating_model_reservation_v1',type:23,columns:[],digest:'2637dbb3ad6ba2901e87423e88077e2ec6c632de9f495a031ebc29535f9a3855'}),
+ Object.freeze({name:'ytv_operating_model_reservation_v1',table:'reservations',fn:'guard_operating_model_reservation_v1',type:23,columns:[],digest:'f447c131962a1b934e07877aaee3e14e368fadf04e8b597afa06295c71eace0a'}),
  Object.freeze({name:'ytv_operating_model_dispatch_v1',table:'runs',fn:'guard_operating_model_dispatch_v1',type:19,columns:['created_at','dispatch_digest','dispatched_at'],digest:'894409723564ba512c4e4a0c76cffe46d034533d6c7be110a2f5f182b3821ab5'})
 ]);
 const inspectionSql=`SELECT current_user AS role_name,to_char(clock_timestamp() AT TIME ZONE 'Europe/Madrid','YYYY-MM') AS native_month,

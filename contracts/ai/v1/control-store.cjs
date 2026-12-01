@@ -260,13 +260,16 @@ function createControlStore(database,registry,options={}){
      return {state:'settled',replay:true};
     }
     const amount=Number(reservation.amount_micros);
-    if(cost===null||cost>amount||status==='uncertain'){
+    // A measured OpenAI overrun is known spend, not an unknown remote outcome.
+    // Other providers retain their existing overrun policy.
+    const measuredOverrun=cost!==null&&cost>amount&&usage?.estimated===false&&usage?.reservationPolicyBreached===true&&result?.providerId==='openai';
+    if(cost===null||cost>amount&&!measuredOverrun||status==='uncertain'){
      if(cost!==null&&cost>amount)await tx.query('UPDATE __ytv_control__.budgets SET blocked=true WHERE budget_id=$1',[reservation.budget_id]);
      await tx.query("UPDATE __ytv_control__.reservations SET state='uncertain' WHERE run_id=$1",[runId]);
      await tx.query("UPDATE __ytv_control__.runs SET status=$2,usage=$3::jsonb,finished_at=CASE WHEN $2='uncertain' THEN NULL ELSE now() END WHERE run_id=$1",[runId,status,JSON.stringify(usage??null)]);
      return {state:'uncertain',retainedMicros:amount};
     }
-    await tx.query('UPDATE __ytv_control__.budgets SET reserved_micros=reserved_micros-$2,settled_micros=settled_micros+$3 WHERE budget_id=$1',[reservation.budget_id,amount,cost]);
+    await tx.query('UPDATE __ytv_control__.budgets SET reserved_micros=reserved_micros-$2,settled_micros=settled_micros+$3,blocked=blocked OR reserved_micros-$2+settled_micros+$3>limit_micros WHERE budget_id=$1',[reservation.budget_id,amount,cost]);
     await tx.query("UPDATE __ytv_control__.reservations SET state='settled',actual_micros=$2 WHERE run_id=$1",[runId,cost]);
     await tx.query('UPDATE __ytv_control__.runs SET status=$2,usage=$3::jsonb,finished_at=now() WHERE run_id=$1',[runId,status,JSON.stringify(usage)]);
     return {state:'settled',replay:false};

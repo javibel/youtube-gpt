@@ -78,7 +78,8 @@ function validateResult(result,request,snapshot,runId){
   if(result.text!==undefined&&result.text!==null&&typeof result.text!=='string')fail('invalid_format','Invalid result text');
   if(result.usage!=null&&!record(result.usage))fail('invalid_format','Usage must be an object');
   const usage={inputTokens:null,outputTokens:null,cacheReadTokens:null,cacheWriteTokens:null,toolCalls:null,costMicros:null,currency:request.budget.currency,priceVersion:null,estimated:true,...(result.usage??{})};
-  only(usage,['inputTokens','outputTokens','cacheReadTokens','cacheWriteTokens','toolCalls','costMicros','currency','priceVersion','estimated'],'usage');
+  only(usage,['inputTokens','outputTokens','cacheReadTokens','cacheWriteTokens','toolCalls','costMicros','currency','priceVersion','estimated','reservationPolicyBreached'],'usage');
+  if(usage.reservationPolicyBreached!==undefined&&typeof usage.reservationPolicyBreached!=='boolean')fail('invalid_format','Invalid reservation policy evidence');
   for(const key of ['inputTokens','outputTokens','cacheReadTokens','cacheWriteTokens','toolCalls','costMicros'])if(usage[key]!==null&&!integer(usage[key]))fail('invalid_format','Invalid usage metric');
   if(usage.currency!==request.budget.currency||typeof usage.estimated!=='boolean'||(usage.costMicros!==null&&!text(usage.priceVersion)))fail('invalid_format','Cost provenance required');
   if(usage.priceVersion!==null&&!text(usage.priceVersion))fail('invalid_format','Invalid price version');
