@@ -9,6 +9,16 @@ const cfg={contractVersion:'1.0',revision:'fixture-config',fallback:'none',activ
 function rig(options={}){const calls=[],registry=createRegistry();registry.register(createOpenAIAdapter({models:{'fixture-model':{verified:true,executors:['ai'],capabilities:['text','json','vision','web_search','prompt_cache']}},credentialRef:'test:fixture',preflight:options.preflight??(async()=>({upperBoundMicros:90,currency:'EUR',priceVersion:'synthetic-tariff'})),priceUsage:options.priceUsage,transport:{create:async(payload,opts)=>{calls.push({payload,opts});if(options.error)throw options.error;return options.response??response();}}}));return {calls,run:(req=request(),opts={})=>registry.run(cfg,req,{runId:'fixture-run',...opts})};}
 const results=[];async function test(name,fn){try{await fn();results.push({name,status:'PASS'});}catch(e){results.push({name,status:'FAIL',error:e.message});}}
 (async()=>{
+ await test('public and short JSON use minimum supported reasoning; incomplete measured output keeps usage',async()=>{
+  for(const model of ['gpt-6.1-terra','gpt-6-luna','gpt-6.2-sol']){
+   const r=request();r.taskType='public.thumbnail-review';r.budget.maxOutputTokens=512;
+   assert.equal(toResponse(r,model).reasoning.effort,model==='gpt-6.2-sol'?'low':'none');
+   r.taskType='short-json';r.requiredCapabilities.push('json');r.outputSchema={type:'object'};
+   assert.equal(toResponse(r,model).reasoning.effort,model==='gpt-6.2-sol'?'low':'none');
+  }
+  const out=await rig({response:response({status:'incomplete',output:[{type:'reasoning',summary:[]}]}),priceUsage:async()=>({costMicros:8,currency:'EUR',priceVersion:'synthetic',estimated:false})}).run();
+  assert.equal(out.status,'incomplete');assert.equal(out.usage.costMicros,8);assert.equal(out.usage.estimated,false);
+ });
  await test('text mapping, disabled persistence, output allowance and retry policy',async()=>{const r=rig();const out=await r.run();assert.equal(out.status,'completed');const {payload,opts}=r.calls[0];assert.equal(payload.input[0].content[0].text,'Synthetic input');assert.equal(payload.max_output_tokens,40);assert.equal(payload.store,false);assert.equal(payload.stream,false);assert.equal(payload.background,false);assert.equal(payload.truncation,'disabled');assert.equal(opts.maxRetries,0);assert.ok(opts.signal);});
  await test('leading system and instruction cache prefix retained',async()=>{const req=request();req.requiredCapabilities.push('prompt_cache');req.messages.unshift({role:'system',content:[{type:'text',text:'Synthetic policy'}]});assert.equal(toResponse(req,'fixture-model').instructions,'Synthetic instructions\n\nSynthetic policy');});
  await test('image references translated without downloads',async()=>{const req=request();req.requiredCapabilities.push('vision');req.messages[0].content.push({type:'image',url:'https://example.invalid/image.png',mediaType:'image/png'});assert.equal(toResponse(req,'fixture-model').input[0].content[1].image_url,'https://example.invalid/image.png');});

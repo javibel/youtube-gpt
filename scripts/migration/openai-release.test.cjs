@@ -27,14 +27,14 @@ function rig(model='gpt-6.1-terra',change=()=>{},key='synthetic-key'){
  const owner=entry.exports.createNativeWebProviderOwner({stopTimeoutMs:1000,openai:{...config.providers.openai,credentialRef:'env:OPENAI_API_KEY',readCredential:()=>key,resolveAddress:()=>assert.fail('No DNS')}});
  const registry=createRegistry();owner.adapters.forEach(a=>registry.register(a));
  const cfg={contractVersion:'1.0',revision:'synthetic-only',fallback:'none',activeProfile:'test',profiles:{test:{'public.seo-tip':{providerId:'openai',model}}},exceptions:[]};
- const budget={currency:'USD',reserved_micros:0,settled_micros:0},runs=new Map(),reservations=new Map(),results=new Map();
+ const budget={currency:'USD',reserved_micros:0,settled_micros:0,limit_micros:30000000,blocked:false},runs=new Map(),reservations=new Map(),results=new Map();
  const query=async(sql,a=[])=>{
   if(sql.includes('pg_advisory_xact_lock'))return [];
   if(sql.startsWith('SELECT run_id,request_fingerprint'))return [];
   if(sql.includes('active_revision'))return [{payload:cfg}];
   if(sql.startsWith('SELECT currency'))return [budget];
-  if(sql.startsWith('UPDATE ytv_ai_test_v1.budgets SET reserved_micros=reserved_micros+')){budget.reserved_micros+=a[1];return [{budget_id:a[0]}];}
-  if(sql.startsWith('UPDATE ytv_ai_test_v1.budgets SET reserved_micros=reserved_micros-')){budget.reserved_micros-=a[1];budget.settled_micros+=a[2];return [];}
+  if(sql.startsWith('UPDATE ytv_ai_test_v1.budgets SET reserved_micros=reserved_micros+')){if(budget.blocked||budget.reserved_micros+budget.settled_micros+a[1]>budget.limit_micros)return [];budget.reserved_micros+=a[1];return [{budget_id:a[0]}];}
+  if(sql.startsWith('UPDATE ytv_ai_test_v1.budgets SET reserved_micros=reserved_micros-')){budget.reserved_micros-=a[1];budget.settled_micros+=a[2];budget.blocked=budget.blocked||budget.reserved_micros+budget.settled_micros>budget.limit_micros;return [];}
   if(sql.startsWith('INSERT INTO ytv_ai_test_v1.runs')){runs.set(a[0],{request_id:a[1],snapshot:JSON.parse(a[6])});return [];}
   if(sql.startsWith('INSERT INTO ytv_ai_test_v1.reservations')){reservations.set(a[0],{budget_id:a[1],amount_micros:a[2],state:'reserved',actual_micros:null});return [];}
   if(sql.startsWith('SELECT * FROM ytv_ai_test_v1.reservations'))return [reservations.get(a[0])];
@@ -92,6 +92,8 @@ test('shared readiness accepts dormant OpenAI without key, but rejects an active
  const ready=await loadBootstrap().createSharedRuntimeBootstrap(h.options).prepare();
  assert.deepEqual([...ready.readiness.providerIds],['anthropic']);assert(seen.every(id=>id==='anthropic'));
  h.state.head.profiles.other.summary={providerId:'openai',model:'fixture'};
+ await loadBootstrap().createSharedRuntimeBootstrap(h.options).prepare();
+ h.state.head.activeProfile='other';
  await assert.rejects(loadBootstrap().createSharedRuntimeBootstrap(h.options).prepare(),e=>e.code==='credentials');
 });
 test('long context, mixed write lifetimes, rounding and unknown model pricing',()=>{
@@ -128,4 +130,11 @@ for(const model of ['gpt-6.1-terra','gpt-6-luna','gpt-6.2-sol'])test(model+' use
 for(const missing of [false,true])test('incomplete reasoning-only response settles '+(missing?'quote':'measured usage'),async()=>{
  const h=rig(undefined,r=>{r.status='incomplete';r.incomplete_details={reason:'max_output_tokens'};r.output=[{type:'reasoning',summary:[]}];if(missing)delete r.usage;});
  try{const out=await h.run();assert.equal(out.result.status,'incomplete');assert.equal(out.accounting.state,'settled');assert.equal(h.budget.reserved_micros,0);assert.equal(out.result.usage.estimated,missing);assert(h.budget.settled_micros>0);}finally{await h.owner.stop();}
+});
+
+test('measured monthly overrun remains settled, records all spend and rejects the next admission',async()=>{
+ const h=rig(undefined,r=>{r.usage.input_tokens=20000;r.usage.total_tokens=20100;});
+ try{h.budget.settled_micros=29985000;const out=await h.run();assert.equal(out.accounting.state,'settled');assert.equal(h.budget.settled_micros,30005385);assert.equal(h.budget.blocked,true);assert.equal(h.budget.reserved_micros,0);
+ await assert.rejects(h.store.admit({...req(),requestId:'next'},{runId:'next',budgetId:'synthetic-shared-pool'}),{code:'quota'});assert.equal(h.calls.length,1);
+ }finally{await h.owner.stop();}
 });

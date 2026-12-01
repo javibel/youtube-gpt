@@ -31,5 +31,27 @@ const runner=createTaskRunner({registry,store:{admit:async(req,{runId})=>({runId
  assert.equal(JSON.stringify(release.configuration),before);
  assert(Object.values(release.configuration.profiles).flatMap(Object.values).every(s=>s.model!=='gpt-6.2-sol'));
 
- console.log('PASS: 8 common runner checks for actual adapters: pinned in-flight configuration, switch, portable conversation context, normalized result/usage, rollback, no fallback and capability rejection');
+ const f=require('./web-provider-switch-fixture.cjs').fixture(),original=structuredClone(f.state.current);
+ const {prepareWebProviderProfiles}=require('../../lib/ai/web-provider-profiles.cjs');
+ const plan=prepareWebProviderProfiles(original);assert.deepEqual(original,f.state.current);assert.equal(plan.configuration.activeProfile,original.activeProfile);
+ const global=await f.service.previewProvider(f.command('web','openai','global-openai'));
+ assert.equal(f.state.events.length,0);await f.service.activate(global.previewId);
+ assert.equal(f.state.current.activeProfile,'web OpenAI');
+ const resolve=task=>f.registry.resolve(f.state.current,{taskType:task,requiredCapabilities:release.taskCatalog[task].capabilities});
+ assert.equal(resolve('public.seo-tip').model,'gpt-6-luna');assert.equal(resolve('content.generate').model,'gpt-6.1-terra');
+ for(const task of ['brand.social-post','channel.coach','creator.trend-alerts','support.chat'])assert.equal(resolve(task).providerId,'anthropic');
+ for(const [task,d] of Object.entries(release.taskCatalog))if(d.runtimeIds.includes('agent')||task==='brand.image-generation')assert.deepEqual(f.state.current.profiles['web OpenAI'][task],original.profiles[original.activeProfile][task]);
+ const single=await f.service.previewProvider(f.command('public.seo-tip','anthropic','one-claude'));await f.service.activate(single.previewId);assert.equal(resolve('public.seo-tip').providerId,'anthropic');
+ const ex=structuredClone(f.state.current.exceptions);
+ const globalAgain=await f.service.previewProvider(f.command('web','openai','global-with-exception'));assert.deepEqual(globalAgain.exceptions,ex);await f.service.activate(globalAgain.previewId);assert.equal(resolve('public.seo-tip').providerId,'anthropic');
+ const prior=(await f.service.panelState()).previousRevision;assert.equal(prior,'one-claude');
+ const rollback=await f.service.previewRollback(original.revision,{reason:'Synthetic rollback'});await f.service.activate(rollback.previewId);assert.deepEqual(f.state.current,original);
+ for(const flag of ['openaiKey','modelAvailable','agentReady']){f.state[flag]=false;await assert.rejects(f.service.previewProvider(f.command('web','openai','denied-'+flag)));assert.deepEqual(f.state.current,original);f.state[flag]=true;}
+ await assert.rejects(f.service.previewProvider(f.command('brand.social-post','openai','unsupported-search')),{code:'capability'});
+ await assert.rejects(f.service.previewProvider({...f.command('web','openai','stale'),expectedRevision:'stale'}),{code:'configuration'});
+ // Stored, inactive OpenAI profiles do not require a key. Claude and rollback remain usable.
+ f.state.current=plan.configuration;f.state.openaiKey=false;f.state.observations=[];await f.service.validate(f.state.current);assert(f.state.observations.every(c=>c.providerId!=='openai'));
+ const claude=await f.service.previewProvider(f.command('web','anthropic','claude-without-key'));await f.service.activate(claude.previewId);assert.equal(resolve('content.generate').providerId,'anthropic');
+ assert(f.state.observations.some(c=>c.runtimeId==='agent'));
+ console.log('PASS: pinned execution plus full-release global/task switch, preserved exceptions, rollback, dormant key, incompatible model, agent checks and unsupported capabilities; no provider I/O');
 })().catch(e=>{console.error(e);process.exitCode=1;});

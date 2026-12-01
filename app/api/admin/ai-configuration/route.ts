@@ -1,3 +1,4 @@
+import { openaiProviderId } from '@/lib/ai/web-provider-profiles.json';
 import { requireAdmin } from '@/lib/auth-guards';
 import { getConfigurationService } from '@/lib/ai/configuration-runtime';
 import { waitForOperationalWebRuntime } from '@/lib/ai/operational-readiness';
@@ -91,7 +92,7 @@ export async function POST(request: Request) {
     };
     if (typeof command.action !== 'string' || !Object.hasOwn(allowed, command.action) || Object.keys(command).some(key => !allowed[command.action as string].includes(key))) return invalid();
     if (['preview', 'rollback', 'provider'].includes(command.action) && (typeof command.reason !== 'string' || !command.reason.trim() || command.reason.length > 1000)) return invalid();
-    if (command.action === 'provider' && (!['anthropic','openai'].includes(String(command.providerId)) || ['scope','revision','expectedRevision'].some(k => typeof command[k] !== 'string' || !(command[k] as string).trim() || (command[k] as string).length > 128))) return invalid();
+    if (command.action === 'provider' && (!['anthropic',openaiProviderId].includes(String(command.providerId)) || ['scope','revision','expectedRevision'].some(k => typeof command[k] !== 'string' || !(command[k] as string).trim() || (command[k] as string).length > 128))) return invalid();
     if (command.action === 'activate' && (typeof command.previewId !== 'string' || !command.previewId || command.previewId.length > 128)) return invalid();
     if (command.action === 'rollback' && (typeof command.revision !== 'string' || !command.revision || command.revision.length > 128)) return invalid();
     if (['validate', 'preview'].includes(command.action) && (!command.configuration || typeof command.configuration !== 'object' || Array.isArray(command.configuration))) return invalid();

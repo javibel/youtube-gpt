@@ -1,6 +1,8 @@
 'use client';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Configuration } from '@/contracts/ai/v1/core.cjs';
+import { openaiProviderId } from '@/lib/ai/web-provider-profiles.json';
+export { openaiProviderId };
 import { createClientReadWait } from '@/lib/client-read-wait';
 
 type Preview = { previewId: string; expiresAt: number; previousRevision: string | null; revision: string; activeProfile: string;
@@ -21,7 +23,7 @@ const label = (v: unknown): v is string => typeof v === 'string' && v.length > 0
 const selection = (v: unknown) => record(v) && label(v.providerId) && label(v.model);
 function providerOptions(value: unknown): ProviderOptions | null {
   if (value == null) return null;
-  if (!record(value) || !Array.isArray(value.tasks) || !value.tasks.every(t => record(t) && label(t.task) && Array.isArray(t.providers) && t.providers.length > 0 && t.providers.every(p => ['anthropic','openai'].includes(String(p))))
+  if (!record(value) || !Array.isArray(value.tasks) || !value.tasks.every(t => record(t) && label(t.task) && Array.isArray(t.providers) && t.providers.length > 0 && t.providers.every(p => ['anthropic',openaiProviderId].includes(String(p))))
     || !Array.isArray(value.preserved) || !value.preserved.every(t => record(t) && label(t.task) && label(t.reason) && selection(t.selection))) throw Error('Invalid provider options');
   return value as ProviderOptions;
 }
@@ -136,7 +138,7 @@ export function useConfigurationPanel(userId: string | null | undefined, email: 
       ? {action:'provider',scope:v.changeScope,providerId:v.providerId,reason:v.reason,revision,expectedRevision:v.configuration.revision}
       : { action: 'preview', configuration: candidate, reason: v.reason };
     return run(body, value => {
-      const expectedProfile = v.providerOptions ? v.changeScope === 'web' ? v.providerId === 'openai' ? 'web OpenAI' : 'web Claude' : v.configuration!.activeProfile : candidate.activeProfile;
+      const expectedProfile = v.providerOptions ? v.changeScope === 'web' ? v.providerId === openaiProviderId ? 'web OpenAI' : 'web Claude' : v.configuration!.activeProfile : candidate.activeProfile;
       const result = preview(value, revision, rollback ? undefined : expectedProfile);
       update(s => ({ ...s, preview: result, checked: false }));
     });

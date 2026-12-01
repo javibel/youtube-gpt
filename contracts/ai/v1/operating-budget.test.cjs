@@ -21,3 +21,21 @@ test('declared OpenAI release models use the same automatic monthly pool and unc
  }
 });
 console.log(JSON.stringify({status:'PASS',scope:'Approved model pool configuration and profile coverage only; native enforcement is independently checked',cases}));
+
+require('node:test')('daily and monthly exhaustion reject both profiles; status read never provisions or mutates',async()=>{
+ const guard=captureOperatingBudget(policy,bindings,policies),scope={runId:'budget-test',requestId:'budget-test',taskType:'summary',budgetId:policy.budgetId,maximumCostMicros:200000,currency:'USD'};
+ for(const providerId of ['anthropic','openai'])for(const [settled,daily] of [[30000000,0],[0,3000000],[30000001,0],[0,3000001]]){
+  assert(guard.validateAdmission({taskType:'summary',snapshot:{providerId},budgetId:policy.budgetId}));
+  await assert.rejects(guard.requestMaximum({query:async sql=>sql.startsWith('SELECT r.run_id')?[]:[{budget_id:policy.budgetId,currency:'USD',limit_micros:30000000,reserved_micros:0,settled_micros:settled,blocked:false,native_month:'2026-10',daily_encumbered_micros:daily}]},scope),{code:'quota'});
+ }
+ const {createControlStore}=require('./control-store.cjs'),reads=[];
+ const reader=createControlStore({role:'reader',controlSchema:'ytv_ai_v1',transaction:async fn=>fn({query:async sql=>{reads.push(sql);return[{budget_id:'ytv-operating-models:2026-12',currency:'USD',limit_micros:'30000000',reserved_micros:'10',settled_micros:'30000001',blocked:true}];}})},{});
+ const status=await reader.operatingBudgetStatus();assert.equal(status.settledMicros,30000001);assert.equal(status.blocked,true);assert.equal(reads.length,1);assert.match(reads[0],/^SELECT .*operating_model_budget_status_v1/);assert.doesNotMatch(reads[0],/ensure_current|INSERT|UPDATE/);
+});
+
+require('node:test')('prepared overrun migration matches verified SQL body and retains daily admission cap',()=>{
+ const fs=require('node:fs'),path=require('node:path'),guards=require('../../../scripts/migration/fixtures/operating-budget-guards.json');
+ const sql=fs.readFileSync(path.resolve(__dirname,'../../../prisma/openai-measured-settlement-migration.sql'),'utf8');
+ assert(sql.includes(guards[1].body));assert.match(guards[1].body,/reservationPolicyBreached/);assert.match(guards[1].body,/encumbered\+NEW.amount_micros>3000000/);assert.match(sql,/limit_micros OR blocked/);
+ const rollback=fs.readFileSync(path.resolve(__dirname,'../../../prisma/openai-measured-settlement-rollback.sql'),'utf8');assert.doesNotMatch(rollback,/reservationPolicyBreached/);
+});

@@ -1,0 +1,10 @@
+{
+  "publicModel": "gpt-6-luna",
+  "defaultModel": "gpt-6.1-terra",
+  "testedCapabilities": [
+    "text",
+    "json",
+    "vision"
+  ],
+  "openaiProviderId": "openai"
+}

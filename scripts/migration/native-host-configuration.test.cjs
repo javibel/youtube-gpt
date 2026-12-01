@@ -1,7 +1,7 @@
 'use strict';
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),{createRequire}=require('node:module');
 const {load}=require('./route-harness.cjs'),{createNativeWebProviderOwner}=require('../../lib/ai/adapters/native-provider-owner.cjs'),repo=path.resolve(__dirname,'../..');
-const results=[],selected=process.argv[2];assert(!selected||/^--only=[1-4]$/.test(selected));let finished=false;process.once('beforeExit',()=>{if(!finished){console.error('Native web configuration checks incomplete');process.exitCode=1;}});
+const results=[],selected=process.argv[2];assert(!selected||/^--only=[1-5]$/.test(selected));let finished=false;process.once('beforeExit',()=>{if(!finished){console.error('Native web configuration checks incomplete');process.exitCode=1;}});
 const deferred=()=>{let resolve;return{promise:new Promise(r=>resolve=r),resolve};},flush=()=>new Promise(r=>setImmediate(r));
 function fixture(){
  const shared={},state={keyReads:{anthropic:0,openai:0},grants:0,roles:0,metadata:0,preflight:0,pricing:0,tasks:0,dns:0,deployments:0,bindings:0},registrationFile=path.join(repo,'lib/ai/platform-web-host-registration.cjs'),registration={exports:{}};
@@ -17,6 +17,16 @@ function fixture(){
 const noEffects=f=>{for(const k of ['roles','metadata','preflight','pricing','tasks','dns'])assert.equal(f.state[k],0,k);};
 async function test(id,name,fn){if(selected&&Number(selected.slice(7))!==id)return;try{await fn();results.push({id,name,status:'PASS'});}catch(e){results.push({id,name,status:'FAIL',error:e.stack});}}
 (async()=>{
+ await test(5,'inactive OpenAI profile is dormant without key; selecting it fails while Claude remains ready',async()=>{
+  const {harness,loadBootstrap}=require('./shared-runtime.test.cjs');const h=harness(),seen=[];
+  h.options.checkCredential=async c=>{seen.push(c.providerId);return c.providerId==='anthropic';};
+  const ready=await loadBootstrap().createSharedRuntimeBootstrap(h.options).prepare();assert.deepEqual([...ready.readiness.providerIds],['anthropic']);assert(seen.every(p=>p==='anthropic'));
+  h.state.head.activeProfile='other';await assert.rejects(loadBootstrap().createSharedRuntimeBootstrap(h.options).prepare(),{code:'credentials'});
+  h.state.head.activeProfile='preserved';
+  // Restore the exact original profile identity instead of inventing a fallback.
+  h.state.head.activeProfile=Object.keys(h.state.head.profiles).find(p=>p!=='other');
+  await loadBootstrap().createSharedRuntimeBootstrap(h.options).prepare();assert.equal(h.state.dispatches.length,0);
+ });
  await test(1,'registration is inert and idempotently captures selected models, pricing, account, callbacks and approved budget before caller replacement',async()=>{
   const f=fixture(),register=f.registration.registerOriginalNativePlatformWebHostConfiguration,preflight=f.input.providers.anthropic.preflight,authorize=f.input.authorizeCredentialAccess;register(f.input,f.options);const original=f.registration.getOriginalPlatformWebHostFactory();register(f.input,f.options);assert.equal(f.registration.getOriginalPlatformWebHostFactory().factory,original.factory);assert.equal(f.state.bindings,0);assert.equal(f.state.deployments,0);assert.equal(f.state.keyReads.anthropic,0);
   f.input.providers.anthropic.models={'replacement':{}};f.input.providers.anthropic.preflight=async()=>assert.fail('Replacement pricing');f.input.providers.anthropic.workspaceId='wrkspc_replacement';f.input.deployment.runtime.operatingBudget.monthlyLimitMicros=60000000;f.input.authorizeCredentialAccess=async()=>assert.fail('Replacement authorization');

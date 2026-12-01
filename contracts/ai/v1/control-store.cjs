@@ -73,7 +73,7 @@ function createControlStore(database,registry,options={}){
    return database.transaction(async tx=>{
     const rows=await tx.query("SELECT budget_id,currency,limit_micros,reserved_micros,settled_micros,blocked FROM ytv_ai_v1.operating_model_budget_status_v1 WHERE budget_id='ytv-operating-models:'||to_char(clock_timestamp() AT TIME ZONE 'Europe/Madrid','YYYY-MM')");
     const row=rows[0];if(rows.length!==1||row.currency!=='USD'||typeof row.blocked!=='boolean')return null;
-    const amounts=['limit_micros','reserved_micros','settled_micros'].map(k=>Number(row[k]));
+    const amounts=['limit_micros','reserved_micros','settled_micros'].map(k=>typeof row[k]==='number'||typeof row[k]==='string'&&/^\d+$/.test(row[k])?Number(row[k]):NaN);
     if(amounts.some(n=>!Number.isSafeInteger(n)||n<0)||amounts[0]>30000000)return null;
     return {budgetId:row.budget_id,currency:'USD',limitMicros:amounts[0],reservedMicros:amounts[1],settledMicros:amounts[2],blocked:row.blocked};
    });

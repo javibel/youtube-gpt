@@ -1,6 +1,6 @@
 'use client';
 import { useSession } from 'next-auth/react';
-import { useConfigurationPanel } from '@/lib/use-configuration-panel';
+import { useConfigurationPanel, openaiProviderId } from '@/lib/use-configuration-panel';
 const button = 'rounded-lg border px-4 py-2 text-sm disabled:opacity-40';
 
 export default function ConfigurationPanel() {
@@ -29,7 +29,7 @@ export default function ConfigurationPanel() {
           </label>
           <label className="block">Proveedor
             <select aria-label="Proveedor" className="mt-2 block w-full rounded-lg border bg-transparent p-3" value={providerId} disabled={busy || !!attempt} onChange={e => setProviderId(e.target.value)}>
-              <option value="anthropic">Claude</option><option value="openai">OpenAI</option>
+              <option value="anthropic">Claude</option><option value={openaiProviderId}>OpenAI</option>
             </select>
           </label>
           {!supported && <p role="status">Esta tarea conserva Claude porque requiere una capacidad aún no verificada en OpenAI.</p>}
@@ -51,7 +51,7 @@ export default function ConfigurationPanel() {
         {operatingBudget ? <p>{operatingBudget.budgetId.slice(-7)} · Liquidado: {usd(operatingBudget.settledMicros)} · Reservado: {usd(operatingBudget.reservedMicros)} · Límite: {usd(operatingBudget.limitMicros)}{operatingBudget.blocked || operatingBudget.settledMicros + operatingBudget.reservedMicros >= operatingBudget.limitMicros ? ' · Presupuesto agotado o bloqueado' : ''}</p> : <p>Gasto no disponible. Actualiza el estado para volver a consultarlo.</p>}
         <h2 className="text-lg font-semibold">Asignaciones conservadas</h2>
         <p>Las tareas del agente y las imágenes de Ideogram se mantienen. El cambio global conserva las excepciones por tarea.</p>
-        {providerId === 'openai' && <ul className="list-disc pl-5">{providerOptions.preserved.map(t => <li key={t.task}>{t.task}: {t.selection.providerId}. {t.reason}</li>)}</ul>}
+        {providerId === openaiProviderId && <ul className="list-disc pl-5">{providerOptions.preserved.map(t => <li key={t.task}>{t.task}: {t.selection.providerId}. {t.reason}</li>)}</ul>}
         {configuration.exceptions.length > 0 && <ul className="list-disc pl-5" aria-label="Excepciones actuales">{configuration.exceptions.map(e => <li key={`${e.scope}:${e.id}`}>{e.id}: {e.selection.providerId} · {e.selection.model}. {e.reason}</li>)}</ul>}
       </div>}
       <div className="yv-card p-6 space-y-4">
