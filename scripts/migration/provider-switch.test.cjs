@@ -10,7 +10,7 @@ function setup(){let active=config('openai','revision-one'),release,started;cons
 const runner=createTaskRunner({registry,store:{admit:async(req,{runId})=>({runId,snapshot:registry.resolve(active,req),status:'running',replay:false}),reconcile:async(runId,result)=>{settled.push(result);return {state:'uncertain'};}}});return {calls,settled,ready,setActive:v=>active=v,setHold:v=>hold=v,setFail:v=>fail=v,release:()=>release(),run:(id,req=request())=>runner.run(req,{runId:id,budgetId:'synthetic-budget'})};}
 (async()=>{
  const h=setup();h.setHold(true);const running=h.run('old-run');await h.ready;h.setActive(config('anthropic','revision-two'));h.setHold(false);h.release();const first=(await running).result;assert.equal(first.providerId,'openai');assert.equal(first.configRevision,'revision-one');
- const second=(await h.run('new-run')).result;assert.equal(second.providerId,'anthropic');assert.equal(second.configRevision,'revision-two');assert.equal(first.text,second.text);assert.deepEqual(first.usage,second.usage);
+ const second=(await h.run('new-run')).result;assert.equal(second.providerId,'anthropic');assert.equal(second.configRevision,'revision-two');assert.equal(first.text,second.text);for(const field of ['inputTokens','outputTokens','cacheReadTokens','cacheWriteTokens','toolCalls'])assert.equal(first.usage[field],second.usage[field]);assert.equal(first.usage.costMicros,90);
  h.setActive(config('openai','revision-three'));assert.equal((await h.run('rollback')).result.providerId,'openai');
  const conversation=request();conversation.messages=[{role:'user',content:[{type:'text',text:'Pregunta inicial'}]},{role:'assistant',content:[{type:'text',text:'Respuesta previa'}]},{role:'user',content:[{type:'text',text:'Pregunta siguiente'}]}];
  conversation.requestId='session-openai';await h.run('session-openai',conversation);const openaiCall=h.calls.at(-1);assert.equal(openaiCall.id,'openai');
@@ -23,5 +23,13 @@ const runner=createTaskRunner({registry,store:{admit:async(req,{runId})=>({runId
  h.setFail(true);const previous=h.calls.length;assert.equal((await h.run('failure')).result.status,'failed');assert.equal(h.calls.length,previous+1);assert.equal(h.calls.at(-1).id,'openai');
  h.setFail(false);const req=request();req.requiredCapabilities.push('unimplemented');const count=h.calls.length;await assert.rejects(h.run('unsupported',req));assert.equal(h.calls.length,count);
  assert.equal(h.settled.length,6);
+ // The new release catalog is selectable only through an explicit synthetic
+ // profile. Principal/public choices do not rewrite the preserved active head.
+ const release=require('../../lib/ai/ytubviral-native-release.json'),before=JSON.stringify(release.configuration),native=createRegistry();
+ native.register(createOpenAIAdapter({models:release.openaiModels,credentialRef:'test:synthetic',preflight:async()=>({upperBoundMicros:90,currency:'EUR',priceVersion:'synthetic'}),transport:{create:async()=>assert.fail('Catalog check must not dispatch')}}));
+ for(const [taskType,model] of [['content.generate','gpt-6.1-terra'],['public.seo-tip','gpt-6-luna'],['public.thumbnail-review','gpt-6-luna']]){const candidate={...config('openai','synthetic-new'),profiles:{selected:{[taskType]:{providerId:'openai',model}}}};assert.equal(native.resolve(candidate,{...request(),taskType,requiredCapabilities:release.taskCatalog[taskType].capabilities}).model,model);}
+ assert.equal(JSON.stringify(release.configuration),before);
+ assert(Object.values(release.configuration.profiles).flatMap(Object.values).every(s=>s.model!=='gpt-6.2-sol'));
+
  console.log('PASS: 8 common runner checks for actual adapters: pinned in-flight configuration, switch, portable conversation context, normalized result/usage, rollback, no fallback and capability rejection');
 })().catch(e=>{console.error(e);process.exitCode=1;});

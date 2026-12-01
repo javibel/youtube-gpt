@@ -20,9 +20,9 @@ const factory=createTaskFactory({runner,policies:{summary:{budget:{currency:'EUR
 const identity={userId:'synthetic-user',taskType:'summary',language:'es',instructionsVersion:'test-v1',outputSchema:{type:'object',properties:{score:{type:'integer',minimum:0,maximum:10}},required:['score'],additionalProperties:false}};
 async function businessCall(extra={}){const client=await factory({...identity,...extra});return client.create({system:'Synthetic instructions',max_tokens:40,messages:[{role:'user',content:'Synthetic input'}]});}
 (async()=>{
- for(const providerId of ['anthropic','openai','synthetic-third']){select(providerId);const result=await businessCall();assert.equal(result.content[0].text,'{"score":7}');assert.equal(calls.at(-1),providerId);assert.equal(settled.at(-1).usage.costMicros,null);}
+ for(const providerId of ['anthropic','openai','synthetic-third']){select(providerId);const result=await businessCall();assert.equal(result.content[0].text,'{"score":7}');assert.equal(calls.at(-1),providerId);assert.equal(settled.at(-1).usage.costMicros,providerId==='openai'?10:null);}
  const before=calls.length;await assert.rejects(businessCall({requiredCapabilities:['vision']}),e=>e.code==='capability');assert.equal(calls.length,before);
  invalid=true;await assert.rejects(businessCall(),e=>e.code==='invalid_format');assert.equal(calls.length,before+1);assert.equal(calls.at(-1),'synthetic-third');
  invalid=false;select('openai');await businessCall();assert.equal(calls.at(-1),'openai');
- console.log('PASS: 6 extension checks: unchanged business call across three adapters, nullable costs, capability rejection, schema rejection without fallback, explicit return to OpenAI; entirely synthetic');
+ console.log('PASS: 6 extension checks: unchanged business call across three adapters, nullable costs and OpenAI quote settlement, capability rejection, schema rejection without fallback, explicit return to OpenAI; entirely synthetic');
 })().catch(error=>{console.error(error);process.exitCode=1;});

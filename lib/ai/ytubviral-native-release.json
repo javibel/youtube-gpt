@@ -912,7 +912,8 @@
       ],
       "adapters": {
         "anthropic": "messages-v1",
-        "ideogram": "brand-image-v1"
+        "ideogram": "brand-image-v1",
+        "openai": "responses-v1"
       }
     }
   ],
@@ -1220,6 +1221,41 @@
     "responder": {
       "peerId": "agent:ytubviral-local-observer",
       "keyId": "observer-agent-ed25519-9faae796-6d08-4784-93a5-ae2e06cdeaec"
+    }
+  },
+  "openaiModels": {
+    "gpt-6.1-terra": {
+      "verified": true,
+      "executors": [
+        "ai"
+      ],
+      "capabilities": [
+        "text",
+        "json",
+        "vision"
+      ]
+    },
+    "gpt-6-luna": {
+      "verified": true,
+      "executors": [
+        "ai"
+      ],
+      "capabilities": [
+        "text",
+        "json",
+        "vision"
+      ]
+    },
+    "gpt-6.2-sol": {
+      "verified": true,
+      "executors": [
+        "ai"
+      ],
+      "capabilities": [
+        "text",
+        "json",
+        "vision"
+      ]
     }
   }
 }
