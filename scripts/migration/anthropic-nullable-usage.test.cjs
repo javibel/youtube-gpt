@@ -21,3 +21,11 @@ test('contrary billing flags,unknown fees,missing numeric counts,invalid thinkin
 
 
 test('absent cache counters on a no-cache request settle measured input and output with marked bound',async()=>{for(const key of ['cache_read_input_tokens','cache_creation_input_tokens']){const r=await run({mutate:m=>{delete m.usage[key];}});assert.equal(r.usage.costMicros,4380);assert.equal(r.usage.estimated,true);}});
+
+test('unsupported geography marker is valid only for pinned Haiku, in exact and measured-bound pricing',async()=>{
+ for(const model of models)for(const minimal of [false,true]){
+  const r=await run({model,mutate:m=>{m.usage.inference_geo='not_available';if(minimal)delete m.usage.cache_read_input_tokens;}});
+  assert.equal(r.usage.costMicros,model===models[3]?1460:null);
+  if(model===models[3])assert.equal(r.usage.estimated,minimal);
+ }
+});
