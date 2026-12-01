@@ -113,6 +113,25 @@ test('vision quote uses full input context; over-budget or tools reject without 
  const h=rig();try{const request=req();request.messages[0].content.push({type:'image',url:'https://synthetic.invalid/thumbnail.png',mediaType:'image/png'});request.requiredCapabilities.push('vision');const snapshot=h.registry.resolve(h.cfg,request);const prepared=await h.registry.preparePinned(snapshot,request,{runId:'vision'});assert.equal(prepared.reservationMicros,2312500);request.budget.maxCostMicros=100;await assert.rejects(h.registry.preparePinned(snapshot,request,{runId:'low'}));assert.equal(h.calls.length,0);}finally{await h.owner.stop();}
 });
 
+for(const [model,expected] of [['gpt-6.1-terra',2308840],['gpt-6-luna',230884]])test(model+' thumbnail reservation fits the checked-in task ceiling before dispatch',async()=>{
+ const h=rig(model);
+ try{
+  const taskType='public.thumbnail-review',request=req();
+  request.taskType=taskType;
+  request.budget={...release.policies[taskType].budget};
+  request.requiredCapabilities=[...release.taskCatalog[taskType].capabilities];
+  request.outputSchema={type:'object',properties:{es:{type:'string'},en:{type:'string'},rating:{type:'string',enum:['good','needs_improvement']}},required:['es','en','rating'],additionalProperties:false};
+  request.messages[0].content.push({type:'image',url:'https://synthetic.invalid/thumbnail-1280x720.jpg',mediaType:'image/jpeg'});
+  h.cfg.profiles.test[taskType]={providerId:'openai',model};
+  const admission=await h.store.admit(request,{runId:'thumbnail',budgetId:'synthetic-shared-pool'});
+  assert.equal(admission.snapshot.model,model);
+  assert.equal(h.reservations.get('thumbnail').amount_micros,expected);
+  assert(expected<request.budget.maxCostMicros);
+  assert.equal(h.budget.reserved_micros,expected);
+  assert.equal(h.calls.length,0);
+ }finally{await h.owner.stop();}
+});
+
 test('measured overrun settles actual spend and does not latch subsequent calls',async()=>{
  const h=rig(undefined,r=>{r.usage.input_tokens=20000;r.usage.total_tokens=20100;});
  try{const out=await h.run();assert.equal(out.accounting.state,'settled');assert.equal(out.result.usage.reservationPolicyBreached,true);assert.equal(h.budget.settled_micros,20385);assert.equal(h.budget.reserved_micros,0);
