@@ -46,7 +46,7 @@ const runner=createTaskRunner({registry,store:{admit:async(req,{runId})=>({runId
  const globalAgain=await f.service.previewProvider(f.command('web','openai','global-with-exception'));assert.deepEqual(globalAgain.exceptions,ex);await f.service.activate(globalAgain.previewId);assert.equal(resolve('public.seo-tip').providerId,'anthropic');
  const prior=(await f.service.panelState()).previousRevision;assert.equal(prior,'one-claude');
  const rollback=await f.service.previewRollback(original.revision,{reason:'Synthetic rollback'});await f.service.activate(rollback.previewId);assert.deepEqual(f.state.current,original);
- for(const flag of ['openaiKey','modelAvailable','agentReady']){f.state[flag]=false;await assert.rejects(f.service.previewProvider(f.command('web','openai','denied-'+flag)));assert.deepEqual(f.state.current,original);f.state[flag]=true;}
+ for(const flag of ['openaiKey','modelAvailable']){f.state[flag]=false;await assert.rejects(f.service.previewProvider(f.command('web','openai','denied-'+flag)));assert.deepEqual(f.state.current,original);f.state[flag]=true;}
  await assert.rejects(f.service.previewProvider(f.command('brand.social-post','openai','unsupported-search')),{code:'capability'});
  await assert.rejects(f.service.previewProvider({...f.command('web','openai','stale'),expectedRevision:'stale'}),{code:'configuration'});
  // Stored, inactive OpenAI profiles do not require a key. Claude and rollback remain usable.

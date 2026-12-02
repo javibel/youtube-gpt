@@ -16,3 +16,16 @@ for(const scope of ['public.seo-tip','web'])test(scope+' real release/policy rou
  await h.service.activate(back.previewId);assert.deepEqual(h.state.current,original);
  assert.equal(h.state.observations.some(c=>c.runtimeId==='agent'),false);
 });
+
+test('agent changes and exception provenance still require fresh observations',async()=>{
+ for(const change of [c=>{const task=Object.keys(release.taskCatalog).find(t=>release.taskCatalog[t].runtimeIds.includes('agent'));c.profiles[c.activeProfile][task].model=release.modelIds.find(m=>m!==c.profiles[c.activeProfile][task].model);},c=>{const task=Object.keys(release.taskCatalog).find(t=>release.taskCatalog[t].runtimeIds.includes('agent'));c.exceptions.push({scope:'task',id:task,selection:c.profiles[c.activeProfile][task],reason:'Different provenance',authorizedBy:'synthetic-admin'});}]){
+  const h=fixture({agentObserve:noObservations()}),c=structuredClone(h.state.current);c.revision='agent-change';change(c);
+  await assert.rejects(h.service.preview(c,{reason:'Agent change'}));assert.equal(h.state.events.length,0);
+ }
+});
+test('activation recomputes exemption and keeps web readiness mandatory',async()=>{
+ const h=fixture({agentObserve:noObservations()});
+ const p=await h.service.previewProvider(h.command('web','openai','recheck'));
+ h.state.openaiKey=false;await assert.rejects(h.service.activate(p.previewId),{code:'credentials'});assert.equal(h.state.events.length,0);
+ h.state.openaiKey=true;h.state.current.revision='concurrent';await assert.rejects(h.service.activate(p.previewId),{code:'configuration'});assert.equal(h.state.events.length,0);
+});
