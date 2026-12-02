@@ -7,6 +7,16 @@ const json = (body: unknown, status = 200) => Response.json(body, { status, head
 const invalid = () => json({ error: 'Solicitud de configuración no válida' }, 400);
 const unconfirmed = () => json({ error: 'No se pudo confirmar la activación. Consulta el estado antes de intentarlo de nuevo.', state: 'uncertain' }, 503);
 
+// Log only bounded identifiers. Never serialize errors or provider data.
+function diagnostic(error: unknown) {
+  const e = error as { code?: unknown; stage?: unknown } | null;
+  const code = typeof e?.code === 'string' && ['configuration','capability','credentials','permissions','invalid_format','uncertain','deadline','cancelled','quota','preview_lost'].includes(e.code) ? e.code : 'unknown';
+  const stage = typeof e?.stage === 'string' && ['agent','web-credential','web-model','revision'].includes(e.stage) ? e.stage : 'revision';
+  console.error('[ai-configuration]', { code, stage });
+  return { code, stage };
+}
+const stageMessage: Record<string,string> = { agent:'Falta una observaci?n vigente del agente.', 'web-credential':'No se pudo validar la credencial web.', 'web-model':'No se pudo validar el modelo web.', revision:'Revisa el estado y vuelve a previsualizar el cambio.' };
+
 class ConfigurationWaitError extends Error {}
 
 // One monotonic deadline covers authorization, body and service. Retiring this
@@ -40,10 +50,10 @@ export async function GET(request: Request) {
     if (!gate.ok) return gate.response;
     await wait.run(waitForOperationalWebRuntime);
     const service = getConfigurationService();
-    if (!service) return json({ error: 'El control de configuración todavía no está disponible' }, 503);
+    if (!service) { diagnostic(null); return json({ error: 'El control de configuración todavía no está disponible' }, 503); }
     return json(service.panelState ? await wait.run(() => service.panelState!()) : { configuration: await wait.run(() => service.current()) });
   }
-  catch { return json({ error: 'No se pudo consultar la configuración' }, 503); }
+  catch (error) { diagnostic(error); return json({ error: 'No se pudo consultar la configuración' }, 503); }
   finally { wait.close(); }
 }
 
@@ -98,7 +108,7 @@ export async function POST(request: Request) {
     if (['validate', 'preview'].includes(command.action) && (!command.configuration || typeof command.configuration !== 'object' || Array.isArray(command.configuration))) return invalid();
     await wait.run(waitForOperationalWebRuntime);
     const service = getConfigurationService();
-    if (!service) return json({ error: 'El control de configuración todavía no está disponible' }, 503);
+    if (!service) { diagnostic(null); return json({ error: 'El control de configuración todavía no está disponible' }, 503); }
     try {
       let result: unknown;
       switch (command.action) {
@@ -112,11 +122,11 @@ export async function POST(request: Request) {
       }
       return json(result);
     } catch (error) {
-      const code = error && typeof error === 'object' && 'code' in error ? error.code : null;
+      const { code, stage } = diagnostic(error);
       const status = code === 'permissions' ? 403 : code === 'invalid_format' ? 400 : ['configuration', 'capability', 'credentials'].includes(String(code)) ? 409 : 503;
       if (status === 503 && activationStarted) return unconfirmed();
-      return json({ error: status === 409 ? 'La configuración necesita una nueva validación o previsualización' : 'No se pudo completar la operación de configuración' }, status);
+      return json({ error: stageMessage[stage], stage }, status);
     }
-  } catch { return activationStarted ? unconfirmed() : json({ error: 'No se pudo completar la operación de configuración' }, 503); }
+  } catch (error) { diagnostic(error); return activationStarted ? unconfirmed() : json({ error: 'No se pudo completar la operación de configuración' }, 503); }
   finally { wait.close(); }
 }
