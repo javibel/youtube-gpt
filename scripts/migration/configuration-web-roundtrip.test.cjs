@@ -29,3 +29,9 @@ test('activation recomputes exemption and keeps web readiness mandatory',async()
  h.state.openaiKey=false;await assert.rejects(h.service.activate(p.previewId),{code:'credentials'});assert.equal(h.state.events.length,0);
  h.state.openaiKey=true;h.state.current.revision='concurrent';await assert.rejects(h.service.activate(p.previewId),{code:'configuration'});assert.equal(h.state.events.length,0);
 });
+
+test('another instance rejects missing preview before all writes and allows review again',async()=>{
+ const a=fixture(),b=fixture(),p=await a.service.previewProvider(a.command('public.seo-tip','openai','instance-a'));
+ await assert.rejects(b.service.activate(p.previewId),{code:'preview_lost'});assert.equal(b.state.events.length,0);assert.equal(b.state.revisions.size,1);
+ const fresh=await b.service.previewProvider(b.command('public.seo-tip','openai','instance-b'));await b.service.activate(fresh.previewId);assert.equal(b.state.events.length,1);
+});

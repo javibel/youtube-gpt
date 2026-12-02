@@ -15,7 +15,7 @@ function diagnostic(error: unknown) {
   console.error('[ai-configuration]', { code, stage });
   return { code, stage };
 }
-const stageMessage: Record<string,string> = { agent:'Falta una observaci?n vigente del agente.', 'web-credential':'No se pudo validar la credencial web.', 'web-model':'No se pudo validar el modelo web.', revision:'Revisa el estado y vuelve a previsualizar el cambio.' };
+const stageMessage: Record<string,string> = { agent:'Falta una observaci\u00f3n vigente del agente.', 'web-credential':'No se pudo validar la credencial web.', 'web-model':'No se pudo validar el modelo web.', revision:'Revisa el estado y vuelve a previsualizar el cambio.' };
 
 class ConfigurationWaitError extends Error {}
 
@@ -123,9 +123,9 @@ export async function POST(request: Request) {
       return json(result);
     } catch (error) {
       const { code, stage } = diagnostic(error);
-      const status = code === 'permissions' ? 403 : code === 'invalid_format' ? 400 : ['configuration', 'capability', 'credentials'].includes(String(code)) ? 409 : 503;
+      const status = code === 'permissions' ? 403 : code === 'invalid_format' ? 400 : ['configuration', 'capability', 'credentials', 'preview_lost'].includes(String(code)) ? 409 : 503;
       if (status === 503 && activationStarted) return unconfirmed();
-      return json({ error: stageMessage[stage], stage }, status);
+      return json({ error: code === 'preview_lost' ? 'Esta instancia no conserva la previsualizaci\u00f3n. Esta solicitud no ha activado nada. Consulta el estado y pulsa Revisar cambio otra vez.' : stageMessage[stage], stage }, status);
     }
   } catch (error) { diagnostic(error); return activationStarted ? unconfirmed() : json({ error: 'No se pudo completar la operación de configuración' }, 503); }
   finally { wait.close(); }
