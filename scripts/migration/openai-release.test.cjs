@@ -86,7 +86,7 @@ test('optional absent OpenAI key permits Claude binding; OpenAI still fails clos
  const b=entry.exports.createNativePlatformBindings({providerIds:['anthropic','openai'],optionalCredentialProviderIds:['openai'],authorizeCredentialAccess:()=>true,stopTimeoutMs:1000});
  try{const c={runtimeId:'web',signal:new AbortController().signal};assert.equal(await b.readCredential({...c,providerId:'anthropic',credentialRef:'env:ANTHROPIC_API_KEY'}),'synthetic-claude');await assert.rejects(b.readCredential({...c,providerId:'openai',credentialRef:'env:OPENAI_API_KEY'}),e=>e.code==='native_platform_credentials');}finally{await b.stop();}
 });
-test('shared readiness accepts dormant OpenAI without key, but rejects an active OpenAI profile',async()=>{
+test('shared readiness accepts dormant OpenAI without key, but isolates an active OpenAI profile',async()=>{
  const {harness,loadBootstrap}=require('./shared-runtime.test.cjs');
  const h=harness(),seen=[];
  h.state.head.profiles.other.summary={providerId:'anthropic',model:'fixture'};
@@ -96,7 +96,7 @@ test('shared readiness accepts dormant OpenAI without key, but rejects an active
  h.state.head.profiles.other.summary={providerId:'openai',model:'fixture'};
  await loadBootstrap().createSharedRuntimeBootstrap(h.options).prepare();
  h.state.head.activeProfile='other';
- await assert.rejects(loadBootstrap().createSharedRuntimeBootstrap(h.options).prepare(),e=>e.code==='credentials');
+ assert.equal((await loadBootstrap().createSharedRuntimeBootstrap(h.options).prepare()).readiness.providers.find(p=>p.providerId==='openai').status,'unavailable');
 });
 test('active Claude bootstraps with current storage guards and absent OPENAI_API_KEY',async()=>{
  const config=captureRelease(),file=path.resolve(__dirname,'../../lib/ai/adapters/native-platform-bindings.cjs'),real=createRequire(file),entry={exports:{}};
@@ -122,7 +122,7 @@ test('active Claude bootstraps with current storage guards and absent OPENAI_API
   };
   const ready=await loadBootstrap().createSharedRuntimeBootstrap(h.options).prepare();
   assert.deepEqual([...ready.readiness.providerIds],['anthropic']);assert(seen.length>0&&seen.every(id=>id==='anthropic'));assert.deepEqual([...ready.readiness.budgetIds],[budgetId]);assert.equal(h.state.dispatches.length,0);
-  h.state.head.activeProfile='OpenAI';await assert.rejects(loadBootstrap().createSharedRuntimeBootstrap(h.options).prepare(),{code:'credentials'});
+  h.state.head.activeProfile='OpenAI';assert.equal((await loadBootstrap().createSharedRuntimeBootstrap(h.options).prepare()).readiness.providers.find(p=>p.providerId==='openai').status,'unavailable');
  }finally{await owner.stop();await bindings.stop();}
 });
 test('long context, mixed write lifetimes, rounding and unknown model pricing',()=>{

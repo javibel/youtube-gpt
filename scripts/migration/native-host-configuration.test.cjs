@@ -17,11 +17,11 @@ function fixture(){
 const noEffects=f=>{for(const k of ['roles','metadata','preflight','pricing','tasks','dns'])assert.equal(f.state[k],0,k);};
 async function test(id,name,fn){if(selected&&Number(selected.slice(7))!==id)return;try{await fn();results.push({id,name,status:'PASS'});}catch(e){results.push({id,name,status:'FAIL',error:e.stack});}}
 (async()=>{
- await test(5,'inactive OpenAI profile is dormant without key; selecting it fails while Claude remains ready',async()=>{
+ await test(5,'inactive OpenAI profile is dormant without key; selecting it isolates OpenAI while Claude remains ready',async()=>{
   const {harness,loadBootstrap}=require('./shared-runtime.test.cjs');const h=harness(),seen=[];
   h.options.checkCredential=async c=>{seen.push(c.providerId);return c.providerId==='anthropic';};
   const ready=await loadBootstrap().createSharedRuntimeBootstrap(h.options).prepare();assert.deepEqual([...ready.readiness.providerIds],['anthropic']);assert(seen.every(p=>p==='anthropic'));
-  h.state.head.activeProfile='other';await assert.rejects(loadBootstrap().createSharedRuntimeBootstrap(h.options).prepare(),{code:'credentials'});
+  h.state.head.activeProfile='other';assert.equal((await loadBootstrap().createSharedRuntimeBootstrap(h.options).prepare()).readiness.providers.find(p=>p.providerId==='openai').status,'unavailable');
   h.state.head.activeProfile='preserved';
   // Restore the exact original profile identity instead of inventing a fallback.
   h.state.head.activeProfile=Object.keys(h.state.head.profiles).find(p=>p!=='other');

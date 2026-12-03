@@ -13,6 +13,8 @@ export interface AdministrativeConfigurationDependencies {
  timeoutMs: number;
  /** Internal startup observation selector; never an HTTP configuration field. */
  observationRuntimeId?:string;
+ /** Shared startup performs isolated checks after fatal storage/budget validation. */
+ deferWebReadiness?:true;
 }
 export interface AdministrativeConfigurationReadiness {
  configRevision:string; activeProfile:string; contractVersion:string;

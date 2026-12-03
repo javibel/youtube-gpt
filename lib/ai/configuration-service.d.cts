@@ -25,4 +25,4 @@ export interface ConfigurationService {
 }
 export declare function createConfigurationService(dependencies: ConfigurationDependencies): Readonly<ConfigurationService>;
 /** Trusted read-only startup validator; has no actor, preview, storage or activation. */
-export declare function createConfigurationValidator(dependencies:Pick<ConfigurationDependencies,'registry'|'taskCatalog'|'getRuntimes'|'checkCredential'|'checkModelAvailability'>,scope?:Readonly<{runtimeId:string}>):(configuration:unknown)=>Promise<unknown[]>;
+export declare function createConfigurationValidator(dependencies:Pick<ConfigurationDependencies,'registry'|'taskCatalog'|'getRuntimes'|'checkCredential'|'checkModelAvailability'|'isTaskFunded'>,scope?:Readonly<{runtimeId:string;staticOnly?:true}>):(configuration:unknown,previous?:unknown)=>Promise<unknown[]>;
