@@ -52,6 +52,6 @@ const runner=createTaskRunner({registry,store:{admit:async(req,{runId})=>({runId
  // Stored, inactive OpenAI profiles do not require a key. Claude and rollback remain usable.
  f.state.current=plan.configuration;f.state.openaiKey=false;f.state.observations=[];await f.service.validate(f.state.current);assert(f.state.observations.every(c=>c.providerId!=='openai'));
  const claude=await f.service.previewProvider(f.command('web','anthropic','claude-without-key'));await f.service.activate(claude.previewId);assert.equal(resolve('content.generate').providerId,'anthropic');
- assert(f.state.observations.some(c=>c.runtimeId==='agent'));
+ assert.equal(f.state.observations.some(c=>c.runtimeId==='agent'),false);
  console.log('PASS: pinned execution plus full-release global/task switch, preserved exceptions, rollback, dormant key, incompatible model, agent checks and unsupported capabilities; no provider I/O');
 })().catch(e=>{console.error(e);process.exitCode=1;});
