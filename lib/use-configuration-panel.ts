@@ -4,6 +4,7 @@ import type { Configuration } from '@/contracts/ai/v1/core.cjs';
 import { openaiProviderId } from '@/lib/ai/web-provider-profiles.json';
 export { openaiProviderId };
 import { createClientReadWait } from '@/lib/client-read-wait';
+import type { Proposal } from '@/lib/ai/profitability-recommendation';
 
 type Preview = { previewId: string; expiresAt: number; previousRevision: string | null; revision: string; activeProfile: string;
   assignments: { profile: string; taskType: string; agentId: string | null; providerId: string; model: string }[];
@@ -16,7 +17,7 @@ const uncertain = 'No se pudo confirmar la activación. Consulta el estado antes
 const initial = () => ({ configuration: null as Configuration | null, profile: '', reason: '', preview: null as Preview | null,
   changeScope: 'web', providerId: 'anthropic', providerOptions: null as ProviderOptions | null, operatingBudget: null as OperatingBudget | null,
   attempt: null as Preview | null, checked: false, previousRevision: null as string | null,
-  readBusy: false, commandBusy: false, loaded: false, message: '', error: '',
+  useProposal: false, readBusy: false, commandBusy: false, loaded: false, message: '', error: '',
   observationStarted: false, observationRequestIds: [] as string[] });
 const record = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
 const label = (v: unknown): v is string => typeof v === 'string' && v.length > 0 && v.length <= 1000;
@@ -53,7 +54,7 @@ function preview(value: unknown, revision: string, profile?: string): Preview {
   return value as unknown as Preview;
 }
 
-export function useConfigurationPanel(userId: string | null | undefined, email: string | null | undefined, status: string) {
+export function useConfigurationPanel(userId: string | null | undefined, email: string | null | undefined, status: string, proposal?: Proposal) {
   const scope = useMemo(() => ({ active: true, state: initial(), readSequence: 0, read: null as Flight | null, command: null as Flight | null }), [userId,email,status]);
   const active = useRef(scope); active.current = scope;
   const [store, setStore] = useState(() => ({ scope, state: scope.state }));
@@ -81,12 +82,16 @@ export function useConfigurationPanel(userId: string | null | undefined, email: 
         const value = configuration(body.configuration);
         const options = providerOptions(body.providerOptions), budget = operatingBudget(body.operatingBudget);
         if (body.previousRevision !== undefined && body.previousRevision !== null && !label(body.previousRevision)) throw Error('Invalid prior revision');
+        const preselect = proposal && value?.revision === proposal.revision
+          && options?.tasks.find(task => task.task === proposal.task)?.providers.includes(proposal.providerId) ? proposal : undefined;
         update(v => ({ ...v, configuration: value, providerOptions: options, operatingBudget: budget,
+          ...(!v.loaded && preselect ? { changeScope: preselect.task, providerId: preselect.providerId, useProposal: true }
+            : v.useProposal && !preselect ? { changeScope: 'web', providerId: 'anthropic', useProposal: false } : {}),
           previousRevision: body.previousRevision === undefined ? v.previousRevision : body.previousRevision as string | null,
           loaded: true, profile: v.preview || v.attempt ? v.profile : value?.activeProfile ?? '',
           checked: !!v.attempt, message: v.attempt ? (value?.revision === v.attempt.revision
             ? 'El servidor muestra el perfil solicitado. La petición original sigue sin acuse.'
-            : 'Estado consultado. La petición original sigue sin acuse; la consulta no la cancela.') : v.message }));
+            : 'Estado consultado. La petición original sigue sin acuse; la consulta no la cancela.') : proposal && !preselect && (!v.loaded || v.useProposal) ? 'La propuesta ya no corresponde a la revisión activa.' : v.message }));
       } catch {
         if (valid()) update(v => ({ ...v, error: 'No se pudo consultar la configuración. Puedes volver a consultar el estado.' }));
       } finally {
@@ -95,7 +100,7 @@ export function useConfigurationPanel(userId: string | null | undefined, email: 
       }
     })();
     return flight.promise;
-  }, [scope,current,retireRead,update]);
+  }, [scope,current,retireRead,update,proposal]);
 
   const run = useCallback(async (body: object, decode: (value: unknown) => void, activating = false, commandEndpoint = endpoint, failureMessage?: string) => {
     if (!current()) return;
@@ -132,17 +137,27 @@ export function useConfigurationPanel(userId: string | null | undefined, email: 
       || (!rollback && !v.providerOptions && (v.profile === v.configuration.activeProfile || !Object.hasOwn(v.configuration.profiles, v.profile)))) return;
     if (!rollback && v.providerOptions && v.changeScope !== 'web' && !v.providerOptions.tasks.find(t => t.task === v.changeScope)?.providers.includes(v.providerId)) return;
     const candidate = { ...v.configuration, revision: crypto.randomUUID(), activeProfile: v.profile };
+    const selected = !rollback && v.useProposal && proposal?.revision === v.configuration.revision ? proposal : undefined;
+    if (v.useProposal && !rollback && !selected) return;
+    if (selected) {
+      candidate.exceptions = candidate.exceptions.filter(ex => ex.scope !== 'task' || ex.id !== selected.task);
+      candidate.exceptions.push({ scope: 'task', id: selected.task, selection: { providerId: selected.providerId, model: selected.model },
+        reason: v.reason, authorizedBy: 'preview' });
+    }
     const revision = rollback ? v.previousRevision! : candidate.revision;
     update(s => ({ ...s, preview: null, message: '' }));
-    const body = rollback ? { action: 'rollback', revision, reason: v.reason } : v.providerOptions
+    const body = rollback ? { action: 'rollback', revision, reason: v.reason } : v.providerOptions && !selected
       ? {action:'provider',scope:v.changeScope,providerId:v.providerId,reason:v.reason,revision,expectedRevision:v.configuration.revision}
       : { action: 'preview', configuration: candidate, reason: v.reason };
     return run(body, value => {
       const expectedProfile = v.providerOptions ? v.changeScope === 'web' ? v.providerId === openaiProviderId ? 'web OpenAI' : 'web Claude' : v.configuration!.activeProfile : candidate.activeProfile;
       const result = preview(value, revision, rollback ? undefined : expectedProfile);
+      if (selected && (result.previousRevision !== selected.revision || !result.assignments.some(row =>
+        row.profile === result.activeProfile && row.taskType === selected.task && row.agentId === null &&
+        row.providerId === selected.providerId && row.model === selected.model))) throw Error('Proposal changed');
       update(s => ({ ...s, preview: result, checked: false }));
     });
-  }, [scope,current,update,run]);
+  }, [scope,current,update,run,proposal]);
   const activate = useCallback(async () => {
     if (!current()) return;
     if (scope.command) return scope.command.promise;
@@ -188,8 +203,8 @@ export function useConfigurationPanel(userId: string | null | undefined, email: 
     return () => clearTimeout(timer);
   }, [view.preview,update]);
   const busy = view.readBusy || view.commandBusy || status === 'loading' || (current() && !view.loaded && !view.error);
-  const edit = (field: 'profile' | 'reason' | 'changeScope' | 'providerId', value: string) => { if (current() && !scope.read && !scope.command && !scope.state.attempt) update(v => ({ ...v, [field]: value, preview: null })); };
-  return { ...view, busy, error: view.error || (status === 'unauthenticated' || (status === 'authenticated' && (!userId || !email)) ? 'Necesitas una sesión administrativa para consultar el estado.' : ''),
+  const edit = (field: 'profile' | 'reason' | 'changeScope' | 'providerId', value: string) => { if (current() && !scope.read && !scope.command && !scope.state.attempt) update(v => ({ ...v, [field]: value, ...(field === 'changeScope' || field === 'providerId' ? { useProposal: false } : {}), preview: null })); };
+  return { ...view, busy, proposedModel: view.useProposal ? proposal?.model : undefined, error: view.error || (status === 'unauthenticated' || (status === 'authenticated' && (!userId || !email)) ? 'Necesitas una sesión administrativa para consultar el estado.' : ''),
     refresh: () => read(true), prepare, activate, createObservations, setProfile: (value: string) => edit('profile', value), setReason: (value: string) => edit('reason', value),
     setChangeScope: (value:string) => edit('changeScope',value), setProviderId: (value:string) => edit('providerId',value) };
 }

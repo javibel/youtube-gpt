@@ -19,8 +19,11 @@ function sqlForControlSchema(schema,sql){
 const headLock=tx=>tx.query("SELECT 1 AS locked FROM pg_advisory_xact_lock(hashtext('__ytv_control__:active'))");
 function createControlStore(database,registry,options={}){
  if(!['reader','activator','executor'].includes(database.role)||typeof database.transaction!=='function')fail('configuration','A role-bound database adapter is required');
- if(!options||typeof options!=='object'||Array.isArray(options)||Object.keys(options).some(k=>!['validateAdmission','requireDispatchClaim'].includes(k))||options.validateAdmission!==undefined&&typeof options.validateAdmission!=='function'||options.requireDispatchClaim!==undefined&&typeof options.requireDispatchClaim!=='boolean')fail('configuration','Original admission restriction required');
+ if(!options||typeof options!=='object'||Array.isArray(options)||Object.keys(options).some(k=>!['validateAdmission','requireDispatchClaim','admissionVariant'].includes(k))||options.validateAdmission!==undefined&&typeof options.validateAdmission!=='function'||options.requireDispatchClaim!==undefined&&typeof options.requireDispatchClaim!=='boolean')fail('configuration','Original admission restriction required');
  const requireDispatchClaim=options.requireDispatchClaim===true;
+ const variant=options.admissionVariant;
+ if(variant!==undefined&&(database.role!=='executor'||!requireDispatchClaim||typeof variant.id!=='string'||!variant.id||typeof variant.select!=='function'))fail('configuration','Variant requires owned web dispatch');
+ const fingerprintFor=(operation,budgetId,agentId,principalId,executor)=>createHash('sha256').update(stable({operation,budgetId,agentId:agentId??null,principalId:principalId??null,executor,...(variant?{variant:variant.id}:{})})).digest('hex');
  const validateAdmission=options.validateAdmission;
  const restrict=(taskType,snapshot,budgetId,executor)=>{if(validateAdmission&&validateAdmission(immutable({taskType,snapshot,budgetId,executor}))!==true)fail('permissions','Admission is outside the configured operating scope');};
  const nativeDescriptor=Object.getOwnPropertyDescriptor(database,'transactionOriginal');
@@ -123,7 +126,7 @@ function createControlStore(database,registry,options={}){
    if(principalId!==undefined&&(typeof principalId!=='string'||!principalId.trim()))fail('permissions','Invalid principal scope');
    if(agentId!==undefined&&(typeof agentId!=='string'||!agentId.trim()))fail('invalid_format','Invalid agent identity');
    const {requestId,...operation}=request;
-   const fingerprint=createHash('sha256').update(stable({operation,budgetId,agentId:agentId??null,principalId:principalId??null,executor})).digest('hex');
+   const fingerprint=fingerprintFor(operation,budgetId,agentId,principalId,executor);
    return database.transaction(async tx=>{
     await headLock(tx);
     const matches=await tx.query('SELECT run_id,request_fingerprint,snapshot,status FROM __ytv_control__.runs WHERE request_id=$1 OR (task_type=$2 AND idempotency_key=$3)',[requestId,request.taskType,request.idempotencyKey??null]);
@@ -137,7 +140,7 @@ function createControlStore(database,registry,options={}){
     }
     const cfg=(await tx.query('SELECT r.payload FROM __ytv_control__.active_revision a JOIN __ytv_control__.revisions r ON r.revision=a.revision WHERE a.singleton=true'))[0]?.payload;
     if(!cfg)fail('configuration','No active configuration');
-    const snapshot=registry.resolve(cfg,request,{agentId,executor});
+    const snapshot=registry.resolve(variant?variant.select(cfg,request,{agentId,executor}):cfg,request,{agentId,executor});
     // Narrow the selected snapshot while holding the original head lock and
     // before any reservation. A later profile change cannot bypass the pool.
     restrict(request.taskType,snapshot,budgetId,executor);
@@ -148,6 +151,7 @@ function createControlStore(database,registry,options={}){
     const prepared=typeof registry.preparePinned==='function'?await registry.preparePinned(snapshot,request,{runId,signal}):null;
     if(signal?.aborted)fail('cancelled','Cancelled during admission');
     const amount=prepared?.reservationMicros??request.budget.maxCostMicros;
+    if(variant&&(!prepared||!Number.isSafeInteger(amount)||amount<0||amount>request.budget.maxCostMicros))fail('quota','Variant requires a bounded provider reservation');
     const reserved=await tx.query('UPDATE __ytv_control__.budgets SET reserved_micros=reserved_micros+$2 WHERE budget_id=$1 AND NOT blocked AND reserved_micros+settled_micros+$2<=limit_micros RETURNING budget_id',[budgetId,amount]);
     if(reserved.length!==1)fail('quota','Insufficient unreserved budget');
     await tx.query("INSERT INTO __ytv_control__.runs(run_id,request_id,task_type,idempotency_key,request_fingerprint,revision,snapshot,agent_id,status) VALUES($1,$2,$3,$4,$5,$6,$7::jsonb,$8,'running')",[runId,requestId,request.taskType,request.idempotencyKey??null,fingerprint,cfg.revision,JSON.stringify(snapshot),agentId??null]);
@@ -232,7 +236,7 @@ function createControlStore(database,registry,options={}){
    if(!['ai','coding'].includes(executor)||typeof dispatchDigest!=='string'||!/^[a-f0-9]{64}$/.test(dispatchDigest)||typeof runId!=='string'||!runId||typeof budgetId!=='string'||!budgetId)fail('invalid_format','Pinned dispatch identity required');
    const request=executor==='coding'?require('./coding.cjs').validateCodingRequest(rawRequest):validateRequest(rawRequest);
    const {requestId,...operation}=request;
-   const fingerprint=createHash('sha256').update(stable({operation,budgetId,agentId:agentId??null,principalId:principalId??null,executor})).digest('hex');
+   const fingerprint=fingerprintFor(operation,budgetId,agentId,principalId,executor);
    return database.transaction(async tx=>{
     // Same lock order as reconciliation; no new reservation or approval ledger.
     const reservation=(await tx.query('SELECT * FROM __ytv_control__.reservations WHERE run_id=$1 FOR UPDATE',[runId]))[0];

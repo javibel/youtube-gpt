@@ -1,9 +1,11 @@
 import type { OutputSchema } from '@/contracts/ai/v1/core.cjs';
+import type { BenchmarkAdmission } from './benchmark-policy.cjs';
+import type { Result } from '@/contracts/ai/v1/core.cjs';
 import { waitForOperationalWebRuntime } from './operational-readiness';
 
 export type MessageContent = string | ({ type: 'text'; text: string } | { type: 'image'; source: { type: 'url'; url: string } })[];
 export interface MessagesTask {
-  create(parameters: { messages: { role: 'user' | 'assistant'; content: MessageContent }[]; max_tokens: number; system?: string; tools?: { name: 'web_search'; maxCalls: number }[] }, options?: { signal?: AbortSignal }): Promise<{ content: { type: 'text'; text: string }[]; incomplete?: boolean; usage?: { output_tokens?: number | null; input_tokens?: number | null } }>;
+  create(parameters: { messages: { role: 'user' | 'assistant'; content: MessageContent }[]; max_tokens: number; system?: string; tools?: { name: 'web_search'; maxCalls: number }[] }, options?: { signal?: AbortSignal }): Promise<{ content: { type: 'text'; text: string }[]; incomplete?: boolean; execution?: Readonly<Result>; accounting?: { state: 'settled' | 'uncertain'; replay?: boolean }; usage?: { output_tokens?: number | null; input_tokens?: number | null } }>;
   retrieve?(parameters: Parameters<MessagesTask['create']>[0], options?: { signal?: AbortSignal }): Promise<Awaited<ReturnType<MessagesTask['create']>> | null>;
 }
 export type TaskIdentity = ({ userId: string; serviceId?: never } | { serviceId: string; userId?: never }) & {
@@ -14,6 +16,7 @@ export type TaskIdentity = ({ userId: string; serviceId?: never } | { serviceId:
   outputSchema?: OutputSchema;
   requiredCapabilities?: string[];
   incompletePolicy?: 'reject' | 'expose-text';
+  benchmark?: BenchmarkAdmission;
 };
 type TaskFactory = (identity: TaskIdentity) => Promise<MessagesTask>;
 const runtimeKey = Symbol.for('ytubviral.ai.task-runtime.v1');

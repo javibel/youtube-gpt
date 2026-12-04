@@ -1,13 +1,14 @@
 'use client';
 import { useSession } from 'next-auth/react';
+import type { Proposal } from '@/lib/ai/profitability-recommendation';
 import { useConfigurationPanel, openaiProviderId } from '@/lib/use-configuration-panel';
 const button = 'rounded-lg border px-4 py-2 text-sm disabled:opacity-40';
 
-export default function ConfigurationPanel() {
+export default function ConfigurationPanel({ proposal }: { proposal?: Proposal } = {}) {
   const { data: session, status } = useSession();
   const { configuration, profile, reason, preview, attempt, checked, previousRevision, busy, message, error, observationStarted, observationRequestIds,
-    changeScope, providerId, providerOptions, operatingBudget, setChangeScope, setProviderId,
-    refresh, prepare, activate, createObservations, setProfile, setReason } = useConfigurationPanel(session?.user?.id, session?.user?.email, status);
+    changeScope, providerId, providerOptions, operatingBudget, proposedModel, setChangeScope, setProviderId,
+    refresh, prepare, activate, createObservations, setProfile, setReason } = useConfigurationPanel(session?.user?.id, session?.user?.email, status, proposal);
   const supported = !providerOptions || changeScope === 'web' || providerOptions.tasks.find(t => t.task === changeScope)?.providers.includes(providerId);
   const usd = (micros:number) => (micros / 1000000).toLocaleString('es-ES',{style:'currency',currency:'USD',maximumFractionDigits:4});
 
@@ -38,6 +39,7 @@ export default function ConfigurationPanel() {
             {Object.keys(configuration.profiles).map(name => <option key={name} value={name}>{name}</option>)}
           </select>
         </label>}
+        {proposedModel && <p>Modelo propuesto: <strong>{proposedModel}</strong></p>}
         <label className="block">Motivo del cambio
           <textarea className="mt-2 block w-full rounded-lg border bg-transparent p-3" rows={2} maxLength={1000} value={reason} disabled={busy || !!attempt} onChange={e => setReason(e.target.value)} />
         </label>

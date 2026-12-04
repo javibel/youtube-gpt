@@ -24,6 +24,6 @@ export interface ControlStore {
   releaseExpiredUndispatched(context: { budgetId: string }): Promise<{ released: number; releasedMicros: number }>;
   reconcile(runId: string, outcome: { status: Status | 'uncertain'; usage?: Partial<Usage>; result?: Readonly<Result> }): Promise<{ state: 'settled' | 'uncertain'; replay?: boolean; retainedMicros?: number }>;
 }
-export declare function createControlStore(database: RoleBoundDatabase, registry: Registry, restrictions?: {requireDispatchClaim?:boolean;validateAdmission?(context:Readonly<{taskType:string;snapshot:Readonly<Snapshot>;budgetId:string;executor:'ai'|'coding'}>):true}): Readonly<ControlStore>;
+export declare function createControlStore(database: RoleBoundDatabase, registry: Registry, restrictions?: {admissionVariant?:Readonly<{id:string;select(config:Configuration,request:AiRequest|CodingRequest,context:{agentId?:string;executor:'ai'|'coding'}):Configuration}>;requireDispatchClaim?:boolean;validateAdmission?(context:Readonly<{taskType:string;snapshot:Readonly<Snapshot>;budgetId:string;executor:'ai'|'coding'}>):true}): Readonly<ControlStore>;
 export declare function controlSchemaFor(database: Pick<RoleBoundDatabase,'controlSchema'>): ControlSchema;
 export declare function sqlForControlSchema(schema: ControlSchema, sql: string): string;

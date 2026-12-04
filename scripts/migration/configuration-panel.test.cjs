@@ -4,7 +4,7 @@ const deferred=()=>{let resolve,reject;const promise=new Promise((a,b)=>{resolve
 const flush=async()=>{for(let i=0;i<45;i++)await Promise.resolve();};
 const configuration=(revision='original',activeProfile='alpha')=>({contractVersion:'1.0',revision,fallback:'none',activeProfile,profiles:{alpha:{summary:{providerId:'synthetic-a',model:'fixture'}},beta:{summary:{providerId:'synthetic-b',model:'fixture'}}},exceptions:[]});
 const reply=(data,status=200)=>({ok:status>=200&&status<300,status,json:async()=>data});
-function harness({revisionPrefix='synthetic-candidate-'}={}){
+function harness({revisionPrefix='synthetic-candidate-',proposal}={}){
  const root=path.resolve(__dirname,'../..'),cells=[],effects=[],requests=[],timers=new Map();let index=0,dirty=false,now=0,serial=0,uuid=0;
  const state={user:'fixture-one',email:'fixture-one@example.invalid',auth:'authenticated',send:null,configuration:configuration()};
  const changed=(a,b)=>!a||a.length!==b.length||a.some((v,i)=>!Object.is(v,b[i]));
@@ -14,7 +14,7 @@ function harness({revisionPrefix='synthetic-candidate-'}={}){
   vm.runInNewContext(compiled,{module:entry,exports:entry.exports,console:{log(){},warn(){},error(){}},require(id){if(id==='@/lib/ai/web-provider-profiles.json')return require('../../lib/ai/web-provider-profiles.json');if(id==='react')return hooks;if(id==='react/jsx-runtime')return{jsx:(type,props)=>({type,props}),jsxs:(type,props)=>({type,props}),Fragment:'fragment'};if(id==='next-auth/react')return{useSession:()=>({data:state.auth==='authenticated'?{user:{id:state.user,email:state.email}}:null,status:state.auth})};if(id.startsWith('@/lib/'))return load(id.slice(2)+'.ts');throw Error('Unexpected panel dependency: '+id);},...globals},{filename:name});cache.set(name,entry.exports);return entry.exports;}
  const panel=load('app/admin/ai-configuration/configuration-panel.tsx').default;
  const runEffects=()=>{while(effects.length)effects.shift()();};
- function view(noEffects=false){let tree;for(let n=0;n<15;n++){index=0;dirty=false;tree=panel();if(!noEffects)runEffects();if(!dirty)return tree;}throw Error('Panel did not settle');}
+ function view(noEffects=false){let tree;for(let n=0;n<15;n++){index=0;dirty=false;tree=panel({proposal});if(!noEffects)runEffects();if(!dirty)return tree;}throw Error('Panel did not settle');}
  function nodes(tree=view()){if(tree==null||typeof tree==='boolean')return[];if(Array.isArray(tree))return tree.flatMap(t=>nodes(t??null));if(typeof tree!=='object')return[tree];return[tree,...nodes(tree.props?.children??null)];}
  const text=(tree=view())=>nodes(tree).filter(n=>typeof n==='string'||typeof n==='number').join(' ').replace(/\s+/g,' ').trim();
  const button=label=>{const b=nodes().find(n=>n.type==='button'&&text(n)===label);assert(b,'Missing button: '+label);return b;};
