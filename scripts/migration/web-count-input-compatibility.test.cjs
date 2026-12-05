@@ -89,6 +89,20 @@ test('5.5 thumbnail fixture is identical embedded PNG in counter and generation'
   await f.owner.stop();
  }
 });
+test('private benchmark legacy reference keeps its URL request, without extending general legacy admission',async()=>{
+ const f=fixture(),request=f.request();
+ request.taskType='youtube.thumbnail-review';
+ request.budget.maxCostMicros=500000;
+ request.messages[0].content[0].url='https://synthetic.invalid/ai-benchmark/clear-v1.png';
+ assert.equal((await f.invoke(request)).error.code,'capability');
+ request.instructionsVersion='synthetic-v1';
+ const result=await f.invoke(request);
+ assert.equal(result.status,'completed');
+ assert.equal(f.state.calls.length,1);
+ assert.deepEqual(f.state.calls[0].payload.messages[0].content[0].source,{type:'url',url:'https://synthetic.invalid/ai-benchmark/clear-v1.png'});
+ assert.equal(f.state.authorizations[0].reservationBasis,'haiku-benchmark-vision-context-200000');
+ await f.owner.stop();
+});
 test('Sonnet 5.5 web search uses the bounded 20260209 direct tool with citations',async()=>{
  const f=fixture({usageChange:m=>{m.content[0].citations=[{type:'web_search_result_location',url:'https://synthetic.invalid/item',title:'Fixture source'}];}}),request=f.request(false);
  request.requiredCapabilities.push('web_search');

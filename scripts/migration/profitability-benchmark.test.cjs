@@ -63,6 +63,26 @@ test('fixed paired fixtures, token normalization and blind cross-provider judge'
   assert.equal(mock.calls[0].params.messages[0].content, mock.calls[4].params.messages[0].content);
   assert.equal(mock.calls[1].identity.benchmark.remainingMicros, 499900);
 });
+test('each 5.5 candidate is eligible and Claude vs Claude shares a blind OpenAI judge', async () => {
+  const ids = ['claude-haiku-5-5', 'claude-sonnet-5-5', 'claude-opus-5-5'];
+  for (const benchmarkTask of policy.benchmarkTasks) for (const model of ids) {
+    assert(policy.candidatesFor(benchmarkTask).some(option => option.providerId === 'anthropic' && option.model === model));
+  }
+  const mock = fake({ judge: true });
+  const choices = ids.map(model => ({ providerId: 'anthropic', model }));
+  const result = await runProfitabilityBenchmark({ task, selections: choices, active, revision,
+    withJudge: true, origin, signal, getTask: mock.getTask });
+  assert.equal(result.results.length, 4);
+  assert(result.results.every(group => group.cases.every(row => policy.sameModel(row.judge.selection, candidate))));
+  const grading = mock.calls.filter(call => call.identity.instructionsVersion === 'profitability-rubric-v1');
+  assert.equal(grading.length, 8);
+  for (let index = 0; index < grading.length; index += 2) {
+    const prompts = grading.slice(index, index + 2).map(call => call.params.messages[0].content);
+    assert.equal(prompts[0], grading[0].params.messages[0].content);
+    assert.equal(prompts[1], grading[1].params.messages[0].content);
+    assert(prompts.every(prompt => !/claude|openai|baseline|candidate/i.test(prompt)));
+  }
+});
 test('uncertain, replayed and above-cap settlements stop further candidates before dispatch', async () => {
   for (const change of [
     () => ({ accounting: { state: 'uncertain' } }),

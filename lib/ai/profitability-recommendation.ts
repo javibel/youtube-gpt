@@ -75,7 +75,10 @@ export function recommendProfitability(report: BenchmarkReport, history: ReturnT
     const pairedAll = !!paired?.length && paired.length === candidate.cases.length && paired.every(pair => !!pair.next);
     const objectiveRegression = !pairedAll || paired!.some(({ current, next }) =>
       Object.entries(current.checks).some(([name, passed]) => passed && !next!.checks[name as keyof typeof current.checks]));
-    const qualityDelta = pairedAll && paired!.every(({ current, next }) => current.score !== null && next!.score !== null)
+    const sameProvider = candidate.selection.providerId === report.active.providerId;
+    const qualityDelta = pairedAll && paired!.every(({ current, next }) => current.score !== null && next!.score !== null
+      && (!sameProvider || (current.judge?.selection.providerId !== report.active.providerId
+        && sameModel(current.judge?.selection, next!.judge?.selection))))
       ? paired!.reduce((sum, { current, next }) => sum + next!.score! - current.score!, 0) / paired!.length : null;
     const cost = measuredCost(candidate.cases);
     const savingsPercent = pairedAll && currentCost !== null && currentCost > 0 && cost !== null

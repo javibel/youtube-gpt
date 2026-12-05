@@ -42,6 +42,17 @@ test('settled unit cost times 30-day volume, calibrated saving and inclusive thr
     recommendationThresholds({ minSavings: '19', judgeTolerance: '1' })).best.verdict, 'recommend');
   assert.throws(() => recommendationThresholds({ minSavings: '-1' }));
 });
+test('same-provider comparisons require the identical external judge on both sides', () => {
+  const selection = { providerId: active.providerId, model: 'claude-haiku-5-5' };
+  const sample = report();
+  sample.results[1].selection = selection;
+  assert.equal(recommendProfitability(sample, history, thresholds).best.verdict, 'insufficient-evidence');
+  sample.results[0].cases[0].judge = { selection: alternative };
+  sample.results[1].cases[0].judge = { selection: highModel };
+  assert.equal(recommendProfitability(sample, history, thresholds).best.verdict, 'insufficient-evidence');
+  sample.results[1].cases[0].judge = { selection: alternative };
+  assert.equal(recommendProfitability(sample, history, thresholds).best.verdict, 'recommend');
+});
 test('objective regression cannot win and unknown history, pricing or judge abstains', () => {
   const cheaperBad = row(10, { score: null, checks: { ...checks, language: false } });
   const result = recommendProfitability(report([cheaperBad, row(80)]), history, thresholds);
@@ -97,7 +108,10 @@ function route({ enabled = true, admin = true, owner = 'owner@fixture.invalid', 
     '@/lib/ai/profitability-benchmark': { runProfitabilityBenchmark: async input => {
       calls.push(input); return report();
     } },
-    '@/lib/ai/profitability-recommendation': recommendation,
+    '@/lib/ai/profitability-recommendation': {
+      ...recommendation,
+      historicalCost: (evidence, selectedTask, model) => historicalCost(evidence, selectedTask, model, now),
+    },
     '@/lib/send-email': {
       prepareDomainEmailOriginal(input, guard) { calls.push(input); return { guard }; },
       async dispatchDomainEmailOriginal(original) { original.guard(); return 'provider-accepted'; },

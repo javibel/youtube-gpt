@@ -6,4 +6,4 @@ export declare const benchmarkTasks: readonly ['public.seo-tip', 'public.thumbna
 export type BenchmarkTask = (typeof benchmarkTasks)[number];
 export declare function candidatesFor(task: string): ModelSelection[];
 export declare function sameModel(left: ModelSelection | undefined | null, right: ModelSelection | undefined | null): boolean;
-export declare function judgeFor(task: BenchmarkTask, evaluated: ModelSelection): ModelSelection | undefined;
+export declare function judgeFor(task: BenchmarkTask, evaluated: ModelSelection, baseline?: ModelSelection): ModelSelection | undefined;
