@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { beginCheckout, checkoutBlocked, observeCheckoutOriginal, retainedCheckout, trustedCheckoutOutcome } from '@/lib/profile-checkout-client';
+import { beginCheckout, checkoutBlocked, checkoutRetryDelay, observeCheckoutOriginal, retainedCheckout, trustedCheckoutOutcome } from '@/lib/profile-checkout-client';
 import type { CheckoutAttempt, CheckoutOutcome, CheckoutPlan } from '@/lib/profile-checkout-client';
 
 import { useSubscriptionSync } from '@/lib/use-subscription-sync';
@@ -23,6 +23,7 @@ export function useDashboardBilling(userId: string|undefined, email: string|null
     flight: null as Promise<void>|null, key: '', cancelled: false, generation: {} }), [account,lang,selectedPlan,subscriptionPlan]);
   const generation=scope.generation;
   const active = useRef(scope); active.current = scope;
+  const [, repaint] = useState(0);
   const [store,setStore] = useState(() => ({ scope,...initial() }));
   const canConsume = useCallback(() => activeAccount.current === account
     && account.authStatus === 'authenticated' && !!account.userId && !!account.email, [account]);
@@ -55,14 +56,12 @@ export function useDashboardBilling(userId: string|undefined, email: string|null
     return flight;
   }
   function handleUpgrade(plan: CheckoutPlan) {
-    if (!current() || cancellation.waiting || synchronization.blocked) return Promise.resolve();
+    if (!current() || cancellation.waiting || synchronization.waiting) return Promise.resolve();
     if (scope.flight) return scope.action === 'checkout' && scope.key === plan+':'+lang ? scope.flight : Promise.resolve();
     if (!plans.includes(plan) || !plans.includes(selectedPlan) || (lang !== 'es' && lang !== 'en')) {
       update({error:'checkout'}); return Promise.resolve();
     }
     if(checkoutBlocked(owner)) return Promise.resolve();
-    // All Dashboard and profile entry points share the original admission. A
-    // completed or uncertain session does not authorize another checkout.
     const attempt=beginCheckout(owner,plan,lang,canConsume);
     if (!attempt) { update({error:'checkout',checkoutState:'unconfirmed'}); return Promise.resolve(); }
     return waitCheckout(attempt,attempt.waiter,true);
@@ -79,6 +78,12 @@ export function useDashboardBilling(userId: string|undefined, email: string|null
   };}, [scope]);
   const view = store.scope === scope && current() ? store : initial();
   const original=current() ? retainedCheckout(owner) : undefined;
+  const retryDelay = current() ? checkoutRetryDelay(owner) : 0;
+  useEffect(() => {
+    if (!retryDelay) return;
+    const timer = setTimeout(() => repaint(n => n + 1), retryDelay + 1);
+    return () => clearTimeout(timer);
+  }, [retryDelay]);
   return {billingBusy:view.busy !== null || cancellation.waiting || synchronization.waiting,upgrading:view.busy === 'checkout',cancelling:cancellation.waiting,
     syncing:synchronization.waiting,billingError:cancellation.outcome?.status==='unconfirmed'?'cancel' as const:synchronization.outcome?.status==='unconfirmed'?'sync' as const:view.error,cancelConfirmed:cancellation.confirmed,syncResult:synchronization.outcome?.status==='confirmed'?(synchronization.outcome.receipt.synced?'synced' as const:'none' as const):null,
     checkoutBlocked:current() && checkoutBlocked(owner),checkoutHasOriginal:!!original,checkoutPending:!!original?.pending,

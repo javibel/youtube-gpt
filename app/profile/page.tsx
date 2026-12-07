@@ -329,8 +329,8 @@ function ProfileAccount({ isCurrent, logout }: { isCurrent: () => boolean; logou
             </div>
           </div>
           {checkout.waiting && <p role="status">{t('Consultando la sesión de pago original...', 'Checking the original checkout session...')}</p>}
-          {checkout.blocked && !checkout.waiting && checkout.outcome?.status !== 'confirmed' && <p role="alert">{t('Sesión de pago sin confirmar. No vuelvas a enviarla.', 'Checkout session unconfirmed. Do not send it again.')} {checkout.pending && t('La solicitud original sigue pendiente.', 'The original request is still pending.')}</p>}
-          {checkout.outcome?.status === 'confirmed' && <p role="status">{t('Sesión de prueba confirmada. No acredita un pago ni un cambio de plan.', 'Test session confirmed. It does not confirm payment or a plan change.')}</p>}
+          {(checkout.outcome?.status === 'unconfirmed' || checkout.blocked && checkout.outcome?.status !== 'confirmed') && !checkout.waiting && <p role="alert">{t('Sesión de pago sin confirmar. Puedes volver a intentarlo en unos minutos.', 'Checkout session unconfirmed. You can try again in a few minutes.')} {checkout.pending && t('La solicitud original sigue pendiente.', 'The original request is still pending.')}</p>}
+          {checkout.outcome?.status === 'confirmed' && <p role="status">{t('Sesión de Stripe preparada.', 'Stripe session ready.')}</p>}
           {checkout.retained && !checkout.selectionMatches && <p role="alert">{t('La solicitud original corresponde a otro plan o idioma. No se abrirá automáticamente.', 'The original request belongs to another plan or language. It will not open automatically.')}</p>}
           {checkout.navigationFailed && <p role="alert">{t('No se pudo abrir la sesión confirmada. Puedes consultar la misma solicitud original.', 'Could not open the confirmed session. You can observe the same original request.')}</p>}
           {checkout.retained && <button onClick={checkout.observe} disabled={!checkout.canObserve} className="font-mono-jb text-[13px] disabled:opacity-50">{t('Consultar sesión de pago original', 'Observe original checkout session')}</button>}

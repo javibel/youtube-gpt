@@ -1,3 +1,5 @@
+import { checkoutBlocked } from '@/lib/profile-checkout-client';
+
 type Owner = Readonly<{userId:string;email:string}>;
 const denied=new Set<string>(),otherDenied=new Set<string>();
 const key=(owner:Owner,prefix='dashboard-sync')=>'ytubviral:'+prefix+':'+JSON.stringify([owner.userId,owner.email]);
@@ -9,7 +11,8 @@ export function syncDenied(owner:Owner):boolean {
 }
 export function otherBillingDenied(owner:Owner):boolean {
   if(otherDenied.has(key(owner)))return true;
-  try{return ['profile-checkout','profile-cancellation','profile-downgrade'].some(p=>sessionStorage.getItem(key(owner,p))!==null);}catch{return true;}
+  if (checkoutBlocked(owner)) return true;
+  try{return ['profile-cancellation','profile-downgrade'].some(p=>sessionStorage.getItem(key(owner,p))!==null);}catch{return true;}
 }
 export function denyOtherBilling(owner:Owner):void{otherDenied.add(key(owner));}
 export function denySync(owner:Owner):boolean {

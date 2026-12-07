@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
-import { beginCheckout, retainedCheckout, trustedCheckoutOutcome, checkoutBlocked, observeCheckoutOriginal } from '@/lib/profile-checkout-client';
+import { beginCheckout, retainedCheckout, trustedCheckoutOutcome, checkoutBlocked, checkoutRetryDelay, observeCheckoutOriginal } from '@/lib/profile-checkout-client';
 import type { CheckoutAttempt, CheckoutOutcome, CheckoutOwner, CheckoutPlan } from '@/lib/profile-checkout-client';
 export function useProfileCheckout(owner: CheckoutOwner, status: string, language: 'es' | 'en', selectedPlan: CheckoutPlan | null, isCurrent: () => boolean) {
   const identity = JSON.stringify([owner.userId, owner.email, status]), account = useRef({ identity });
@@ -29,8 +29,14 @@ export function useProfileCheckout(owner: CheckoutOwner, status: string, languag
   }
   const shown = active() && view?.invocation === invocation ? view : null, retained = active() ? retainedCheckout(owner) : undefined;
   const blocked = active() && checkoutBlocked(owner), waiting = !!shown?.waiting;
+  const retryDelay = blocked ? checkoutRetryDelay(owner) : 0;
+  useEffect(() => {
+    if (!retryDelay) return;
+    const timer = setTimeout(() => render(n => n + 1), retryDelay + 1);
+    return () => clearTimeout(timer);
+  }, [retryDelay]);
   function start(plan: CheckoutPlan) {
-    if (!active() || waiting || blocked || plan !== selectedPlan) return;
+    if (!active() || waiting || checkoutBlocked(owner) || plan !== selectedPlan) return;
     const a = beginCheckout(owner, plan, language, canConsume);
     if (a) wait(a, a.waiter); else render(n => n + 1);
   }
@@ -38,7 +44,7 @@ export function useProfileCheckout(owner: CheckoutOwner, status: string, languag
     if (!active() || waiting || (observation.current?.invocation === invocation && observation.current.waiting) || !retained) return;
     wait(retained, observeCheckoutOriginal(retained));
   }
-  return { start, observe, blocked, retained, pending: !!retained?.pending, waiting, outcome: shown?.outcome, navigationFailed: !!shown?.navigationFailed,
+  return { start, observe, blocked, retained, pending: !!retained?.pending, waiting, outcome: shown?.outcome?.status === 'confirmed' && !retained ? undefined : shown?.outcome, navigationFailed: !!shown?.navigationFailed,
     selectionMatches: !!retained && retained.plan === selectedPlan && retained.lang === language,
     canStart: active() && selectedPlan !== null && !blocked && !waiting, canObserve: active() && !!retained && !waiting };
 }

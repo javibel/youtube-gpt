@@ -500,10 +500,10 @@ function handleCopy(id: string, out: string) {
         <main className="space-y-8 min-w-0">
 
           {statsRefreshing && <p role="status">{t('Actualizando estadísticas…', 'Refreshing statistics…')}</p>}
-          {checkoutBlocked && (
+          {(checkoutBlocked || checkoutState === 'unconfirmed') && (
             <div role="status" className="yv-card p-4 mb-4">
-              <p>{checkoutState === 'confirmed' ? t('Sesión de pago simulada confirmada. No acredita un pago ni un cambio de plan.', 'Simulated checkout session confirmed. This does not confirm payment or a plan change.')
-                : t('Sesión de pago sin confirmar. No inicies otra sesión mientras este resultado siga pendiente.', 'Checkout session unconfirmed. Do not start another session while this result is pending.')}</p>
+              <p>{checkoutState === 'confirmed' ? t('Sesión de Stripe preparada.', 'Stripe session ready.')
+                : t('Sesión de pago sin confirmar. Puedes volver a intentarlo en unos minutos.', 'Checkout session unconfirmed. You can try again in a few minutes.')}</p>
               {checkoutPending && <p>{t('La solicitud original sigue pendiente.', 'The original request is still pending.')}</p>}
               {checkoutHasOriginal ? <>
                 {!checkoutSelectionMatches && <p>{t('La sesión original corresponde a otro plan o idioma. Selecciona los originales para abrirla.', 'The original session belongs to another plan or language. Select the originals to open it.')}</p>}
