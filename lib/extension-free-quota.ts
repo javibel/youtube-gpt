@@ -62,7 +62,15 @@ export async function withExtensionVideoQuota(userId: string | undefined, ids: r
     if (quota.blocked) {
       const snapshots = await tx.extensionVideoSnapshot.findMany({ where: { userId, videoId: { in: [...ids] } } });
       check();
-      const videos = snapshots.map(row => ({ ...(row.result as unknown as BatchVideo), observedAt: row.observedAt.toISOString() }));
+      const saved: ReturnedVideo[] = snapshots.map(row => ({ ...(row.result as unknown as BatchVideo), observedAt: row.observedAt.toISOString() }));
+      // Videos without a saved result still get the basic badge that anonymous
+      // visitors receive, so an exhausted Free account never sees less than a
+      // signed-out one. Only the advanced metrics are withheld.
+      const unseen = ids.filter(id => !saved.some(video => video.videoId === id));
+      const basic = unseen.length ? await load(true) : null;
+      check();
+      const fresh = basic ? basic.videos.filter(video => unseen.includes(video.videoId)) : [];
+      const videos = [...saved, ...fresh];
       return {
         videos, missingVideoIds: ids.filter(id => !videos.some(video => video.videoId === id)),
         subscriberEnrichment: videos.every(video => video.subscriberState !== 'unconfirmed') ? 'available' : 'unconfirmed',
