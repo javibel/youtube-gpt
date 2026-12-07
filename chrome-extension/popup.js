@@ -1,7 +1,8 @@
 'use strict';
+let popupUpgradeCard = null;
 let popupIdeasRevision=0;
 const popupIdeasSessionObserved=typeof chrome.storage?.onChanged?.addListener==='function';
-if(popupIdeasSessionObserved)chrome.storage.onChanged.addListener((changes,area)=>{if(area==='local'&&(Object.hasOwn(changes,'ytv_token')||Object.hasOwn(changes,'ytv_lang'))){popupIdeasRevision++;popupIdeasOwn?.retire();if(typeof popupStatsOwn!=='undefined')popupStatsOwn?.retire();}});
+if(popupIdeasSessionObserved)chrome.storage.onChanged.addListener((changes,area)=>{if(area==='local'&&(Object.hasOwn(changes,'ytv_token')||Object.hasOwn(changes,'ytv_lang'))){popupIdeasRevision++;popupIdeasOwn?.retire();if(typeof popupStatsOwn!=='undefined')popupStatsOwn?.retire();popupUpgradeCard?.remove();popupUpgradeCard=null;}});
 
 const viewLogin = document.getElementById('view-login');
 const viewUser  = document.getElementById('view-user');
@@ -107,10 +108,15 @@ function showUserView(user) {
     userPlan.classList.remove('pro');
   }
 
+  popupUpgradeCard?.remove();
+  popupUpgradeCard = popupIdeasSessionObserved && typeof extensionUpgradeCard !== 'undefined'
+    ? extensionUpgradeCard.mount(popIdeas.parentElement, user, lang) : null;
   loadDashboard();
 }
 
 function showLoginView() {
+  popupUpgradeCard?.remove();
+  popupUpgradeCard = null;
   popupStatsOwn?.retire();popupIdeasOwn?.retire();
   viewUser.classList.add('hidden');
   viewLogin.classList.remove('hidden');
