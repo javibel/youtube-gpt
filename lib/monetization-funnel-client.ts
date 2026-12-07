@@ -1,5 +1,5 @@
 export function webFunnelEnabled() {
-  return process.env.NEXT_PUBLIC_MONETIZATION_FUNNEL_ENABLED === '1';
+  return process.env.NEXT_PUBLIC_MONETIZATION_FUNNEL_ENABLED !== '0';
 }
 
 export function trackWebUpgrade(event: 'upgrade_shown' | 'upgrade_clicked' | 'checkout_requested', feature: 'video-tips' | 'checkout') {

@@ -38,7 +38,7 @@ function tracking({ enabled = true, fail = false, paid = false, noSession = fals
       readExtensionMe: async () => ({ userId: user.id, email: user.email }),
     },
   };
-  const globals = { process: { env: { MONETIZATION_FUNNEL_ENABLED: enabled ? '1' : undefined } } };
+  const globals = { process: { env: { MONETIZATION_FUNNEL_ENABLED: enabled === 'unset' ? undefined : enabled ? '1' : '0' } } };
   const funnel = load('lib/monetization-funnel.ts', deps, globals);
   const { POST } = load('app/api/track/route.ts', { ...deps, '@/lib/monetization-funnel': funnel }, globals);
   const post = (body, bearer) => {
@@ -52,7 +52,7 @@ function tracking({ enabled = true, fail = false, paid = false, noSession = fals
   return { funnel, post, deferred, events, views };
 }
 
-test('default-off preserves pricing page tracking and ignores new event posts', async () => {
+test('explicit off (MONETIZATION_FUNNEL_ENABLED=0) preserves pricing page tracking and ignores new event posts', async () => {
   const h = tracking({ enabled: false });
   assert.equal((await h.post({ path: '/pricing', funnel: { source: 'extension', ref } })).status, 200);
   assert.equal((await h.post({ event: 'upgrade_shown', source: 'web', feature: 'video-tips' })).status, 200);
@@ -150,4 +150,10 @@ test('report links an anonymous pricing visit by click ref and keeps paid unknow
   assert(!JSON.stringify(full).includes(userId));
   assert(!JSON.stringify(full).includes(ref));
   assert(!JSON.stringify(full).includes('person@example.invalid'));
+});
+
+test('tracking is on by default when the variable is unset', async () => {
+  const h = tracking({ enabled: 'unset' });
+  await h.post({ event: 'upgrade_shown', source: 'web', feature: 'video-tips' });
+  assert.equal(h.events.length, 1);
 });
