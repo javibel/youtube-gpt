@@ -2,13 +2,27 @@ import Link from 'next/link';
 import type { Lang } from '@/lib/server-lang';
 import { StarIcon } from '@/components/icons';
 import PriceTag from '@/components/PriceTag';
+import type { CSSProperties } from 'react';
+import type { PlanType } from '@/lib/plans';
+import { signupForPlan, type CheckoutPlan } from '@/lib/checkout-contract';
+import PricingCheckout from '@/components/PricingCheckout';
 import { PRICES } from '@/lib/pricing';
 
-export default function PricingSection({ lang }: { lang: Lang }) {
+export default function PricingSection({ lang, accountPlan, checkout }: { lang: Lang; accountPlan?: PlanType; checkout?: CheckoutPlan | null }) {
   const t = (es: string, en: string) => lang === 'en' ? en : es;
   const Check = ({ color = 'text-zinc-500' }: { color?: string }) => (
     <svg className={`shrink-0 mt-0.5 ${color}`} width={16} height={16} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.4}><path d="M5 13l4 4L19 7" /></svg>
   );
+
+  const actionClass = 'btn-offset w-full px-5 py-3 text-sm font-display block text-center';
+  const currentLabel = t('Tu plan actual', 'Your current plan');
+  function action(plan: CheckoutPlan, label: string, className = actionClass, style?: CSSProperties) {
+    if (!accountPlan) return <Link href={signupForPlan(plan, lang)} className={className} style={style}>{label}</Link>;
+    if (accountPlan === 'free') return <PricingCheckout plan={plan} lang={lang} auto={checkout === plan}
+      className={className} style={style}>{label}</PricingCheckout>;
+    const matches = plan.startsWith('business') ? accountPlan === 'business' : accountPlan === 'pro';
+    return matches && !plan.endsWith('yearly') ? <p className="text-sm text-center font-display">{currentLabel}</p> : null;
+  }
 
   const freeFeatures = [
     t('10 generaciones al mes', '10 generations/month'),
@@ -75,9 +89,10 @@ export default function PricingSection({ lang }: { lang: Lang }) {
                 </li>
               ))}
             </ul>
-            <Link href="/signup" className="btn-offset btn-offset-ghost w-full px-5 py-3 text-sm font-display block text-center">
-              {t('Empezar gratis', 'Start free')}
-            </Link>
+            {accountPlan === 'free' ? <p className="text-sm text-center font-display">{currentLabel}</p>
+              : !accountPlan && <Link href="/signup" className="btn-offset btn-offset-ghost w-full px-5 py-3 text-sm font-display block text-center">
+                {t('Empezar gratis', 'Start free')}
+              </Link>}
           </div>
 
           {/* Pro */}
@@ -106,9 +121,8 @@ export default function PricingSection({ lang }: { lang: Lang }) {
                 </li>
               ))}
             </ul>
-            <Link href="/signup" className="btn-offset w-full px-5 py-3 text-sm font-display block text-center">
-              {t('Prueba Pro 7 días gratis →', 'Try Pro free for 7 days →')}
-            </Link>
+            {action('monthly', t('Prueba Pro 7 días gratis →', 'Try Pro free for 7 days →'))}
+            {action('yearly', t('Elegir Pro anual', 'Choose annual Pro'), actionClass + ' btn-offset-ghost mt-2')}
             <p className="text-center text-zinc-500 text-xs mt-2">
               {t('Sin cargo hasta el día 7 · Cancela cuando quieras', 'No charge until day 7 · Cancel anytime')}
             </p>
@@ -139,9 +153,9 @@ export default function PricingSection({ lang }: { lang: Lang }) {
                 </li>
               ))}
             </ul>
-            <Link href="/signup" className="btn-offset w-full px-5 py-3 text-sm font-display block text-center" style={{ background: 'linear-gradient(165deg,#4dd9ff,#0091b8)', boxShadow: '0 16px 40px -14px rgba(0,229,255,.6), inset 0 1px 0 rgba(255,255,255,.45)' }}>
-              {t('Empezar con Business →', 'Get Business →')}
-            </Link>
+            {action('business_monthly', t('Empezar con Business ?', 'Get Business ?'), actionClass,
+              { background: 'linear-gradient(165deg,#4dd9ff,#0091b8)', boxShadow: '0 16px 40px -14px rgba(0,229,255,.6), inset 0 1px 0 rgba(255,255,255,.45)' })}
+            {action('business_yearly', t('Elegir Business anual', 'Choose annual Business'), actionClass + ' btn-offset-ghost mt-2')}
           </div>
         </div>
 

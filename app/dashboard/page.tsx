@@ -9,6 +9,7 @@ import { useCurrency } from '@/components/CurrencyProvider';
 import { PRICES, formatPrice } from '@/lib/pricing';
 import ReferralCard from '@/components/ReferralCard';
 import NextActionCard from '@/components/NextActionCard';
+import { takeSignupCheckout } from '@/lib/signup-checkout-intent';
 import { useDashboardBilling } from '@/lib/use-dashboard-billing';
 import { useDashboardStats } from '@/lib/use-dashboard-stats';
 import { useDashboardOnboarding } from '@/lib/use-dashboard-onboarding';
@@ -115,7 +116,12 @@ export default function DashboardPage() {
 
   useEffect(() => {
     if (status === 'unauthenticated') router.push('/login');
-  }, [status, router]);
+    if (status === 'authenticated' && session?.user?.email &&
+        !(session.user as { requiresVerification?: boolean }).requiresVerification) {
+      const checkout = takeSignupCheckout(session.user.email);
+      if (checkout) router.replace(checkout);
+    }
+  }, [status, session?.user, router]);
 
   useEffect(() => {
     if (status === 'authenticated') {

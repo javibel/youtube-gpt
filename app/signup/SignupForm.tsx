@@ -4,6 +4,8 @@ import { useState, useEffect, useRef } from 'react';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { useSignupCommand } from '@/lib/use-signup-command';
 import { useSignupChallenge } from '@/lib/use-signup-challenge';
+import { parseCheckoutPlan } from '@/lib/checkout-contract';
+import { rememberSignupCheckout } from '@/lib/signup-checkout-intent';
 import { signupPending } from '@/lib/signup-client';
 import { useGoogleSignin } from '@/lib/use-google-signin';
 import { sessionCookieWriterBusy } from '@/lib/session-cookie-writer';
@@ -19,6 +21,8 @@ export default function SignupForm() {
   const selection = useRef({ name: '', email: '', password: '', confirmPassword: '', lang: 'es', refCode: '', affTyped: '', route: '' });
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
   const searchParams = useSearchParams();
+  const checkoutPlan = parseCheckoutPlan(searchParams.get('plan'));
+  const checkoutLang = searchParams.get('lang');
   const route = usePathname() + '?' + searchParams.toString();
   // Afiliados/referidos hibernados (ver docs/hibernacion-afiliados-referidos-2026-07-11.md):
   // forzar vacío desactiva en cascada las cookies ytv_ref/ytv_aff, el callback
@@ -138,6 +142,7 @@ export default function SignupForm() {
     }
     const aff = AFFILIATES_DORMANT ? undefined : (affTyped.trim() || affQueryCode || affCookie || undefined);
 
+    rememberSignupCheckout(checkoutPlan, checkoutLang === 'es' || checkoutLang === 'en' ? checkoutLang : lang, email);
     if (!signup.start({ name, email, password, lang, utmSource, utmMedium, utmCampaign,
       ref: refCode || undefined, aff, signupReferrer: signupReferrer.slice(0, 500) || undefined,
       signupLandingPage: signupLandingPage.slice(0, 500) || undefined }, challenge.challenge)) {
@@ -175,7 +180,10 @@ export default function SignupForm() {
         <div className="soft-card p-8">
           <button
             disabled={signup.blocked || google.blocked}
-            onClick={google.start}
+            onClick={() => {
+              rememberSignupCheckout(checkoutPlan, checkoutLang === 'es' || checkoutLang === 'en' ? checkoutLang : lang);
+              google.start();
+            }}
             className="yv-btn yv-btn--ghost w-full py-3 px-4 text-sm font-medium text-white"
           >
             <svg width="18" height="18" viewBox="0 0 24 24">

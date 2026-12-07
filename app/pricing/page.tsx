@@ -1,5 +1,9 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { redirect } from 'next/navigation';
+import { auth } from '@/auth';
+import { getUserPlan } from '@/lib/plans';
+import { parseCheckoutPlan, signupForPlan } from '@/lib/checkout-contract';
 import PricingSection from '@/components/PricingSection';
 import PricingComparisonTable from '@/components/PricingComparisonTable';
 import PricingFAQ from '@/components/PricingFAQ';
@@ -20,8 +24,14 @@ export const metadata: Metadata = {
   },
 };
 
-export default function PricingPage() {
-  const lang = getServerLang();
+export default async function PricingPage({ searchParams }: { searchParams: Promise<{ checkout?: string; lang?: string }> }) {
+  const [query, session] = await Promise.all([searchParams, auth()]);
+  const checkout = parseCheckoutPlan(query.checkout);
+  const lang = query.lang === 'es' || query.lang === 'en' ? query.lang : getServerLang();
+  const user = session?.user as { id?: string; requiresVerification?: boolean } | undefined;
+  if (checkout && !user?.id) redirect(signupForPlan(checkout, lang));
+  const accountPlan = user?.id ? await getUserPlan(user.id) : undefined;
+  const autoCheckout = user?.requiresVerification ? null : checkout;
 
   return (
     <main className="min-h-screen" style={{ background: 'var(--yv-bg-0)' }}>
@@ -54,7 +64,7 @@ export default function PricingPage() {
           ← {lang === 'en' ? 'Back to home' : 'Volver al inicio'}
         </Link>
       </div>
-      <PricingSection lang={lang} />
+      <PricingSection lang={lang} accountPlan={accountPlan} checkout={autoCheckout} />
 
       {/* Trust badges */}
       <div style={{ background: 'var(--yv-bg-0)' }}>
