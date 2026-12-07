@@ -7,8 +7,11 @@ const { createSharedRuntimeBootstrap } = require('../../lib/ai/shared-runtime-bo
 const policy = require('../../lib/ai/benchmark-policy.cjs');
 const { ContractError } = require('../../contracts/ai/v1/core.cjs');
 const { createOpenAIPricing } = require('../../lib/ai/adapters/openai-pricing.cjs');
+const output = require('../../lib/ai/public-seo-output.cjs');
+const audit = load('lib/audit-contract.ts', { '@/lib/retention-contract': load('lib/retention-contract.ts') });
 const { runProfitabilityBenchmark } = load('lib/ai/profitability-benchmark.ts', {
-  './benchmark-policy.cjs': policy, './benchmark-fixtures': load('lib/ai/benchmark-fixtures.ts'),
+  './benchmark-policy.cjs': policy, './benchmark-fixtures': load('lib/ai/benchmark-fixtures.ts', { './public-seo-output.cjs': output }),
+  './public-seo-output.cjs': output, '@/lib/audit-contract': audit, '@/contracts/ai/v1/core.cjs': require('../../contracts/ai/v1/core.cjs'),
 });
 const task = 'public.seo-tip';
 const [active] = policy.candidatesFor(task);
@@ -98,16 +101,18 @@ test('uncertain, replayed and above-cap settlements stop further candidates befo
 });
 test('valid JSON, language, length, fields and truncation are independent checks', async () => {
   const mock = fake({ change: (identity, index) => {
-    if (index === 1) return receipt(identity, { es: good.en, en: good.en }, 50);
+    if (index === 1) return receipt(identity, { es: good.en, en: good.en }, 50, { text: '\n   '+'```'+'json\n' + JSON.stringify({ es: good.en, en: good.en }) + '\n'+'```'+'\n' });
     if (index === 2) return receipt(identity, good, 50, { status: 'incomplete', text: '{"es":' });
     if (index === 3) return receipt(identity, { es: good.es.repeat(9), en: good.en }, 50);
     return receipt(identity, { es: good.es }, 50);
   } });
   const result = await bench(mock);
+  assert.equal(result.results[0].cases[0].checks.json, true);
+  assert.equal(result.results[0].cases[0].checks.fields, true);
   assert.equal(result.results[0].cases[0].checks.language, false);
   assert.equal(result.results[0].cases[1].checks.complete, false);
   assert.equal(result.results[0].cases[1].checks.json, false);
-  assert.equal(result.results[1].cases[0].checks.length, false);
+  assert.equal(result.results[1].cases[0].checks.length, true);
   assert.equal(result.results[1].cases[1].checks.fields, false);
 });
 test('real shared factory/store/runner admits a different model into monthly SQL-shaped storage with dispatch and no revision write', async () => {

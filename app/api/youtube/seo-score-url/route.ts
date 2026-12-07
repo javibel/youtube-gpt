@@ -1,3 +1,4 @@
+import { publicSeoSchema, publicThumbnailSchema, parsePublicSeoJson } from '@/lib/ai/public-seo-output.cjs';
 import { NextResponse } from 'next/server';
 import { getMessagesTask } from '@/lib/ai/task-runtime';
 import { prisma } from '@/lib/prisma';
@@ -187,12 +188,6 @@ function checkTags(tags: string[], title: string): CheckItem[] {
 
 // ── POST: analyze any public video by URL ──────────────────────────────────
 
-// Models sometimes wrap the requested JSON in ```json fences. Trim first, then strip
-// the fences (a leading newline would otherwise keep them), then parse.
-function parseModelJson<T>(text: string): T {
-  return JSON.parse(text.trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '').trim()) as T;
-}
-
 export async function POST(request: Request) {
   // F1 security: this endpoint is PUBLIC (no auth) and hits the YouTube API + Anthropic (costs
   // money per call). Rate-limit by IP — atomic in DB so it holds across serverless instances.
@@ -331,10 +326,7 @@ export async function POST(request: Request) {
     const [aiTipResult, thumbResult] = await Promise.allSettled([
       (async () => {
         const task = await getMessagesTask({ serviceId: 'public-seo', taskType: 'public.seo-tip', language: 'es', instructionsVersion: 'public.seo-tip-v1',
-          outputSchema: { type: 'object', required: ['es', 'en'], properties: {
-            es: { type: 'string', minLength: 1 }, en: { type: 'string', minLength: 1 },
-
-          }, additionalProperties: true },
+          outputSchema: publicSeoSchema,
         });
         const msg = await task.create({
           max_tokens: 200,
@@ -354,14 +346,11 @@ Reply in this exact JSON format: {"es":"tip en español","en":"tip in english"}`
           }],
         });
         const text = (msg.content[0] as { type: string; text: string }).text;
-        return parseModelJson<{ es: string; en: string }>(text);
+        return parsePublicSeoJson(text, publicSeoSchema);
       })(),
       thumbUrl ? (async () => {
         const task = await getMessagesTask({ serviceId: 'public-seo', taskType: 'public.thumbnail-review', language: 'es', instructionsVersion: 'public.thumbnail-review-v2',
-          outputSchema: { type: 'object', required: ['es', 'en', 'rating'], properties: {
-            es: { type: 'string', minLength: 1 }, en: { type: 'string', minLength: 1 },
-            rating: { type: 'string', enum: ['good', 'needs_improvement'] },
-          }, additionalProperties: false },
+          outputSchema: publicThumbnailSchema,
         });
         const msg = await task.create({
           max_tokens: 512,
@@ -386,7 +375,7 @@ Reply in this exact JSON: {"rating":"good"|"needs_improvement","es":"evaluación
           }],
         });
         const text = (msg.content[0] as { type: string; text: string }).text;
-        return parseModelJson<{ rating: string; es: string; en: string }>(text);
+        return parsePublicSeoJson(text, publicThumbnailSchema);
       })() : Promise.resolve(null),
     ]);
 

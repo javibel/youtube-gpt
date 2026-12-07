@@ -1,3 +1,6 @@
+import { validateData } from '@/contracts/ai/v1/core.cjs';
+import { auditInsights } from '@/lib/audit-contract';
+import { parseModelJson } from './public-seo-output.cjs';
 import type { OutputSchema, Result } from '@/contracts/ai/v1/core.cjs';
 import { benchmarkCapMicros, benchmarkService, candidatesFor, judgeFor, sameModel, type BenchmarkTask, type ModelSelection } from './benchmark-policy.cjs';
 import { benchmarkFixtures, fixtureVersion } from './benchmark-fixtures';
@@ -40,23 +43,30 @@ function language(value: string, expected: 'es' | 'en') {
 function objective(task: BenchmarkTask, result: Readonly<Result> | undefined, lang: 'es' | 'en') {
   const checks = { ...blank(), complete: result?.status === 'completed' };
   let output: unknown;
-  try { output = JSON.parse(result?.text ?? ''); checks.json = true; } catch { return { checks, output }; }
-  if (!record(output)) return { checks, output };
+  // The Messages facade exposes validated structured data as JSON. Match
+  // what the production routes receive, including for a fenced raw answer.
+  const source = result?.status === 'completed' && result.data != null
+    ? JSON.stringify(result.data) : result?.text ?? '';
+  try {
+    output = task === 'youtube.thumbnail-review' ? JSON.parse(source) : parseModelJson(source);
+    checks.json = true;
+  } catch { return { checks, output }; }
+  try {
+    validateData(benchmarkFixtures[task].schema, output);
+    checks.fields = true;
+  } catch { return { checks, output }; }
   if (task === 'youtube.thumbnail-review') {
-    const { summary, tips, limitations } = output;
-    if (Object.keys(output).length !== 3 || !text(summary) || !Array.isArray(tips) || !tips.every(text) ||
-      !Array.isArray(limitations) || !limitations.every(text)) return { checks, output };
-    checks.fields = true;
-    checks.length = summary.length <= 2000 && [tips, limitations].every(items =>
-      items.length >= 1 && items.length <= 4 && items.every(item => item.length <= 1000));
-    checks.language = language([summary, ...tips, ...limitations].join(' '), lang);
+    try {
+      const { summary, tips, limitations } = auditInsights(output);
+      checks.length = true;
+      checks.language = language([summary, ...tips, ...limitations].join(' '), lang);
+    } catch { /* The production UI rejects insights outside its contract. */ }
   } else {
-    const { es, en, rating } = output;
-    const thumbnail = task === 'public.thumbnail-review';
-    if (!text(es) || !text(en) || (thumbnail && (Object.keys(output).length !== 3 ||
-        (rating !== 'good' && rating !== 'needs_improvement')))) return { checks, output };
-    checks.fields = true;
-    checks.length = [es, en].every(value => words(value) <= (thumbnail ? 40 : 45) && sentences(value) <= 2);
+    const { es, en } = output as { es: string; en: string };
+    // SEO asks for concise advice, but the checklist renders the full text.
+    // The public thumbnail prompt explicitly caps each language.
+    checks.length = task === 'public.seo-tip' ||
+      [es, en].every(value => words(value) <= 40 && sentences(value) <= 2);
     checks.language = language(es, 'es') && language(en, 'en');
   }
   return { checks, output };

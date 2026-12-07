@@ -1,4 +1,5 @@
 import type { OutputSchema } from '@/contracts/ai/v1/core.cjs';
+import { publicSeoSchema, publicThumbnailSchema } from './public-seo-output.cjs';
 import type { BenchmarkTask } from './benchmark-policy.cjs';
 
 export const fixtureVersion = 'synthetic-v1';
@@ -11,8 +12,6 @@ type Fixture = {
   strong: object;
   weak: object;
 };
-const string = { type: 'string', minLength: 1 } as const;
-const bilingual = { es: string, en: string };
 const thumbnailPrompt = 'Analyze this YouTube thumbnail for CTR optimization. Consider mobile readability, contrast, faces and clickability. Give one specific actionable tip. Return only JSON with rating (good or needs_improvement), es and en. Use at most two short sentences and 40 words per language.';
 const privatePrompt = 'Review the supplied thumbnail at source size only. Return JSON with summary, 1–4 editorial hypotheses in tips and 1–4 limitations. Avoid claims about mobile readability, CTR, causation or audience impact.';
 const seoPrompt = 'Give one specific, actionable YouTube SEO or CTR tip focused on the weakest area. Return JSON with es and en, 1–2 sentences per language.';
@@ -20,7 +19,7 @@ const seoPrompt = 'Give one specific, actionable YouTube SEO or CTR tip focused 
 export const benchmarkFixtures: Record<BenchmarkTask, { maxTokens: number; schema: OutputSchema; cases: readonly Fixture[] }> = {
   'public.seo-tip': {
     maxTokens: 200,
-    schema: { type: 'object', required: ['es', 'en'], additionalProperties: true, properties: bilingual },
+    schema: publicSeoSchema,
     cases: [
       {
         id: 'bread', language: 'es', prompt: seoPrompt + '\nTitle: "Mi primer pan"\nDescription: "Hago pan de masa madre sin horno en una sartén."\nTags: none. Duration: PT8M. Failed check: title lacks distinguishing keywords.',
@@ -38,8 +37,7 @@ export const benchmarkFixtures: Record<BenchmarkTask, { maxTokens: number; schem
   },
   'public.thumbnail-review': {
     maxTokens: 512,
-    schema: { type: 'object', required: ['es', 'en', 'rating'], additionalProperties: false,
-      properties: { ...bilingual, rating: { type: 'string', enum: ['good', 'needs_improvement'] } } },
+    schema: publicThumbnailSchema,
     cases: [
       {
         id: 'clear', language: 'es', prompt: thumbnailPrompt, image: '/ai-benchmark/clear-v1.png',

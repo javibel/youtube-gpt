@@ -45,7 +45,8 @@ async function exercise({geo='not_available',minimal=false,stop='end_turn',respo
  };
  try{
   const e=entries(h);await e.first.installSharedRuntime(h.options);
-  const route=load('app/api/youtube/seo-score-url/route.ts',{'next/server':{NextResponse:Response},'@/lib/ai/task-runtime':e.task,'@/lib/prisma':{prisma:{$queryRaw:async()=>[{hits:1}]}}},{process:{env:{YOUTUBE_API_KEY:'synthetic-only'}},fetch:async url=>{assert.equal(new URL(url).hostname,'www.googleapis.com');return Response.json({items:[{snippet:{title:'Synthetic educational video',description:'Synthetic description',tags:['synthetic'],thumbnails:{high:{url:'https://synthetic.invalid/thumbnail.jpg'}}},statistics:{viewCount:'100',likeCount:'8',commentCount:'2'},contentDetails:{duration:'PT2M'}}]});}});
+  const route=load('app/api/youtube/seo-score-url/route.ts',{
+  '@/lib/ai/public-seo-output.cjs':require('../../lib/ai/public-seo-output.cjs'),'next/server':{NextResponse:Response},'@/lib/ai/task-runtime':e.task,'@/lib/prisma':{prisma:{$queryRaw:async()=>[{hits:1}]}}},{process:{env:{YOUTUBE_API_KEY:'synthetic-only'}},fetch:async url=>{assert.equal(new URL(url).hostname,'www.googleapis.com');return Response.json({items:[{snippet:{title:'Synthetic educational video',description:'Synthetic description',tags:['synthetic'],thumbnails:{high:{url:'https://synthetic.invalid/thumbnail.jpg'}}},statistics:{viewCount:'100',likeCount:'8',commentCount:'2'},contentDetails:{duration:'PT2M'}}]});}});
   const response=await route.POST(new Request('https://synthetic.invalid/api/youtube/seo-score-url',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({url:'synthetic01'})}));assert.equal(response.status,200);
   assert.equal(calls.filter(c=>c.count).length,1);assert.equal(calls.filter(c=>!c.count).length,2);
   assert.deepEqual([...reservations.values()].map(q=>q.amount_micros).sort((a,b)=>a-b),[7045,250000+thumbnailCap*5]);

@@ -7,6 +7,7 @@ function harness(options={}){
  const calls=[],requests=[],quotaKeys=[];
  const fixtures=Object.fromEntries(['public.seo-tip','public.thumbnail-review'].map(taskType=>[taskType,taskFixture({taskType,serviceId:'public-seo',controlUnavailable:options.noControl,respond:async body=>{calls.push(body);if(options.aiError)throw Error('Synthetic AI failure');return {content:[{type:'text',text:options.text??JSON.stringify(taskType==='public.seo-tip'?{es:'Consejo sintético',en:'Synthetic tip'}:{es:'Consejo sintético',en:'Synthetic tip',rating:'good'})}],stop_reason:options.stopReason??'end_turn'};}})]));
  const route=load('app/api/youtube/seo-score-url/route.ts',{
+  '@/lib/ai/public-seo-output.cjs':require('../../lib/ai/public-seo-output.cjs'),
   'next/server':{NextResponse:Response},'@/lib/ai/task-runtime':{getMessagesTask:identity=>fixtures[identity.taskType].getMessagesTask(identity)},
   '@/lib/prisma':{prisma:{$queryRaw:async(strings,key)=>{quotaKeys.push(key);if(options.quotaError)throw Error('Synthetic quota store failure');return [{hits:options.hits??1}];}}},
  },{process:{env:{ANTHROPIC_API_KEY:'synthetic-not-a-key',...(options.noKey?{}:{YOUTUBE_API_KEY:'synthetic-youtube'})}},fetch:async url=>{
