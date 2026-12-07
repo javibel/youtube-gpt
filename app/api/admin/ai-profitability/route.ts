@@ -5,7 +5,7 @@ import { getMessagesTask } from '@/lib/ai/task-runtime';
 import { benchmarkTasks, candidatesFor, sameModel, type BenchmarkTask, type ModelSelection } from '@/lib/ai/benchmark-policy.cjs';
 import { runProfitabilityBenchmark } from '@/lib/ai/profitability-benchmark';
 import { currentModel, historicalCost, proposalURL, recommendProfitability, recommendationThresholds, type Recommendation } from '@/lib/ai/profitability-recommendation';
-import { dispatchDomainEmailOriginal, prepareDomainEmailOriginal } from '@/lib/send-email';
+import { dispatchDomainEmailOriginal, domainEmailFailure, prepareDomainEmailOriginal } from '@/lib/send-email';
 
 export const runtime = 'nodejs';
 export const maxDuration = 300;
@@ -76,7 +76,8 @@ export async function POST(request: Request) {
     const proposal = fresh && best?.verdict === 'recommend'
       ? proposalURL(origin, { ...best.selection, task, revision: config.revision }) : null;
 
-    let email: string = 'not-issued';
+    let email: 'sent' | 'error' = 'error';
+    let emailReason: string | null = signal.aborted ? 'benchmark-expired' : 'configuration-changed';
     const owner = process.env.OWNER_EMAIL?.trim();
     if (fresh && owner) {
       const lines = [
@@ -96,20 +97,32 @@ export async function POST(request: Request) {
           '<p><a href="' + emailEscape(url) + '">Revisar en el panel</a></p>', isTransactional: true }, () => {
         if (signal.aborted || process.env.AI_PROFITABILITY_MANUAL_ENABLED !== 'true' || process.env.OWNER_EMAIL?.trim() !== owner) throw Error('Expiró el envío');
       });
-      if (original) {
+      if (!original) {
+        emailReason = 'invalid-message';
+      } else {
         const dispatch = dispatchDomainEmailOriginal(original);
-        // Keep the original transport authoritative if the HTTP caller stops waiting.
-        email = await new Promise<string>(resolve => {
-          const abort = () => resolve('unconfirmed');
-          signal.addEventListener('abort', abort, { once: true });
-          if (signal.aborted) abort();
-          void dispatch.then(resolve).finally(() => signal.removeEventListener('abort', abort));
+        // Wait for the original's ACK without retrying or cancelling a send
+        // whose outcome may become known after this HTTP request stops waiting.
+        const wait = AbortSignal.any([request.signal, AbortSignal.timeout(15000)]);
+        const outcome = await new Promise<Awaited<typeof dispatch> | 'receipt-timeout'>(resolve => {
+          const abort = () => resolve('receipt-timeout');
+          wait.addEventListener('abort', abort, { once: true });
+          if (wait.aborted) abort();
+          void dispatch.then(resolve, () => resolve('unconfirmed')).finally(() => wait.removeEventListener('abort', abort));
         });
+        if (outcome === 'provider-accepted') {
+          email = 'sent';
+          emailReason = null;
+        } else {
+          emailReason = outcome === 'not-configured' ? 'missing-mail-configuration'
+            : outcome === 'unconfirmed' ? domainEmailFailure(original) ?? 'unconfirmed'
+            : outcome;
+        }
       }
     } else if (fresh && !owner) {
-      email = 'not-configured';
+      emailReason = 'missing-owner';
     }
-    return json({ benchmark, recommendation, fresh, proposal, email });
+    return json({ benchmark, recommendation, fresh, proposal, email, emailReason });
   } catch {
     return json({ error: 'No se pudo confirmar la ejecución del banco. Revisa el presupuesto antes de repetir.' }, 503);
   }

@@ -5,7 +5,8 @@ export type DomainEmailInput = Readonly<{ to: string; subject: string; html: str
 export type DomainEmailOriginal = Readonly<{ kind: 'domain-email-original' }>;
 export type DomainEmailOutcome = 'provider-accepted' | 'not-configured' | 'not-issued' | 'unconfirmed';
 type Captured = { to: string; subject: string; html: string; text: string; isTransactional: boolean; idempotencyKey?: string };
-type Original = { captured: Captured | null; beforeDispatch?: () => void; promise?: Promise<DomainEmailOutcome> };
+type DomainEmailFailure = 'transport' | 'invalid-receipt' | `http-${number}`;
+type Original = { captured: Captured | null; beforeDispatch?: () => void; promise?: Promise<DomainEmailOutcome>; failure?: DomainEmailFailure };
 const originals = new WeakMap<DomainEmailOriginal, Original>();
 const apiKey = process.env.RESEND_API_KEY?.trim();
 const endpoint = 'https://api.resend.com/emails';
@@ -68,7 +69,10 @@ export function dispatchDomainEmailOriginal(original: DomainEmailOriginal): Prom
       // A rejected pre-dispatch guard is known nonissuance, not a lost HTTP ACK.
       own.beforeDispatch?.();
       issued = true;
+      own.failure = 'transport';
       const response = await fetch(endpoint, request);
+      own.failure = !response.redirected && (!response.url || response.url === endpoint) && response.status >= 400
+        ? `http-${response.status}` : 'invalid-receipt';
       if (response.status !== 200 || response.ok !== true || response.redirected
         || response.url && response.url !== endpoint
         || !response.headers.get('content-type')?.toLowerCase().includes('application/json') || !response.body) return 'unconfirmed';
@@ -77,13 +81,21 @@ export function dispatchDomainEmailOriginal(original: DomainEmailOriginal): Prom
       try { while (true) { const part = await reader.read(); if (part.done) break; bytes += part.value.byteLength; if (bytes > 4096) return 'unconfirmed'; text += decoder.decode(part.value, { stream: true }); } text += decoder.decode(); }
       finally { reader.releaseLock(); }
       const receipt: unknown = JSON.parse(text);
-      return receipt && typeof receipt === 'object' && !Array.isArray(receipt) && Object.keys(receipt).length === 1
-        && 'id' in receipt && typeof receipt.id === 'string' && /^[a-zA-Z0-9_-]{1,128}$/.test(receipt.id)
-        ? 'provider-accepted' : 'unconfirmed';
+      if (receipt && typeof receipt === 'object' && !Array.isArray(receipt) && Object.keys(receipt).length === 1
+        && 'id' in receipt && typeof receipt.id === 'string' && /^[a-zA-Z0-9_-]{1,128}$/.test(receipt.id)) {
+        own.failure = undefined;
+        return 'provider-accepted';
+      }
+      return 'unconfirmed';
     } catch { return issued ? 'unconfirmed' : 'not-issued'; }
     finally { own.captured = null; own.beforeDispatch = undefined; }
   });
   return own.promise;
+}
+
+// A diagnostic contains only a category or HTTP status, never provider text.
+export function domainEmailFailure(original: DomainEmailOriginal): DomainEmailFailure | undefined {
+  return originals.get(original)?.failure;
 }
 
 export function sendDomainEmailOriginal(input: Omit<DomainEmailInput, 'isTransactional'>): Promise<DomainEmailOutcome> {

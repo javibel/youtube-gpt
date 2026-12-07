@@ -4,7 +4,7 @@ import type { BenchmarkTask, ModelSelection } from '@/lib/ai/benchmark-policy.cj
 import type { BenchmarkReport } from '@/lib/ai/profitability-benchmark';
 import type { Recommendation } from '@/lib/ai/profitability-recommendation';
 
-type Result = { benchmark: BenchmarkReport; recommendation: Recommendation; fresh: boolean; proposal: string | null; email: string };
+type Result = { benchmark: BenchmarkReport; recommendation: Recommendation; fresh: boolean; proposal: string | null; email: 'sent' | 'error'; emailReason: string | null };
 const usd = (micros: number | null | undefined) => micros == null ? 'Sin datos'
   : (micros / 1000000).toLocaleString('es-ES', { style: 'currency', currency: 'USD', maximumFractionDigits: 4 });
 const number = (value: number | null | undefined) => value == null ? 'Sin datos' : value.toFixed(2);
@@ -13,6 +13,26 @@ const verdicts: Record<string, string> = {
   'objective-regression': 'Empeora una comprobación objetiva', 'judge-regression': 'Baja la calidad según el juez',
   'insufficient-savings': 'Ahorro inferior al umbral',
 };
+
+const emailErrors: Record<string, string> = {
+  'missing-owner': 'Falta configurar el destinatario del resumen.',
+  'missing-mail-configuration': 'El transporte de correo carece de configuración.',
+  'invalid-message': 'La dirección o el mensaje del propietario no es válido.',
+  'configuration-changed': 'La configuración del banco cambió durante la ejecuci?n.',
+  'benchmark-expired': 'El banco agotó el tiempo disponible.',
+  'not-issued': 'El envío perdió su autorización antes de salir.',
+  'receipt-timeout': 'Resend no confirmó el envío dentro del plazo.',
+  'invalid-receipt': 'Resend devolvió una confirmación inválida.',
+  transport: 'La conexión con Resend terminó sin confirmación.',
+};
+
+function profitabilityEmailMessage(email: Result['email'], reason: Result['emailReason']) {
+  if (email === 'sent') return 'Correo enviado a Resend. El proveedor aceptó el resumen.';
+  const detail = reason && /^http-[45]\d\d$/.test(reason)
+    ? 'Resend respondió con HTTP ' + reason.slice(5) + '.'
+    : emailErrors[reason ?? ''] ?? 'No se obtuvo confirmación del proveedor.';
+  return 'Error de correo. ' + detail;
+}
 
 export default function ProfitabilityPanel({ tasks }: { tasks: { task: BenchmarkTask; models: ModelSelection[] }[] }) {
   const [task, setTask] = useState(tasks[0].task);
@@ -82,7 +102,7 @@ export default function ProfitabilityPanel({ tasks }: { tasks: { task: Benchmark
       <p>{verdicts[result.recommendation.best?.verdict ?? 'insufficient-evidence']}. Gasto confirmado del banco: {usd(result.benchmark.confirmedCostMicros)}.</p>
       {!result.fresh && <p>El informe ya no coincide con la revisión o la ejecución ha expirado.</p>}
       {result.proposal && <a className="underline" href={result.proposal}>Revisar el modelo propuesto</a>}
-      <p>{result.email === 'provider-accepted' ? 'El proveedor de correo aceptó el resumen.' : 'Envío pendiente o sin confirmación.'}</p>
+      <p role="status">{profitabilityEmailMessage(result.email, result.emailReason)}</p>
       <details>
         <summary>Ver resultados y estados</summary>
         <pre className="overflow-auto text-xs">{JSON.stringify(result.benchmark, null, 2)}</pre>

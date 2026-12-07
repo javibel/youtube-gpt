@@ -137,7 +137,8 @@ test('manual route is off by default, denies foreign origin, missing admin and u
 test('summary goes solely to configured owner and stale head withholds link and mail', async () => {
   const h = route();
   const body = await (await h.invoke()).json();
-  assert.equal(body.email, 'provider-accepted');
+  assert.equal(body.email, 'sent');
+  assert.equal(body.emailReason, null);
   assert.equal(h.calls[1].to, 'owner@fixture.invalid');
   assert.equal(h.calls[1].isTransactional, true);
   assert.match(h.calls[1].text, /Ahorro mensual/);
@@ -145,8 +146,11 @@ test('summary goes solely to configured owner and stale head withholds link and 
   const stale = route({ stale: true });
   const staleBody = await (await stale.invoke()).json();
   assert.equal(staleBody.proposal, null);
+  assert.equal(staleBody.emailReason, 'configuration-changed');
   assert.equal(stale.calls.length, 1);
   const mailMissing = route({ owner: '' });
-  assert.equal((await (await mailMissing.invoke()).json()).email, 'not-configured');
+  const missing = await (await mailMissing.invoke()).json();
+  assert.equal(missing.email, 'error');
+  assert.equal(missing.emailReason, 'missing-owner');
   assert.equal(mailMissing.calls.length, 1);
 });
