@@ -6,6 +6,8 @@ const vm = require('node:vm');
 const ts = require('typescript');
 const { load } = require('./route-harness.cjs');
 const policy = require('../../lib/ai/benchmark-policy.cjs');
+const responseContract = load('lib/ai/profitability-response.ts');
+const { profitabilityContractHeader, profitabilityContractVersion, readProfitabilityResponse } = responseContract;
 
 const task = 'public.seo-tip';
 const [active] = policy.candidatesFor(task);
@@ -16,12 +18,14 @@ vm.runInNewContext(ts.transpileModule(fs.readFileSync(panelFile, 'utf8') +
   '\nexport { profitabilityEmailMessage };', { fileName: panelFile, compilerOptions: {
   jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020,
 } }).outputText, { exports: panel.exports, require(id) {
+  if (id === '@/lib/ai/profitability-response') return responseContract;
   assert(['react', 'react/jsx-runtime'].includes(id));
   return require(id);
 } });
 
 function harness({ owner = 'owner@example.invalid', transport = 'synthetic-only', fetch, signalOverride = AbortSignal } = {}) {
   const calls = [];
+  let benchmarkCalls = 0;
   const env = { AUTH_URL: origin, OWNER_EMAIL: owner, RESEND_API_KEY: transport, AI_PROFITABILITY_MANUAL_ENABLED: 'true' };
   const mail = load('lib/send-email.ts', {}, { process: { env }, fetch: async (url, init) => {
     assert.equal(url, 'https://api.resend.com/emails');
@@ -34,22 +38,29 @@ function harness({ owner = 'owner@example.invalid', transport = 'synthetic-only'
     '@/lib/ai/operational-readiness': { waitForOperationalWebRuntime: async () => {} },
     '@/lib/ai/task-runtime': { getMessagesTask: () => assert.fail('Unexpected AI') },
     '@/lib/ai/benchmark-policy.cjs': policy,
-    '@/lib/ai/profitability-benchmark': { runProfitabilityBenchmark: async () => ({ confirmedCostMicros: 10 }) },
+    '@/lib/ai/profitability-response': responseContract,
+    '@/lib/ai/profitability-benchmark': { runProfitabilityBenchmark: async () => {
+      benchmarkCalls++;
+      return { confirmedCostMicros: 10 };
+    } },
     '@/lib/ai/profitability-recommendation': {
-      currentModel: () => active, historicalCost: () => null, recommendProfitability: () => ({ comparisons: [] }), recommendationThresholds: () => ({}),
+      currentModel: () => active, historicalCost: () => null,
+      recommendProfitability: () => ({ current: active, comparisons: [] }), recommendationThresholds: () => ({}),
     },
     '@/lib/send-email': mail,
   }, { process: { env }, AbortSignal: signalOverride });
+  const post = (additionalHeaders = {}) => POST(new Request(origin + '/api/admin/ai-profitability', {
+    method: 'POST', headers: { origin, 'content-type': 'application/json', ...additionalHeaders },
+    body: JSON.stringify({ task, selections: [policy.judgeFor(task, active)], judge: true }),
+  }));
   const run = async () => {
-    const response = await POST(new Request(origin + '/api/admin/ai-profitability', {
-      method: 'POST', headers: { origin, 'content-type': 'application/json' },
-      body: JSON.stringify({ task, selections: [policy.judgeFor(task, active)], judge: true }),
-    }));
+    const response = await post({ [profitabilityContractHeader]: profitabilityContractVersion });
     assert.equal(response.status, 200);
     const data = await response.json();
+    assert.equal(readProfitabilityResponse(data), data);
     return { data, message: panel.exports.profitabilityEmailMessage(data.email, data.emailReason) };
   };
-  return { calls, run };
+  return { calls, post, run, get benchmarkCalls() { return benchmarkCalls; } };
 }
 
 test('admin route waits for the email ACK and confirms the domain sender in the simulated request', async () => {
@@ -67,6 +78,30 @@ test('admin route waits for the email ACK and confirms the domain sender in the 
   assert.equal(data.email, 'sent');
   assert.match(message, /Correo enviado/);
   assert.equal(h.calls.length, 1);
+});
+
+test('a panel opened before the deployment receives a reload message before benchmark or email', async () => {
+  const h = harness({ fetch: () => assert.fail('Unexpected email') });
+  for (const headers of [{}, { [profitabilityContractHeader]: '1' }]) {
+    const response = await h.post(headers);
+    assert.equal(response.status, 409);
+    assert.match((await response.json()).error, /incompatibles.*Recarga/);
+  }
+  assert.equal(h.benchmarkCalls, 0);
+  assert.equal(h.calls.length, 0);
+});
+
+test('the new client distinguishes legacy or malformed email receipts from a real send failure', async () => {
+  const { data } = await harness({ fetch: () => Response.json({ id: 'synthetic-acceptance' }) }).run();
+  for (const incompatible of [
+    { ...data, contractVersion: undefined, email: 'provider-accepted', emailReason: undefined },
+    { ...data, contractVersion: undefined },
+    { ...data, email: 'pending' },
+    { ...data, email: 'error', emailReason: null },
+    { ...data, emailReason: 'unconfirmed' },
+  ]) {
+    assert.throws(() => readProfitabilityResponse(incompatible), /incompatibles.*Recarga.*antes de volver/);
+  }
 });
 
 for (const [options, reason, message] of [

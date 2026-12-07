@@ -1,10 +1,8 @@
 'use client';
 import { useRef, useState, type FormEvent } from 'react';
 import type { BenchmarkTask, ModelSelection } from '@/lib/ai/benchmark-policy.cjs';
-import type { BenchmarkReport } from '@/lib/ai/profitability-benchmark';
-import type { Recommendation } from '@/lib/ai/profitability-recommendation';
+import { profitabilityContractHeader, profitabilityContractVersion, readProfitabilityResponse, type ProfitabilityResponse } from '@/lib/ai/profitability-response';
 
-type Result = { benchmark: BenchmarkReport; recommendation: Recommendation; fresh: boolean; proposal: string | null; email: 'sent' | 'error'; emailReason: string | null };
 const usd = (micros: number | null | undefined) => micros == null ? 'Sin datos'
   : (micros / 1000000).toLocaleString('es-ES', { style: 'currency', currency: 'USD', maximumFractionDigits: 4 });
 const number = (value: number | null | undefined) => value == null ? 'Sin datos' : value.toFixed(2);
@@ -20,7 +18,7 @@ const emailErrors: Record<string, string> = {
   transport: 'La conexión con Resend terminó sin confirmación.',
 };
 
-function profitabilityEmailMessage(email: Result['email'], reason: Result['emailReason']) {
+function profitabilityEmailMessage(email: ProfitabilityResponse['email'], reason: ProfitabilityResponse['emailReason']) {
   if (email === 'sent') return 'Correo enviado a Resend. El proveedor aceptó el resumen.';
   const detail = reason && /^http-[45]\d\d$/.test(reason)
     ? 'Resend respondió con HTTP ' + reason.slice(5) + '.'
@@ -33,7 +31,7 @@ export default function ProfitabilityPanel({ tasks }: { tasks: { task: Benchmark
   const [busy, setBusy] = useState(false);
   const running = useRef(false);
   const [error, setError] = useState('');
-  const [result, setResult] = useState<Result | null>(null);
+  const [result, setResult] = useState<ProfitabilityResponse | null>(null);
   const models = tasks.find(entry => entry.task === task)?.models ?? [];
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -52,11 +50,11 @@ export default function ProfitabilityPanel({ tasks }: { tasks: { task: Benchmark
     setBusy(true); setError(''); setResult(null);
     try {
       const response = await fetch('/api/admin/ai-profitability', { method: 'POST', cache: 'no-store',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', [profitabilityContractHeader]: profitabilityContractVersion },
         body: JSON.stringify({ task, selections: choices, judge: form.has('judge'), history }) });
-      const value = await response.json();
+      const value = await response.json().catch(() => null);
       if (!response.ok) throw Error(value?.error ?? 'Banco no disponible');
-      setResult(value);
+      setResult(readProfitabilityResponse(value));
     } catch (issue) {
       setError(issue instanceof Error ? issue.message : 'No se pudo confirmar la ejecución.');
     } finally { running.current = false; setBusy(false); }

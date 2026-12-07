@@ -11,6 +11,7 @@ const release = require('../../lib/ai/ytubviral-native-release.json');
 const { harness, reply, flush } = require('./configuration-panel.test.cjs');
 const { fixture } = require('./web-provider-switch-fixture.cjs');
 const recommendation = load('lib/ai/profitability-recommendation.ts', { './benchmark-policy.cjs': policy });
+const responseContract = load('lib/ai/profitability-response.ts');
 const { historicalCost, readProposal, proposalURL, recommendProfitability, recommendationThresholds } = recommendation;
 
 const task = 'public.seo-tip';
@@ -150,6 +151,7 @@ function route({ enabled = true, admin = true, owner = 'owner@fixture.invalid', 
     '@/lib/ai/operational-readiness': { waitForOperationalWebRuntime: async () => {} },
     '@/lib/ai/task-runtime': { getMessagesTask: async () => assert.fail('Unsimulated provider call') },
     '@/lib/ai/benchmark-policy.cjs': policy,
+    '@/lib/ai/profitability-response': responseContract,
     '@/lib/ai/profitability-benchmark': { runProfitabilityBenchmark: async input => {
       calls.push(input); return sample;
     } },
@@ -164,7 +166,8 @@ function route({ enabled = true, admin = true, owner = 'owner@fixture.invalid', 
   }, { process: { env: { AI_PROFITABILITY_MANUAL_ENABLED: String(enabled), AUTH_URL: 'https://fixture.invalid', OWNER_EMAIL: owner } }, AbortSignal,
     Date: class extends Date { static now() { return now; } } });
   const invoke = (origin = 'https://fixture.invalid', changes = {}) => handler.POST(new Request('https://fixture.invalid/api/admin/ai-profitability', {
-    method: 'POST', headers: { origin, 'content-type': 'application/json' },
+    method: 'POST', headers: { origin, 'content-type': 'application/json',
+      [responseContract.profitabilityContractHeader]: responseContract.profitabilityContractVersion },
     body: JSON.stringify({ task, selections: [alternative], judge: true, history: costReport, to: 'ignored@fixture.invalid', ...changes }),
   }));
   return { calls, invoke };
@@ -190,6 +193,7 @@ test('the panel and both email formats list all pilot candidates and their verdi
     jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020,
   } }).outputText, { exports: entry.exports, require(id) {
     if (id === 'react') return { useState: initial => [initial === null ? data : initial, () => {}], useRef: current => ({ current }) };
+    if (id === '@/lib/ai/profitability-response') return responseContract;
     assert.equal(id, 'react/jsx-runtime');
     return require(id);
   } });

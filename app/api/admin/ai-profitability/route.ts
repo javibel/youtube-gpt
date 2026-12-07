@@ -5,6 +5,7 @@ import { getMessagesTask } from '@/lib/ai/task-runtime';
 import { benchmarkTasks, candidatesFor, sameModel, type BenchmarkTask, type ModelSelection } from '@/lib/ai/benchmark-policy.cjs';
 import { runProfitabilityBenchmark } from '@/lib/ai/profitability-benchmark';
 import { currentModel, historicalCost, proposalURL, recommendProfitability, recommendationThresholds, type Recommendation } from '@/lib/ai/profitability-recommendation';
+import { profitabilityContractHeader, profitabilityContractVersion, profitabilityReloadMessage, type ProfitabilityResponse } from '@/lib/ai/profitability-response';
 import { dispatchDomainEmailOriginal, domainEmailFailure, prepareDomainEmailOriginal } from '@/lib/send-email';
 
 export const runtime = 'nodejs';
@@ -48,6 +49,9 @@ export async function POST(request: Request) {
     if (request.headers.get('content-type')?.split(';')[0].trim() !== 'application/json') return json({ error: 'Formato inválido' }, 400);
     const gate = await requireAdmin();
     if (!gate.ok) return gate.response;
+    if (request.headers.get(profitabilityContractHeader) !== profitabilityContractVersion) {
+      return json({ error: profitabilityReloadMessage, contractVersion: profitabilityContractVersion }, 409);
+    }
     const data = await readBody(request).catch(() => null);
     if (!data || !benchmarkTasks.includes(data.task) || !Array.isArray(data.selections) ||
         data.selections.length < 1 || data.selections.length > 7 || typeof data.judge !== 'boolean') return json({ error: 'Selección no válida' }, 400);
@@ -126,7 +130,7 @@ export async function POST(request: Request) {
     } else if (fresh && !owner) {
       emailReason = 'missing-owner';
     }
-    return json({ benchmark, recommendation, fresh, proposal, email, emailReason });
+    return json({ contractVersion: profitabilityContractVersion, benchmark, recommendation, fresh, proposal, email, emailReason } satisfies ProfitabilityResponse);
   } catch {
     return json({ error: 'No se pudo confirmar la ejecución del banco. Revisa el presupuesto antes de repetir.' }, 503);
   }
