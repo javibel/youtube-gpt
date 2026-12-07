@@ -22,6 +22,7 @@ type BenchmarkCase = BenchmarkCall & {
   fixture: string;
   checks: Checks;
   score: number | null;
+  judgeStatus: string;
   judge: (BenchmarkCall & { selection: ModelSelection }) | null;
 };
 export type BenchmarkReport = Awaited<ReturnType<typeof runProfitabilityBenchmark>>;
@@ -41,7 +42,10 @@ function language(value: string, expected: 'es' | 'en') {
   return own >= 2 && own > other;
 }
 function objective(task: BenchmarkTask, result: Readonly<Result> | undefined, lang: 'es' | 'en') {
-  const checks = { ...blank(), complete: result?.status === 'completed' };
+  // Both adapters retain the text when an end-turn answer fails its JSON contract.
+  const complete = result?.status === 'completed' ||
+    (result?.status === 'failed' && result.error?.code === 'invalid_format' && text(result.text));
+  const checks = { ...blank(), complete };
   let output: unknown;
   // The Messages facade exposes validated structured data as JSON. Match
   // what the production routes receive, including for a fenced raw answer.
@@ -159,9 +163,10 @@ export async function runProfitabilityBenchmark({
       const { checks, output } = objective(task, response.result, fixture.language);
       let score: number | null = null;
       let judge: BenchmarkCase['judge'] = null;
-      const grader = withJudge && Object.values(checks).every(Boolean) ? judgeFor(task, selection, active) : undefined;
+      const grader = withJudge && checks.complete ? judgeFor(task, selection, active) : undefined;
+      let judgeStatus = !withJudge ? 'disabled' : !checks.complete ? 'generation-incomplete' : 'judge-unavailable';
       if (grader) {
-        const samples: Record<string, unknown> = { answer: output, strong: fixture.strong, weak: fixture.weak };
+        const samples: Record<string, unknown> = { answer: checks.json ? output : response.result?.text, strong: fixture.strong, weak: fixture.weak };
         const items = Object.keys(samples);
         const offset = ((selection.providerId === active.providerId ? 0 : modelIndex) + caseIndex) % items.length;
         const order = [...items.slice(offset), ...items.slice(0, offset)];
@@ -171,11 +176,15 @@ export async function runProfitabilityBenchmark({
           'actionability (specific and feasible action), and taskFit (addresses the requested task and language). ' +
           'Use integers 0 = absent or wrong, 1 = poor, 2 = partial, 3 = good, 4 = excellent.\n' +
           JSON.stringify({ task: fixture.prompt, reference: fixture.reference, answers });
-        const graded = await call(grader, 'en', prompt, 256, judgeSchema, true);
+        // The SEO facade admits up to 200 tokens. Leave its generation
+        // allowance distinct from the fixed rubric request.
+        const graded = await call(grader, 'en', prompt, task === 'public.seo-tip' ? 192 : 256, judgeSchema, true);
         judge = { selection: grader, ...graded.call };
         score = graded.result?.status === 'completed' ? calibrated(graded.result.data, order) : null;
+        judgeStatus = score !== null ? 'scored' : graded.call.status === 'completed' ? 'uncalibrated'
+          : graded.result?.error?.code ?? (graded.call.status === 'not-run' ? stopReason ?? 'not-run' : graded.call.status);
       }
-      cases.push({ fixture: fixture.id, ...response.call, checks, score, judge });
+      cases.push({ fixture: fixture.id, ...response.call, checks, score, judgeStatus, judge });
     }
     results.push({ selection, cases });
   }

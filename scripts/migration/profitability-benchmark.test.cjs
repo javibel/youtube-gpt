@@ -6,6 +6,9 @@ const { fixture } = require('./provider-isolation-fixture.cjs');
 const { createSharedRuntimeBootstrap } = require('../../lib/ai/shared-runtime-bootstrap.cjs');
 const policy = require('../../lib/ai/benchmark-policy.cjs');
 const { ContractError } = require('../../contracts/ai/v1/core.cjs');
+const { normalize: normalizeAnthropic, toMessage } = require('../../lib/ai/adapters/anthropic.cjs');
+const { withModelOutputTokens } = require('../../lib/ai/adapters/anthropic-5-5.cjs');
+const { normalize: normalizeOpenAI } = require('../../lib/ai/adapters/openai.cjs');
 const { createOpenAIPricing } = require('../../lib/ai/adapters/openai-pricing.cjs');
 const output = require('../../lib/ai/public-seo-output.cjs');
 const audit = load('lib/audit-contract.ts', { '@/lib/retention-contract': load('lib/retention-contract.ts') });
@@ -28,10 +31,11 @@ function fake({ judge = false, change } = {}) {
     const kind = identity.instructionsVersion;
     if (kind === 'profitability-rubric-v1') {
       assert(judge);
+      assert(params.max_tokens <= 200);
       const { answers } = JSON.parse(params.messages[0].content.split('\n')[1]);
       const scores = {};
       for (const [label, answer] of Object.entries(answers)) {
-        const points = /viral|millions/.test(answer.en) ? 0 : 4;
+        const points = /viral|millions/.test(answer?.en) ? 0 : 4;
         scores[label] = { grounding: points, actionability: points, taskFit: points };
       }
       return receipt(identity, scores, 10);
@@ -165,4 +169,75 @@ test('declared vision quote over 0.50 USD fails before transport and out-of-cata
     toolPolicy: { maxCalls: 0, allowed: [] } }, snapshot: heavy }), { code: 'quota' });
   assert.throws(() => policy.benchmarkVariant(task, { providerId: heavy.providerId, model: 'not-in-release', revision, remainingMicros: 100 }),
     error => error instanceof ContractError && error.code === 'permissions');
+});
+
+test('pilot replay uses native response normalization, widened Haiku 5.5 and a calibrated judge', async () => {
+  const haiku55 = { providerId: 'anthropic', model: 'claude-haiku-5-5' };
+  const full = {
+    es: 'A?ade la t?cnica al t?tulo para que quien busque una soluci?n entienda desde el inicio c?mo funciona el m?todo.',
+    en: 'Add the method to the title for people who search for the specific technique.',
+  };
+  const getTask = async identity => ({ async create(params) {
+    const { providerId, model } = identity.benchmark;
+    const grading = identity.instructionsVersion === 'profitability-rubric-v1';
+    const request = {
+      requestId: 'synthetic-pilot', taskType: task, contractVersion: '1.0', inputVersion: 'messages-v1',
+      language: identity.language, instructions: '', instructionsVersion: identity.instructionsVersion,
+      messages: [{ role: 'user', content: [{ type: 'text', text: params.messages[0].content }] }],
+      requiredCapabilities: ['text', 'json'], outputSchema: identity.outputSchema,
+      toolPolicy: { maxCalls: 0, allowed: [] },
+      budget: { currency: 'USD', maxCostMicros: 500000, maxOutputTokens: params.max_tokens, deadlineMs: 1000 },
+    };
+    assert(params.max_tokens <= 200, 'The same SEO facade cap applies to generation and the judge');
+    let body;
+    if (grading) {
+      const { answers } = JSON.parse(params.messages[0].content.split('\n')[1]);
+      body = Object.fromEntries(Object.entries(answers).map(([label, answer]) => {
+        const points = answer?.en === full.en ? 3 : typeof answer === 'object' && !/viral|millions|millones/i.test(answer?.en) ? 4 : 0;
+        return [label, { grounding: points, actionability: points, taskFit: points }];
+      }));
+    } else body = full;
+    const data = JSON.stringify(body);
+    const normalized = providerId === 'openai'
+      ? normalizeOpenAI({ status: 'completed', output: [{ type: 'message', role: 'assistant', status: 'completed',
+        content: [{ type: 'output_text', text: data }] }], usage: { input_tokens: 133, output_tokens: 130 } }, request)
+      : (() => {
+        const simulatedReply = cap => ({ stop_reason: !grading && model === haiku55.model && cap < 265 ? 'max_tokens' : 'end_turn',
+          content: [{ type: 'text', text: !grading && model === haiku55.model && cap < 265 ? '{"es":"' :
+            model === active.model ? '\n  ```json\n' + data + '\n```\n' : data }],
+          usage: { input_tokens: 210, output_tokens: Math.min(cap, model === haiku55.model ? 265 : 142) } });
+        const effective = withModelOutputTokens(request, model);
+        if (!grading && model === haiku55.model) {
+          const old = normalizeAnthropic(simulatedReply(params.max_tokens), request, model);
+          assert.equal(old.status, 'incomplete');
+          assert.equal(old.usage.outputTokens, 200);
+          assert.equal(toMessage(effective, model).max_tokens, 512);
+        }
+        return normalizeAnthropic(simulatedReply(effective.budget.maxOutputTokens), effective, model);
+      })();
+    return receipt(identity, body, 50, { ...normalized, usage: { ...normalized.usage, currency: 'USD',
+      costMicros: 50, priceVersion: 'synthetic', estimated: false } });
+  } });
+  const result = await runProfitabilityBenchmark({ task, selections: [haiku55, candidate], active, revision,
+    withJudge: true, origin, signal, getTask });
+  for (const row of result.results.flatMap(group => group.cases)) {
+    assert(Object.values(row.checks).every(Boolean));
+    assert.equal(row.judgeStatus, 'scored');
+    assert.equal(row.score, 75);
+  }
+});
+
+test('completed answers with failed checks are judged and skipped cases have a cause', async () => {
+  const mock = fake({ judge: true, change: (identity, index) => {
+    if (index === 1) return receipt(identity, null, 50, { status: 'failed', error: { code: 'invalid_format' }, text: 'Not JSON' });
+    if (index === 3) return receipt(identity, null, 50, { status: 'incomplete', text: '' });
+  } });
+  const result = await bench(mock, true);
+  const [invalid, incomplete] = result.results[0].cases;
+  assert.equal(invalid.checks.json, false);
+  assert.equal(invalid.checks.complete, true);
+  assert.equal(invalid.judgeStatus, 'scored');
+  assert.equal(incomplete.judgeStatus, 'generation-incomplete');
+  assert.equal(incomplete.judge, null);
+  assert.equal((await bench(fake())).results[0].cases[0].judgeStatus, 'disabled');
 });
