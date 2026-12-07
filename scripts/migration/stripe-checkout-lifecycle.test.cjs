@@ -1,0 +1,159 @@
+'use strict';
+const assert = require('node:assert/strict');
+const {randomUUID} = require('node:crypto');
+const {DatabaseSync} = require('node:sqlite');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+const ts = require('typescript');
+const Stripe = require('stripe');
+const {load} = require('./route-harness.cjs');
+
+const sql = new DatabaseSync(':memory:');
+sql.exec('CREATE TABLE attempts (userId TEXT PRIMARY KEY, payload TEXT NOT NULL); CREATE TABLE subscriptions (userId TEXT PRIMARY KEY, payload TEXT NOT NULL);');
+const user = {id:'fixture_user',email:'fixture@example.invalid',name:'Fixture Account'};
+const read = (table,id) => JSON.parse(sql.prepare('SELECT payload FROM '+table+' WHERE userId=?').get(id)?.payload ?? 'null');
+const store = (table,id,row) => {
+  sql.prepare('INSERT INTO '+table+'(userId,payload) VALUES(?,?) ON CONFLICT(userId) DO UPDATE SET payload=excluded.payload').run(id,JSON.stringify(row));
+  return row;
+};
+const db = {
+  user: {findUnique: async () => ({...user,subscription:read('subscriptions',user.id)})},
+  $queryRaw: async (_query,id) => id===user.id ? [user] : [],
+  $queryRawUnsafe: async (_query,id) => id===user.id ? [user] : [],
+  checkoutAttempt: {
+    findUnique: async ({where}) => {
+      const row = read('attempts',where.userId);
+      return row && {...row,createdAt:new Date(row.createdAt)};
+    },
+    create: async ({data}) => store('attempts',data.userId,{...data,createdAt:new Date()}),
+    updateMany: async ({where,data}) => {
+      const row=read('attempts',where.userId);
+      if (!row || !Object.entries(where).every(([key,value])=>row[key]===value)) return {count:0};
+      store('attempts',where.userId,{...row,...data});return {count:1};
+    },
+  },
+  subscription: {
+    findUnique: async ({where}) => read('subscriptions',where.userId),
+    findMany: async ({where}) => {
+      const row=read('subscriptions',user.id);
+      return row?.stripeCustomerId===where.stripeCustomerId ? [row] : [];
+    },
+    upsert: async ({where,create,update}) => {
+      const row = read('subscriptions',where.userId);
+      return store('subscriptions',where.userId,row ? {...row,...update} : {id:'fixture_sub',...create});
+    },
+  },
+};
+for(const name of ['subscriptionSyncAttempt','subscriptionDowngradeAttempt','subscriptionCancellationAttempt'])
+  db[name]={findUnique:async()=>null,deleteMany:async()=>({count:0})};
+let queue = Promise.resolve();
+db.$transaction = fn => {
+  const operation = queue.then(async () => {
+    sql.exec('BEGIN');
+    try {const result=await fn(db);sql.exec('COMMIT');return result;} catch (error) {sql.exec('ROLLBACK');throw error;}
+  });
+  queue = operation.catch(()=>{});
+  return operation;
+};
+
+const now = Math.floor(Date.now()/1000), customerId='cus_XF2Synthetic123', subId='sub_Fixture123Atomic';
+const sessionId='cs_live_Fixture123Atomic', checkoutURL='https://checkout.stripe.com/c/pay/'+sessionId+'#fidSyntheticFragment';
+const customer = {id:customerId,object:'customer',address:null,balance:0,created:now,currency:null,default_source:null,
+  delinquent:false,description:null,email:user.email,invoice_prefix:'ABCDEF',invoice_settings:{custom_fields:null,default_payment_method:null,footer:null,rendering_options:null},
+  livemode:true,metadata:{userId:user.id},name:user.name,phone:null,preferred_locales:[],shipping:null,tax_exempt:'none'};
+const priceId='price_Fixture123Annual';
+const sub = {id:subId,object:'subscription',customer:customerId,status:'trialing',currency:'usd',cancel_at_period_end:false,
+  trial_start:now,trial_end:now+7*86400,metadata:{userId:user.id,plan:'pro',service:'YTubViral.com'},
+  items:{object:'list',has_more:false,url:'/v1/subscription_items?subscription='+subId,data:[{
+    id:'si_Fixture123Atomic',object:'subscription_item',subscription:subId,quantity:1,current_period_start:now,current_period_end:now+7*86400,
+    price:{id:priceId,object:'price',currency:'eur',recurring:{interval:'year',interval_count:1},type:'recurring'},
+  }]}};
+const signing = 'whsec_local_fixture_only';
+const sdk = new Stripe('sk_test_fixture_only', {apiVersion:'2024-06-20',httpClient:Stripe.createFetchHttpClient(() => {
+  throw Error('External transport is forbidden in this fixture');
+})});
+let session, sessions=0, customers=0, navigation;
+const stripe = {
+  webhooks:sdk.webhooks,
+  customers:{create:async (params,opts)=>{
+    assert.equal(params.metadata.userId,user.id);assert.equal(opts.idempotencyKey,'ytv-checkout-customer:'+user.id);
+    customers++; return {...customer};
+  }},
+  subscriptions:{retrieve:async id=>{assert.equal(id,subId);return structuredClone(sub);}},
+  checkout:{sessions:{create:async (params,opts)=>{
+    sessions++;assert.equal(params.line_items[0].price,priceId);assert.equal(params.currency,'usd');assert.equal(params.locale,'en');
+    assert.equal(params.subscription_data.trial_period_days,7);assert.equal(params.customer,customerId);
+    assert(opts.idempotencyKey.endsWith(params.metadata.checkoutAttemptId));
+    session={id:sessionId,object:'checkout.session',status:'open',payment_status:'unpaid',mode:'subscription',
+      created:now,expires_at:params.expires_at,url:checkoutURL,customer:customerId,subscription:null,metadata:params.metadata,
+      success_url:params.success_url,cancel_url:params.cancel_url,currency:'usd',amount_subtotal:0,amount_total:0,
+      client_reference_id:null,livemode:true};
+    return structuredClone(session);
+  }}},
+};
+const processMock = {env:{STRIPE_PRO_YEARLY_PRICE_ID:priceId,STRIPE_WEBHOOK_SECRET:signing}};
+const globals = {process:processMock, crypto:{randomUUID}, Date};
+const deps = {'node:crypto':require('node:crypto'),'@/auth':{auth:async()=>({user})},'@/lib/prisma':{prisma:db},'@/lib/stripe':{stripe},
+  'next/server':{NextResponse:Response},'@/lib/pricing':load('lib/pricing.ts')};
+deps['@/lib/checkout-session']=load('lib/checkout-session.ts',deps,globals);
+const payment=load('app/api/stripe/checkout/route.ts',deps,globals);
+const webhook=load('app/api/stripe/webhook/route.ts',deps,globals);
+
+async function delivered(type, object, signed=true) {
+  const payload = JSON.stringify({id:'evt_'+randomUUID().replaceAll('-',''),object:'event',api_version:'2025-03-31.basil',
+    created:now,livemode:true,pending_webhooks:1,request:{id:null,idempotency_key:null},type,data:{object}});
+  const header = sdk.webhooks.generateTestHeaderString({payload,secret:signed?signing:'wrong_fixture_secret'});
+  return webhook.POST(new Request('https://example.invalid/api/stripe/webhook',{method:'POST',headers:{'stripe-signature':header},body:payload}));
+}
+
+(async () => {
+  const client=load('lib/hosted-checkout-client.ts',deps,{...globals,fetch:async(url,request)=>{
+    assert.equal(url,'/api/stripe/checkout');
+    return payment.POST(new Request('https://example.invalid'+url,{...request,headers:{...request.headers,'x-vercel-ip-country':'US'}}));
+  }});
+  const component = path.join(__dirname,'../../components/PricingCheckout.tsx');
+  const compiled = ts.transpileModule(fs.readFileSync(component,'utf8'),{
+    fileName:component,compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX},
+  }).outputText;
+  const entry={exports:{}};
+  const jsx=(type,props)=>({type,props});
+  vm.runInNewContext(compiled,{
+    exports:entry.exports, window:{location:{set href(url){navigation=url;}}},
+    require(name){
+      if(name==='react') return {useEffect(){},useRef(value){return {current:value};},useState(value){return [value,()=>{}];}};
+      if(name==='react/jsx-runtime') return {jsx,jsxs:jsx,Fragment:'fragment'};
+      if(name==='@/lib/hosted-checkout-client') return client;
+      throw Error('Unexpected dependency '+name);
+    },
+  });
+  const button = entry.exports.default({plan:'yearly',lang:'en',children:'Choose annual Pro'}).props.children[0];
+  assert.equal(button.type,'button');
+  await Promise.all([button.props.onClick(),button.props.onClick()]);
+  assert.equal(navigation,checkoutURL);assert.equal(sessions,1);assert.equal(customers,1);
+  assert.equal(read('subscriptions',user.id),null);
+  await assert.rejects(client.requestHostedCheckout('yearly','en'),/checkout_unconfirmed/);
+  assert.equal(sessions,1);
+  const completed = {...session,status:'complete',payment_status:'no_payment_required',url:null,subscription:subId};
+  assert.equal((await delivered('checkout.session.completed',completed,false)).status,400);
+  assert.equal(read('subscriptions',user.id),null);
+  assert.equal((await delivered('checkout.session.completed',completed)).status,200);
+  assert.equal(read('subscriptions',user.id).status,'trialing');
+  sub.status='active';
+  assert.equal((await delivered('customer.subscription.updated',sub)).status,200);
+  const activated = read('subscriptions',user.id);
+  assert.equal(activated.status,'active');
+  assert.equal(activated.plan,'pro');
+  assert.equal(activated.stripeSubscriptionId,subId);
+  deps['@/lib/subscription-sync']={};
+  const status=load('app/api/stripe/sync/route.ts',deps,globals);
+  assert.deepEqual(await (await status.GET()).json(),{plan:'pro'});
+  await assert.rejects(client.requestHostedCheckout('yearly','en'),/already_subscribed/);
+  assert.equal(sessions,1);
+  const old = structuredClone(sub);
+  sub.status='canceled';sub.ended_at=now;sub.canceled_at=now;
+  assert.equal((await delivered('customer.subscription.deleted',sub)).status,200);
+  assert.equal((await delivered('customer.subscription.updated',old)).status,200);
+  assert.equal(read('subscriptions',user.id).status,'canceled');
+  console.log('PASS: offline checkout click through Stripe-shaped redirect, signed webhook, trial, activation, deletion and stale redelivery in SQLite');
+})().catch(error=>{console.error(error);process.exitCode=1;}).finally(()=>sql.close());
