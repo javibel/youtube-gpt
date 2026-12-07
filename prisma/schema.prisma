@@ -1325,6 +1325,8 @@ model CheckoutAttempt {
   priceId String
   state String @default("pending")
   createdAt DateTime @default(now())
+  stripeCustomerId String?
+  stripeSessionId String?
   @@map("checkout_attempts")
 }
 

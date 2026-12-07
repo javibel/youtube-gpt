@@ -2,9 +2,11 @@ import { randomUUID } from 'node:crypto';
 import { prisma } from '@/lib/prisma';
 import { stripe } from '@/lib/stripe';
 import { PRICES, formatPrice, type Currency } from '@/lib/pricing';
+import type Stripe from 'stripe';
+import { checkoutURL, type CheckoutPlan } from '@/lib/checkout-contract';
 import type { Prisma } from '@prisma/client';
 
-type CheckoutPlan = 'monthly' | 'yearly' | 'business_monthly' | 'business_yearly';
+export { checkoutURL };
 
 function getPriceId(plan: CheckoutPlan): string | null {
   switch (plan) {
@@ -64,18 +66,54 @@ export function validCheckoutInput(v: unknown): v is { plan: CheckoutPlan; lang:
     && ['monthly', 'yearly', 'business_monthly', 'business_yearly'].includes(r.plan as string)
     && ['es', 'en'].includes(r.lang as string);
 }
-export function checkoutURL(v: unknown): v is string {
-  if (typeof v !== 'string' || !v || v.length > 2048 || /[\s\u0000-\u001f\u007f]/.test(v)) return false;
-  try { const u = new URL(v); return u.href === v && u.protocol === 'https:' && u.hostname === 'example.invalid'
-    && !u.port && !u.username && !u.password && !u.hash && u.pathname === '/checkout'; } catch { return false; }
-}
 type Owner = { userId: string; email: string };
-type Outcome = { ok: true; userId: string; email: string; key: string; plan: CheckoutPlan; lang: 'es' | 'en'; mode: 'simulated'; url: string }
+type Outcome = { ok: true; userId: string; email: string; key: string; plan: CheckoutPlan; lang: 'es' | 'en'; mode: 'stripe'; url: string }
   | { ok: false; status: number; error: string };
 const unconfirmed = (): Outcome => ({ ok: false, status: 503, error: 'checkout_unconfirmed' });
-// A row can only deny another producer. No row, URL, key or clock restores this
-// invocation's capability. Completion confirms a mock session, not payment;
-// even complete rows retain account-wide denial until trusted retirement exists.
+const customerID = (value: unknown): value is string => typeof value === 'string' && /^cus_[A-Za-z0-9_-]{1,128}$/.test(value);
+const sessionID = (value: unknown): value is string => typeof value === 'string' && /^cs_(live|test)_[A-Za-z0-9_]{1,128}$/.test(value);
+const paid = (sub: { plan: string; status: string; stripeCustomerId?: string | null; currentPeriodEnd?: Date | null } | null | undefined) =>
+  !!sub && ['pro', 'business'].includes(sub.plan) && ['active', 'trialing'].includes(sub.status)
+  && (sub.stripeCustomerId !== 'manual_admin' || (sub.currentPeriodEnd?.getTime() ?? 0) > Date.now());
+const minutes = 60_000;
+const providerStillSubscribed = (status: Stripe.Subscription.Status) => !['canceled', 'incomplete_expired'].includes(status);
+
+async function retirePrior(prior: { id: string; state: string; createdAt: Date; stripeCustomerId: string | null; stripeSessionId: string | null }, check: () => void) {
+  const age = Date.now() - prior.createdAt?.getTime();
+  if (!(age > (prior.state === 'complete' ? 31 : 2) * minutes)) return false;
+  // Legacy attempts have no provider reference and used Stripe's default 24h expiry.
+  if (!customerID(prior.stripeCustomerId)) return age > 24 * 60 * minutes + minutes;
+  const customer = prior.stripeCustomerId;
+  let previous: Stripe.Checkout.Session | undefined;
+  if (sessionID(prior.stripeSessionId)) {
+    previous = await stripe.checkout.sessions.retrieve(prior.stripeSessionId);
+  } else {
+    // At this age the original can no longer dispatch a create within its deadline.
+    // Look up a possible Stripe effect before replacing an uncertain admission.
+    const listed = await stripe.checkout.sessions.list({ customer, created: { gte: Math.floor(prior.createdAt.getTime() / 1000) - 60 }, limit: 100 });
+    check();
+    if (listed.has_more) return false;
+    const matches = listed.data.filter(session => session.metadata?.checkoutAttemptId === prior.id);
+    if (matches.length > 1) return false;
+    previous = matches[0];
+  }
+  check();
+  if (!previous) return true;
+  if (!sessionID(previous.id) || previous.metadata?.checkoutAttemptId !== prior.id || previous.customer !== customer) return false;
+  if (previous.status === 'expired') return true;
+  if (previous.status === 'open') {
+    const expired = await stripe.checkout.sessions.expire(previous.id);
+    check();
+    return expired.id === previous.id && expired.status === 'expired';
+  }
+  if (previous.status === 'complete' && typeof previous.subscription === 'string') {
+    const subscription = await stripe.subscriptions.retrieve(previous.subscription);
+    check();
+    return subscription.id === previous.subscription && !providerStillSubscribed(subscription.status);
+  }
+  return false;
+}
+
 export async function checkoutOriginal(owner: Owner, input: unknown, key: string, currency: Currency, check: () => void): Promise<Outcome> {
   try {
     check();
@@ -89,6 +127,8 @@ export async function checkoutOriginal(owner: Owner, input: unknown, key: string
     const user = await prisma.user.findUnique({ where: { id: own.userId }, include: { subscription: true } });
     check();
     if (!user || user.id !== own.userId || user.email !== own.email) return { ok: false, status: 401, error: 'Unauthorized' };
+    const alreadySubscribed = (): Outcome => ({ ok: false, status: 409, error: 'already_subscribed' });
+    if (paid(user.subscription)) return alreadySubscribed();
     const selection = Object.freeze({ name: user.name, subscriptionId: user.subscription?.id ?? null,
       customerId: user.subscription?.stripeCustomerId ?? null, previousPrice: user.subscription?.stripePriceId ?? null });
     const lock = async (tx: Prisma.TransactionClient) => {
@@ -100,6 +140,7 @@ export async function checkoutOriginal(owner: Owner, input: unknown, key: string
       check();
       const latest = await tx.user.findUnique({ where: { id: own.userId }, include: { subscription: true } });
       check();
+      if (paid(latest?.subscription)) throw Error('Checkout subscription active');
       if (!latest || latest.id !== own.userId || latest.email !== own.email || latest.name !== selection.name
         || (latest.subscription?.id ?? null) !== selection.subscriptionId
         || (latest.subscription?.stripeCustomerId ?? null) !== selection.customerId
@@ -114,14 +155,31 @@ export async function checkoutOriginal(owner: Owner, input: unknown, key: string
       const webhook = await tx.checkoutWebhookDenial.findUnique({ where: { userId: own.userId } });
       check(); if (webhook) throw Error("Webhook original reconciliation pending");
       const sync = await tx.subscriptionSyncAttempt.findUnique({ where: { userId: own.userId } });
-      check(); if (sync) return null;
+      check(); if (sync?.state === 'pending') return null;
       const downgrade = await tx.subscriptionDowngradeAttempt.findUnique({ where: { userId: own.userId } });
-      check(); if (downgrade) return null;
+      check(); if (downgrade?.state === 'pending') return null;
       const cancellation = await tx.subscriptionCancellationAttempt.findUnique({ where: { userId: own.userId } });
-      check(); if (cancellation) return null;
+      check(); if (cancellation?.state === 'pending') return null;
       const prior = await tx.checkoutAttempt.findUnique({ where: { userId: own.userId } });
-      check(); if (prior) return null;
-      const row = await tx.checkoutAttempt.create({ data: { ...captured, state: 'pending' } });
+      check();
+      if (prior && !(await retirePrior(prior, check))) return null;
+      let customerId = prior?.stripeCustomerId ?? selection.customerId;
+      if (customerID(customerId)) {
+        const subscriptions = await stripe.subscriptions.list({ customer: customerId, status: 'all', limit: 100 });
+        check();
+        if (subscriptions.has_more || subscriptions.data.some(s => providerStillSubscribed(s.status))) return null;
+      } else {
+        const customer = await stripe.customers.create(
+          { email: own.email, name: selection.name ?? undefined, metadata: { userId: own.userId } },
+          { idempotencyKey: 'ytv-checkout-customer:' + own.userId },
+        );
+        check();
+        if (!customerID(customer.id)) throw Error('Checkout customer unconfirmed');
+        customerId = customer.id;
+      }
+      if (prior) await tx.checkoutAttempt.delete({ where: { userId: own.userId } });
+      check();
+      const row = await tx.checkoutAttempt.create({ data: { ...captured, state: 'pending', stripeCustomerId: customerId } });
       check(); return row;
     }, { maxWait: 10_000, timeout: 15_000 });
     check(); if (!matches(admission)) return unconfirmed();
@@ -135,32 +193,27 @@ export async function checkoutOriginal(owner: Owner, input: unknown, key: string
       check(); if (webhook) throw Error("Webhook original reconciliation pending");
       const row = await tx.checkoutAttempt.findUnique({ where: { userId: own.userId } });
       check(); if (!matches(row)) throw Error('Checkout unconfirmed');
-      let customerId = selection.customerId;
-      if (!customerId || !/^cus_[A-Za-z0-9_-]{1,128}$/.test(customerId)) {
-        check();
-        const customer = await stripe.customers.create({ email: own.email, name: selection.name ?? undefined, metadata: { userId: own.userId } });
-        check(); if (!customer || typeof customer.id !== 'string' || !/^cus_[A-Za-z0-9_-]{1,128}$/.test(customer.id)) throw Error('Checkout unconfirmed');
-        customerId = customer.id;
-      }
+      const customerId = row?.stripeCustomerId;
+      if (!customerID(customerId)) throw Error('Checkout customer unconfirmed');
       const tierPlan = plan.startsWith('business') ? 'business' : 'pro';
       const trialEligible = (plan === 'monthly' || plan === 'yearly') && !selection.previousPrice;
       check();
       const session = await stripe.checkout.sessions.create({
-        customer: customerId, payment_method_types: ['card'], line_items: [{ price: priceId, quantity: 1 }], mode: 'subscription',
+        customer: customerId, expires_at: Math.ceil(Date.now() / 1000) + 1800 + 5, line_items: [{ price: priceId, quantity: 1 }], mode: 'subscription',
         currency, allow_promotion_codes: true, locale: lang,
-        success_url: 'https://ytubviral.com/stripe/success', cancel_url: 'https://ytubviral.com/dashboard', metadata: { userId: own.userId },
+        success_url: 'https://ytubviral.com/stripe/success', cancel_url: 'https://ytubviral.com/dashboard', metadata: { userId: own.userId, checkoutAttemptId: captured.id },
         subscription_data: { description: getPlanDescription(plan, isEn, currency), metadata: { userId: own.userId, service: 'YTubViral.com', plan: tierPlan },
           ...(trialEligible ? { trial_period_days: 7 } : {}) },
         custom_text: { submit: { message: getSubmitMessage(plan, isEn, trialEligible, currency) } },
-      });
-      check(); if (!session || !checkoutURL(session.url)) throw Error('Checkout unconfirmed');
+      }, { idempotencyKey: 'ytv-checkout-session:' + captured.id });
+      check(); if (!session || !sessionID(session.id) || session.status !== 'open' || !checkoutURL(session.url)) throw Error('Checkout unconfirmed');
       // Provider effects cannot be rolled back with SQL. An ambiguous provider,
       // marker or transaction acknowledgement keeps denial; never issue again.
-      const marked = await tx.checkoutAttempt.updateMany({ where: { ...captured, state: 'pending' }, data: { state: 'complete' } });
+      const marked = await tx.checkoutAttempt.updateMany({ where: { ...captured, state: 'pending' }, data: { state: 'complete', stripeSessionId: session.id } });
       if (marked.count !== 1) throw Error('Checkout unconfirmed');
       return session.url;
     }, { maxWait: 10_000, timeout: 55_000 });
     check();
-    return Object.freeze({ ok: true, ...own, key, plan, lang, mode: 'simulated', url });
+    return Object.freeze({ ok: true, ...own, key, plan, lang, mode: 'stripe', url });
   } catch { return unconfirmed(); }
 }

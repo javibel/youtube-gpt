@@ -1,8 +1,22 @@
 import type Stripe from 'stripe';
 import { stripe as offlineStripe } from './migration-payments.cjs';
 
-// Temporary migration-only implementation; unsupported operations fail closed.
-export const stripe = offlineStripe as unknown as Stripe;
+let liveStripe: Stripe | undefined;
+
+export const stripe = new Proxy({} as Stripe, {
+  get(_target, resource) {
+    if (process.env.YTV_MIGRATION_WEB_TEST === '1' || process.env.VERCEL_ENV !== 'production')
+      return Reflect.get(offlineStripe, resource);
+
+    if (!liveStripe) {
+      const key = process.env.STRIPE_SECRET_KEY;
+      if (!key) throw Error('Stripe is not configured');
+      const StripeClient: typeof Stripe = require('stripe');
+      liveStripe = new StripeClient(key, { apiVersion: '2024-06-20', timeout: 12_000, maxNetworkRetries: 0 });
+    }
+    return Reflect.get(liveStripe, resource);
+  },
+});
 
 /**
  * Fechas de periodo de una suscripción de Stripe con los edge cases cubiertos:

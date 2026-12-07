@@ -31,8 +31,7 @@ export async function POST(request: Request) {
       check(); const result = await checkoutOriginal(owner, input, key, currency, check); check();
       if (!result.ok) return { body: { error: result.error }, status: result.status };
       const { ok: _ok, ...receipt } = result;
-      // Preserve the legacy public shape, with mandatory durable account denial
-      // behind both forms. A missing key is fresh input, never recovery.
+      // Keyed callers bind the Stripe URL to the submitted plan and request.
       if (suppliedKey === null) {
         const { key: _key, plan: _plan, lang: _lang, ...legacy } = receipt;
         return { body: legacy, status: 200 };
