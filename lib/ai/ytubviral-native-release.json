@@ -1128,6 +1128,23 @@
     },
     "exceptions": []
   },
+  "modelOutputTokens": {
+    "public.seo-tip": {
+      "claude-haiku-5-5": 512,
+      "claude-sonnet-5-5": 512,
+      "claude-opus-5-5": 1024
+    },
+    "public.thumbnail-review": {
+      "claude-haiku-5-5": 768,
+      "claude-sonnet-5-5": 768,
+      "claude-opus-5-5": 1536
+    },
+    "youtube.thumbnail-review": {
+      "claude-haiku-5-5": 1600,
+      "claude-sonnet-5-5": 1600,
+      "claude-opus-5-5": 2400
+    }
+  },
   "modelIds": [
     "claude-haiku-4-5-20251001",
     "claude-opus-4-6",
