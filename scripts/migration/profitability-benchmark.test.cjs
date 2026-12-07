@@ -12,12 +12,15 @@ const { normalize: normalizeOpenAI } = require('../../lib/ai/adapters/openai.cjs
 const { createOpenAIPricing } = require('../../lib/ai/adapters/openai-pricing.cjs');
 const output = require('../../lib/ai/public-seo-output.cjs');
 const audit = load('lib/audit-contract.ts', { '@/lib/retention-contract': load('lib/retention-contract.ts') });
+const fixtures = load('lib/ai/benchmark-fixtures.ts', { './public-seo-output.cjs': output });
 const { runProfitabilityBenchmark } = load('lib/ai/profitability-benchmark.ts', {
-  './benchmark-policy.cjs': policy, './benchmark-fixtures': load('lib/ai/benchmark-fixtures.ts', { './public-seo-output.cjs': output }),
+  './benchmark-policy.cjs': policy, './benchmark-fixtures': fixtures,
   './public-seo-output.cjs': output, '@/lib/audit-contract': audit, '@/contracts/ai/v1/core.cjs': require('../../contracts/ai/v1/core.cjs'),
 });
 const task = 'public.seo-tip';
 const [active] = policy.candidatesFor(task);
+const dataset = fixtures.benchmarkFixtures[task];
+const fixtureCount = dataset.cases.length;
 const candidate = policy.judgeFor(task, active);
 const revision = 'synthetic-revision';
 const signal = new AbortController().signal;
@@ -32,10 +35,11 @@ function fake({ judge = false, change } = {}) {
     if (kind === 'profitability-rubric-v1') {
       assert(judge);
       assert(params.max_tokens <= 200);
-      const { answers } = JSON.parse(params.messages[0].content.split('\n')[1]);
+      const { answers, reference } = JSON.parse(params.messages[0].content.split('\n')[1]);
+      const weak = dataset.cases.find(item => item.reference === reference).weak.en;
       const scores = {};
       for (const [label, answer] of Object.entries(answers)) {
-        const points = /viral|millions/.test(answer?.en) ? 0 : 4;
+        const points = answer?.en === weak ? 0 : 4;
         scores[label] = { grounding: points, actionability: points, taskFit: points };
       }
       return receipt(identity, scores, 10);
@@ -59,15 +63,15 @@ const bench = (mock, withJudge = false) => runProfitabilityBenchmark({ task, sel
 test('fixed paired fixtures, token normalization and blind cross-provider judge', async () => {
   const mock = fake({ judge: true });
   const result = await bench(mock, true);
-  assert.equal(mock.calls.length, 8);
-  assert.equal(result.confirmedCostMicros, 400);
+  assert.equal(mock.calls.length, fixtureCount * 4);
+  assert.equal(result.confirmedCostMicros, fixtureCount * 200);
   const [first, second] = result.results;
   assert.equal(first.cases[0].inputTokens, 13);
   assert.equal(first.cases[0].score, 100);
   assert.equal(first.cases[0].judge.selection.providerId, candidate.providerId);
   assert.equal(second.cases[0].judge.selection.providerId, active.providerId);
   assert(Object.values(second.cases[1].checks).every(Boolean));
-  assert.equal(mock.calls[0].params.messages[0].content, mock.calls[4].params.messages[0].content);
+  assert.equal(mock.calls[0].params.messages[0].content, mock.calls[fixtureCount * 2].params.messages[0].content);
   assert.equal(mock.calls[1].identity.benchmark.remainingMicros, 499900);
 });
 test('each 5.5 candidate is eligible and Claude vs Claude shares a blind OpenAI judge', async () => {
@@ -82,12 +86,11 @@ test('each 5.5 candidate is eligible and Claude vs Claude shares a blind OpenAI 
   assert.equal(result.results.length, 4);
   assert(result.results.every(group => group.cases.every(row => policy.sameModel(row.judge.selection, candidate))));
   const grading = mock.calls.filter(call => call.identity.instructionsVersion === 'profitability-rubric-v1');
-  assert.equal(grading.length, 8);
-  for (let index = 0; index < grading.length; index += 2) {
-    const prompts = grading.slice(index, index + 2).map(call => call.params.messages[0].content);
-    assert.equal(prompts[0], grading[0].params.messages[0].content);
-    assert.equal(prompts[1], grading[1].params.messages[0].content);
-    assert(prompts.every(prompt => !/claude|openai|baseline|candidate/i.test(prompt)));
+  assert.equal(grading.length, fixtureCount * 4);
+  for (const [index, call] of grading.entries()) {
+    const prompt = call.params.messages[0].content;
+    assert.equal(prompt, grading[index % fixtureCount].params.messages[0].content);
+    assert(!/claude|openai|baseline|candidate/i.test(prompt));
   }
 });
 test('uncertain, replayed and above-cap settlements stop further candidates before dispatch', async () => {
@@ -107,7 +110,7 @@ test('valid JSON, language, length, fields and truncation are independent checks
   const mock = fake({ change: (identity, index) => {
     if (index === 1) return receipt(identity, { es: good.en, en: good.en }, 50, { text: '\n   '+'```'+'json\n' + JSON.stringify({ es: good.en, en: good.en }) + '\n'+'```'+'\n' });
     if (index === 2) return receipt(identity, good, 50, { status: 'incomplete', text: '{"es":' });
-    if (index === 3) return receipt(identity, { es: good.es.repeat(9), en: good.en }, 50);
+    if (index === fixtureCount + 1) return receipt(identity, { es: good.es.repeat(9), en: good.en }, 50);
     return receipt(identity, { es: good.es }, 50);
   } });
   const result = await bench(mock);
@@ -174,7 +177,7 @@ test('declared vision quote over 0.50 USD fails before transport and out-of-cata
 test('pilot replay uses native response normalization, widened Haiku 5.5 and a calibrated judge', async () => {
   const haiku55 = { providerId: 'anthropic', model: 'claude-haiku-5-5' };
   const full = {
-    es: 'A?ade la t?cnica al t?tulo para que quien busque una soluci?n entienda desde el inicio c?mo funciona el m?todo.',
+    es: 'Añade la técnica al título para que quien busque una solución entienda desde el inicio cómo funciona el método.',
     en: 'Add the method to the title for people who search for the specific technique.',
   };
   const getTask = async identity => ({ async create(params) {
@@ -191,9 +194,10 @@ test('pilot replay uses native response normalization, widened Haiku 5.5 and a c
     assert(params.max_tokens <= 200, 'The same SEO facade cap applies to generation and the judge');
     let body;
     if (grading) {
-      const { answers } = JSON.parse(params.messages[0].content.split('\n')[1]);
+      const { answers, reference } = JSON.parse(params.messages[0].content.split('\n')[1]);
+      const weak = dataset.cases.find(item => item.reference === reference).weak.en;
       body = Object.fromEntries(Object.entries(answers).map(([label, answer]) => {
-        const points = answer?.en === full.en ? 3 : typeof answer === 'object' && !/viral|millions|millones/i.test(answer?.en) ? 4 : 0;
+        const points = answer?.en === full.en ? 3 : typeof answer === 'object' && answer?.en !== weak ? 4 : 0;
         return [label, { grounding: points, actionability: points, taskFit: points }];
       }));
     } else body = full;
@@ -240,4 +244,67 @@ test('completed answers with failed checks are judged and skipped cases have a c
   assert.equal(incomplete.judgeStatus, 'generation-incomplete');
   assert.equal(incomplete.judge, null);
   assert.equal((await bench(fake())).results[0].cases[0].judgeStatus, 'disabled');
+});
+
+test('six unique synthetic cases per task and the complete judged cost projection fit the cap', () => {
+  const { syntheticImage, isSyntheticThumbnail, rates55 } = require('../../lib/ai/adapters/anthropic-5-5.cjs');
+  const { RATES, createOpenAIPricing } = require('../../lib/ai/adapters/openai-pricing.cjs');
+  const release = require('../../lib/ai/ytubviral-native-release.json');
+  const luna = candidate;
+  const haiku55 = { providerId: 'anthropic', model: 'claude-haiku-5-5' };
+  const terra = { providerId: 'openai', model: 'gpt-6.1-terra' };
+  const sonnet55 = { providerId: 'anthropic', model: 'claude-sonnet-5-5' };
+  const ratesFor = model => model === active.model ? [1000000, 5000000] : RATES[model] ?? rates55(model, 0n);
+  const price = (model, input, output) => {
+    const [inputRate, outputRate] = ratesFor(model);
+    return Math.ceil((input * inputRate + output * outputRate) / 1000000);
+  };
+  // Standalone projection uses standard prices without cache discounts. Max
+  // output is reserved in this projection even if the answer is much shorter.
+  let theoreticalTotal = 0;
+  let admittedTotal = 0;
+  for (const benchmarkTask of policy.benchmarkTasks) {
+    const vision = benchmarkTask !== task;
+    const cases = fixtures.benchmarkFixtures[benchmarkTask].cases;
+    assert.equal(cases.length, 6);
+    assert.equal(new Set(cases.map(item => item.id)).size, 6);
+    if (vision) assert.equal(new Set(cases.map(item => item.image)).size, 6);
+    for (const item of cases) {
+      require('../../contracts/ai/v1/core.cjs').validateData(fixtures.benchmarkFixtures[benchmarkTask].schema, item.strong);
+      if (!vision) continue;
+      const request = { taskType: benchmarkTask, instructionsVersion: fixtures.fixtureInstructionsVersion };
+      const url = new URL(item.image, origin).href;
+      assert(isSyntheticThumbnail(url, request));
+      assert(!isSyntheticThumbnail(url + '?outside=1', request));
+      const { data } = syntheticImage(url, request);
+      assert(data.length <= 16384);
+      assert(Buffer.from(data, 'base64').subarray(0, 8).equals(Buffer.from('89504e470d0a1a0a', 'hex')));
+    }
+    const estimate = models => models.reduce((sum, option) => {
+      const grader = policy.judgeFor(benchmarkTask, option, active);
+      const maximum = release.modelOutputTokens[benchmarkTask][option.model] ??
+        release.policies[benchmarkTask].budget.maxOutputTokens;
+      return sum + cases.length * (price(option.model, vision ? 2500 : 1000, maximum) +
+        price(grader.model, 4500, vision ? 256 : 192));
+    }, 0);
+    const theoretical = estimate([active, haiku55, luna, terra]);
+    const admitted = estimate([active, haiku55, luna, vision ? sonnet55 : terra]);
+    theoreticalTotal += theoretical;
+    admittedTotal += admitted;
+    if (vision) {
+      const preflight = selection => createOpenAIPricing().preflight({
+        payload: { model: selection.model, max_output_tokens: fixtures.benchmarkFixtures[benchmarkTask].maxTokens,
+          service_tier: 'default', prompt_cache_options: { ttl: '30m' }, input: [{ content: [{ type: 'input_image' }] }] },
+        request: { budget: { currency: 'USD', maxCostMicros: policy.benchmarkCapMicros - admitted },
+          toolPolicy: { maxCalls: 0, allowed: [] } }, snapshot: selection,
+      });
+      assert.throws(() => preflight(terra), { code: 'quota' });
+      assert(preflight(luna).upperBoundMicros + admitted < policy.benchmarkCapMicros);
+      assert(250000 + 5 * fixtures.benchmarkFixtures[benchmarkTask].maxTokens + admitted < policy.benchmarkCapMicros);
+    }
+    console.log(JSON.stringify({ task: benchmarkTask, theoreticalMicros: theoretical, admittedMicros: admitted }));
+  }
+  assert(theoreticalTotal < policy.benchmarkCapMicros);
+  assert(admittedTotal < policy.benchmarkCapMicros);
+  console.log(JSON.stringify({ theoreticalTotal, admittedTotal }));
 });

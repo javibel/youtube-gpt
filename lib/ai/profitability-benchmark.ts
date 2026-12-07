@@ -3,7 +3,7 @@ import { auditInsights } from '@/lib/audit-contract';
 import { parseModelJson } from './public-seo-output.cjs';
 import type { OutputSchema, Result } from '@/contracts/ai/v1/core.cjs';
 import { benchmarkCapMicros, benchmarkService, candidatesFor, judgeFor, sameModel, type BenchmarkTask, type ModelSelection } from './benchmark-policy.cjs';
-import { benchmarkFixtures, fixtureVersion } from './benchmark-fixtures';
+import { benchmarkFixtures, fixtureInstructionsVersion, fixtureVersion } from './benchmark-fixtures';
 import type { MessageContent, MessagesTask, TaskIdentity } from './task-runtime';
 
 type Factory = (identity: TaskIdentity, options: { signal: AbortSignal }) => Promise<MessagesTask>;
@@ -124,7 +124,7 @@ export async function runProfitabilityBenchmark({
     let receipt: Receipt;
     try {
       const facade = await getTask({ taskType: task, serviceId: benchmarkService, language,
-        instructionsVersion: judge ? 'profitability-rubric-v1' : fixtureVersion,
+        instructionsVersion: judge ? 'profitability-rubric-v1' : fixtureInstructionsVersion,
         outputSchema: schema, benchmark: { ...selection, revision, remainingMicros: remaining } }, { signal });
       receipt = await facade.create({ max_tokens: maxTokens, messages: [{ role: 'user', content }] }, { signal });
     } catch (error) {
