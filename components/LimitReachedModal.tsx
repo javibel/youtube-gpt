@@ -5,6 +5,7 @@ import { toast } from '@/components/Toaster';
 import { CrossIcon, LockIcon, BoltIcon, TargetIcon, ChatIcon, InfinityIcon, UsersIcon, TrophyIcon, RocketIcon, DiamondIcon } from '@/components/icons';
 import { useCurrency } from '@/components/CurrencyProvider';
 import { PRICES, formatPrice } from '@/lib/pricing';
+import { hostedCheckoutError, requestHostedCheckout } from '@/lib/hosted-checkout-client';
 import { trackWebUpgrade } from '@/lib/monetization-funnel-client';
 
 interface LimitReachedModalProps {
@@ -15,6 +16,7 @@ interface LimitReachedModalProps {
 
 export default function LimitReachedModal({ onClose, reason = 'limit', lang = 'es' }: LimitReachedModalProps) {
   const [loading, setLoading] = useState(false);
+  const checkoutInFlight = useRef(false);
   const tracked = useRef(false);
   useEffect(() => {
     if (tracked.current) return;
@@ -32,22 +34,17 @@ export default function LimitReachedModal({ onClose, reason = 'limit', lang = 'e
   const bizMoEquiv = formatPrice(PRICES.business.yearly.eur / 12, currency, lang);
 
   async function handleUpgrade() {
+    if (checkoutInFlight.current) return;
+    checkoutInFlight.current = true;
     trackWebUpgrade('upgrade_clicked', 'video-tips');
     trackWebUpgrade('checkout_requested', 'video-tips');
     setLoading(true);
     try {
-      const res = await fetch('/api/stripe/checkout', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ plan: selectedPlan }),
-      });
-      const data = await res.json();
-      if (data.error) { toast(data.error, 'error'); return; }
-      if (!data.url) { toast(t('No se pudo iniciar el pago. Inténtalo de nuevo.', 'Could not start payment. Please try again.'), 'error'); return; }
-      window.location.href = data.url;
-    } catch {
-      toast(t('Error de conexión. Inténtalo de nuevo.', 'Connection error. Please try again.'), 'error');
+      window.location.href = await requestHostedCheckout(selectedPlan, lang);
+    } catch (error) {
+      toast(hostedCheckoutError(error, lang), 'error');
     } finally {
+      checkoutInFlight.current = false;
       setLoading(false);
     }
   }
