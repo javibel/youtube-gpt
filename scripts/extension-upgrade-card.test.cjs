@@ -8,65 +8,55 @@ const { test } = require('node:test');
 
 const source = fs.readFileSync(path.join(__dirname, '../chrome-extension/upgrade-card.js'), 'utf8');
 
-function popup({ enabled = false, feature = 'daily-ideas', connected = true } = {}) {
-  const events = [];
-  const card = vm.runInNewContext(
-    source.replace('const enabled = false;', 'const enabled = ' + enabled + ';')
-      .replace("const feature = 'daily-ideas';", 'const feature = ' + JSON.stringify(feature) + ';')
-      + '\nextensionUpgradeCard',
-    { URL, extensionUpgradeTracking: { observe: (link, origin) => events.push({ link, origin }) } },
-  );
+function popup(connected = true) {
+  const card = vm.runInNewContext(source + '\n' + 'extensionUpgradeCard');
   const doc = { createElement: tag => ({
-    tag, children: [],
+    tag, children: [], dataset: {}, listeners: {},
     append(...nodes) { this.children.push(...nodes); },
+    addEventListener(event, callback) { this.listeners[event] = callback; },
+    setAttribute() {},
   }) };
   const container = { ...doc.createElement('div'), ownerDocument: doc, isConnected: connected };
-  return { card, container, events };
+  return { card, container };
 }
 
-test('shipped switch leaves the popup empty and records no impression', () => {
-  assert.match(source, /const enabled = false;/);
-  const { card, container, events } = popup();
-  assert.equal(card.mount(container, { isPro: false }, 'es'), null);
+const quota = { blocked: true, remainingDays: 0, resetsAt: '2027-01-01T00:00:00.000Z', trialEligible: true };
+
+test('flag off, paid, an unknown feature or a detached panel produce no card', () => {
+  const { card, container } = popup();
+  assert.equal(card.mount(container, undefined, 'daily-ideas', 'es'), null);
+  assert.equal(card.mount(container, quota, 'unknown', 'es'), null);
+  assert.equal(card.mount(popup(false).container, quota, 'daily-ideas', 'es'), null);
   assert.equal(container.children.length, 0);
-  assert.equal(events.length, 0);
 });
 
-test('enabled card suppresses paid, missing, and ambiguous identity', () => {
-  const { card, container, events } = popup({ enabled: true });
-  for (const owner of [null, {}, { isPro: true }, { isPro: 'false' }]) {
-    assert.equal(card.mount(container, owner, 'en'), null);
-  }
-  assert.equal(events.length, 0);
+test('two available days show a localized notice and the UTC reset date', () => {
+  const { card, container } = popup();
+  const notice = card.mount(container, { ...quota, blocked: false, remainingDays: 2 }, 'video-batch', 'en');
+  assert.equal(notice.children.length, 2);
+  assert.match(notice.children[1].textContent, /2.*2027-01-01 UTC/);
+  assert.equal(card.mount(container, { ...quota, blocked: false, remainingDays: 3 }, 'video-batch', 'en'), null);
 });
 
-test('a Free identity sees localized copy and a fixed destination with the feature origin', () => {
-  for (const [feature, language, title, action] of [
-    ['daily-ideas', 'es', 'Planes de YTubViral', 'Comparar planes'],
-    ['video-batch', 'en', 'YTubViral plans', 'Compare plans'],
-  ]) {
-    const { card, container, events } = popup({ enabled: true, feature });
-    const section = card.mount(container, { isPro: false }, language);
-    assert.equal(container.children[0], section);
-    const [heading, description, link] = section.children;
-    assert.equal(heading.textContent, title);
-    assert.match(description.textContent, feature === 'daily-ideas' ? /ideas diarias/ : /video metrics/);
-    assert.equal(link.textContent, action);
-    assert.equal(link.rel, 'noopener noreferrer');
-    const destination = new URL(link.href);
-    assert.equal(destination.origin + destination.pathname, 'https://ytubviral.com/pricing');
-    assert.equal(destination.searchParams.get('utm_source'), 'extension');
-    assert.equal(destination.searchParams.get('utm_medium'), 'upgrade_card');
-    assert.equal(destination.searchParams.get('utm_content'), feature);
-    assert.deepEqual(events, [{ link, origin: feature }]);
+test('exhausted plans show an accurate localized CTA and request an authenticated checkout', async () => {
+  for (const [feature,lang,label] of [['daily-ideas','es','Prueba Pro 7 días gratis'],['video-batch','en','Try Pro free for 7 days']]) {
+    const { card, container } = popup(), messages = [];
+    const panel = card.mount(container, quota, feature, lang, async message => { messages.push(message);return {opened:true}; });
+    const [heading, description, button] = panel.children;
+    assert.equal(panel.dataset.extensionQuota, feature);
+    assert.ok(heading.textContent);
+    assert.match(description.textContent, /2027-01-01 UTC/);
+    assert.equal(button.textContent,label);
+    await button.listeners.click();
+    assert.equal(messages.length,1);
+    assert.equal(messages[0].type,'QUOTA_CHECKOUT');
+    assert.equal(messages[0].lang,lang);
   }
-});
-
-test('detached views and unknown features cannot render an upgrade card', () => {
-  for (const options of [{ connected: false }, { feature: 'unexpected' }]) {
-    const { card, container } = popup({ enabled: true, ...options });
-    assert.equal(card.mount(container, { isPro: false }, 'en'), null);
-  }
+  const { card, container } = popup();
+  const panel = card.mount(container, { ...quota, trialEligible: false }, 'video-batch', 'es', async () => ({opened:false}));
+  assert.equal(panel.children[2].textContent,'Pásate a Pro');
+  await panel.children[2].listeners.click();
+  assert.match(panel.children[3].textContent,/No se pudo abrir Stripe/);
 });
 
 test('the extension tracker links impression and click and leaves navigation available after a tracking error', () => {

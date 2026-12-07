@@ -91,6 +91,8 @@ model User {
   profileUpdates ProfileUpdateAttempt[]
   passwordChanges PasswordChangeAttempt[]
   checkoutAttempts CheckoutAttempt[]
+  extensionVideoQuotaDays ExtensionVideoQuotaDay[]
+  extensionVideoSnapshots ExtensionVideoSnapshot[]
   checkoutWebhookDenials CheckoutWebhookDenial[]
   billingWebhookDenials BillingWebhookDenial[]
   subscriptionCancellations SubscriptionCancellationAttempt[]
@@ -1602,4 +1604,24 @@ model RetentionDeletionAttempt {
   completedAt DateTime?
   @@unique([kind, rowKey, version])
   @@map("retention_deletion_attempts")
+}
+
+model ExtensionVideoQuotaDay {
+  userId String
+  day    String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, day])
+  @@map("extension_video_quota_days")
+}
+
+model ExtensionVideoSnapshot {
+  userId     String
+  videoId    String
+  observedAt DateTime
+  result     Json
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, videoId])
+  @@map("extension_video_snapshots")
 }

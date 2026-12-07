@@ -45,7 +45,11 @@ function retained(original: ExtensionBatchSession) {
   return own;
 }
 export function checkExtensionBatch(original: ExtensionBatchSession): void { retained(original); }
-export function extensionBatchMeta(original: ExtensionBatchSession) { const own=retained(original);return {mode:own.kind,expires:own.expires}; }
+export function extensionCheckoutOwner(original: ExtensionBatchSession) {
+  const own = retained(original);
+  return own.kind === 'authenticated' && own.id && own.email ? { userId: own.id, email: own.email } : null;
+}
+export function extensionBatchMeta(original: ExtensionBatchSession) { const own=retained(original);return {mode:own.kind,expires:own.expires,userId:own.id}; }
 export async function runExtensionBatch<T>(original: ExtensionBatchSession, key: string, beforeStep: () => void, action: (check: () => void) => Promise<T>): Promise<T | null> {
   const own=retained(original);if(own.used||!validBatchKey(key))throw Error('Batch operation unconfirmed');own.used=true;
   const check=()=>{retained(original);beforeStep();},captured=Object.freeze({id:randomUUID(),principal:own.principal,key,eventId:randomUUID()});

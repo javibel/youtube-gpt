@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getExtensionUser } from './auth';
+import { dailyIdeasExtensionQuota } from '@/lib/extension-free-quota';
 import { prisma } from '@/lib/prisma';
 
 function todayUTC(): string {
@@ -10,8 +11,9 @@ export async function GET(request: Request) {
   const ext = await getExtensionUser(request);
   if (!ext) return NextResponse.json({ error: 'not_logged_in' }, { status: 401 });
 
+  const day = todayUTC();
   const idea = await prisma.dailyIdea.findUnique({
-    where: { userId_date: { userId: ext.user.id, date: todayUTC() } },
+    where: { userId_date: { userId: ext.user.id, date: day } },
   });
 
   if (!idea) {
@@ -21,8 +23,14 @@ export async function GET(request: Request) {
       where: { userId: ext.user.id },
       select: { channelId: true },
     });
-    return NextResponse.json({ ideas: null, channelConnected: !!yt?.channelId });
+    const extensionQuota = yt?.channelId ? await dailyIdeasExtensionQuota(ext.user.id, day) : undefined;
+    if (!extensionQuota) return NextResponse.json({ ideas: null, channelConnected: !!yt?.channelId });
+    const saved = extensionQuota.blocked
+      ? await prisma.dailyIdea.findFirst({ where: { userId: ext.user.id, date: { lt: day } }, orderBy: { date: 'desc' } })
+      : null;
+    return NextResponse.json({ ideas: saved?.ideas ?? null, date: saved?.date ?? null, channelConnected: true, extensionQuota });
   }
 
-  return NextResponse.json({ ideas: idea.ideas, date: idea.date, channelConnected: true });
+  const extensionQuota = await dailyIdeasExtensionQuota(ext.user.id, idea.date, true);
+  return NextResponse.json({ ideas: idea.ideas, date: idea.date, channelConnected: true, ...(extensionQuota ? {extensionQuota} : {}) });
 }

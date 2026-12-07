@@ -4,7 +4,7 @@ export const dynamic = 'force-dynamic';
 export const maxDuration = 30;
 async function nativeGET(request: Request) {
   const startedAt=Date.now(),deadline=performance.now()+25_000,signal=request.signal;
-  const names=['authorization','x-ytv-read-ref','x-ytv-view-ref','x-ytv-language','x-ytv-requested-date'],headers=new Map(names.map(name=>[name,request.headers.get(name)]));
+  const names=['authorization','x-ytv-read-ref','x-ytv-view-ref','x-ytv-language','x-ytv-requested-date','x-ytv-extension-quota'],headers=new Map(names.map(name=>[name,request.headers.get(name)]));
   const captured={signal,headers:{get:(name:string)=>headers.get(name.toLowerCase())??null}} as Request;
   let retired = false, rejectWait!: (error: Error) => void;
   let nativeCheck: (() => void) | undefined;
@@ -27,7 +27,7 @@ async function nativeGET(request: Request) {
     if (!original) return json({ error:'not_logged_in',code:'not_logged_in', readRef }, 401);
     nativeCheck = () => checkExtensionDailyIdeas(original);
     check();
-    const result = await run(() => readExtensionDailyIdeas(original,readRef,check,viewRef?{viewRef,language:language as 'es'|'en',requestedDate:requestedDate!}:undefined));
+    const result = await run(() => readExtensionDailyIdeas(original,readRef,check,viewRef?{viewRef,language:language as 'es'|'en',requestedDate:requestedDate!}:undefined,captured.headers.get('x-ytv-extension-quota')==='1'));
     check(); const response = json(result); check(); return response;
   } catch { return json({ error:'daily_ideas_unconfirmed',code:'daily_ideas_unconfirmed', readRef }, 503); }
   finally { clearTimeout(timer); signal.removeEventListener('abort', retire); }

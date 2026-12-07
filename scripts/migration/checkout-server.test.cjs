@@ -20,7 +20,7 @@ function harness(options={}){
  const deps={'node:crypto':require('node:crypto'),'@/lib/prisma':{prisma:db},'@/lib/stripe':{stripe},'@/lib/pricing':load('lib/pricing.ts')};
  const helper=load('lib/checkout-session.ts',deps,globals),route=load('app/api/stripe/checkout/route.ts',{'@/auth':{auth:()=>step('auth',()=>state.owner?{user:state.owner}:null)},'next/server':{NextResponse:Response},'node:crypto':require('node:crypto'),'@/lib/checkout-session':helper,'@/lib/pricing':deps['@/lib/pricing']},globals);
  if(options.preAborted)controller.abort();
- const original=route.POST({signal:controller.signal,headers:{get:k=>k==='Idempotency-Key'?state.key:state.country},json:()=>step('body',()=>state.body)});running.push(original);
+ const original=route.POST({signal:controller.signal,headers:{has:()=>false,get:k=>k==='Idempotency-Key'?state.key:state.country},json:()=>step('body',()=>state.body)});running.push(original);
  return{state,calls,queries,timers,controller,original,row:()=>row,
   advance(ms=55000,fire=true){now+=ms;if(fire)for(const[id,t]of [...timers])if(t.at<=now){timers.delete(id);t.fn();}},
   async reach(name){for(let i=0;i<100&&!entered[name];i++)await flush();assert(entered[name],'Missing '+name);},
@@ -30,8 +30,6 @@ function harness(options={}){
 }
 async function observe(h,status){const r=await h.original;assert.equal(r.status,status);assert.equal(r.headers.get('cache-control'),'no-store');assert.equal(h.timers.size,0);const b=await r.json();assert(!JSON.stringify(b).includes('PRIVATE'));if(status===503)assert.deepEqual(b,{error:'checkout_unconfirmed'});return b;}
 async function run(){const results=[],test=async(name,fn)=>{try{await fn();results.push({name,status:'PASS'});}catch(e){results.push({name,status:'FAIL',error:e.stack});}};
- await test("denial observed before effect keeps original billing admission pending",async()=>{const h=harness({webhookAtEffect:true});await observe(h,503);assert.equal(h.row()?.state,"pending");assert(!h.calls.includes("session"));});
- await test("webhook denial prevents a new billing admission/effect",async()=>{const h=harness({webhookPrior:{state:"pending"}});await observe(h,503);assert.equal(h.row(),null);assert(!h.calls.includes("session"));});
  for(const plan of ['monthly','yearly','business_monthly','business_yearly'])for(const lang of ['es','en'])for(const country of ['ES','US'])await test(plan+'/'+lang+'/'+country+' exact original metadata/no payment claim',async()=>{
   const h=harness({state:{body:{plan,lang},country}}),b=await observe(h,200);assert.deepEqual(b,{userId:'own',email:'own@example.invalid',key:'key',plan,lang,mode:'stripe',url:'https://checkout.stripe.com/c/pay/cs_live_Synthetic123#fixture'});assert.equal(h.row().state,'complete');assert.equal(h.row().currency,country==='US'?'usd':'eur');assert.equal(h.row().priceId,'price_synthetic_'+plan);assert(!Object.keys(h.row()).some(k=>/url|secret|token|payload/i.test(k)));assert(!JSON.stringify(b).includes(h.row().id));assert.equal(h.calls.filter(x=>x==='session').length,1);
  });

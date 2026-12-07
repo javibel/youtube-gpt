@@ -1,3 +1,4 @@
+import { dailyIdeasExtensionQuota } from '@/lib/extension-free-quota';
 import { prisma } from '@/lib/prisma';
 import { projectExtensionDailyIdeas } from '@/lib/extension-daily-ideas-projection';
 
@@ -39,7 +40,7 @@ function retained(original: ExtensionDailyIdeasSession) {
   return own;
 }
 export function checkExtensionDailyIdeas(original: ExtensionDailyIdeasSession): void { retained(original); }
-export async function readExtensionDailyIdeas(original: ExtensionDailyIdeasSession, readRef: string, beforeStep: () => void, view?:Readonly<{viewRef:string;language:'es'|'en';requestedDate:string}>) {
+export async function readExtensionDailyIdeas(original: ExtensionDailyIdeasSession, readRef: string, beforeStep: () => void, view?:Readonly<{viewRef:string;language:'es'|'en';requestedDate:string}>, quotaAware = false) {
   const own = retained(original);
   if (own.used || !validExtensionReadRef(readRef) || view&&(!validExtensionReadRef(view.viewRef)||!['es','en'].includes(view.language)||view.requestedDate!==own.day)) throw Error('Extension identity unconfirmed');
   const binding=view&&Object.freeze({viewRef:view.viewRef,language:view.language,requestedDate:view.requestedDate});
@@ -50,7 +51,14 @@ export async function readExtensionDailyIdeas(original: ExtensionDailyIdeasSessi
   check();
   const batch=channel?.channelId?await prisma.dailyIdea.findUnique({where:{userId_date:{userId:own.owner.id,date:own.day}},select:{userId:true,date:true,ideas:true,createdAt:true}}):null;
   check();
-  const projected=projectExtensionDailyIdeas(channel,batch,own.owner.id,own.day,Date.now());
+  const extensionQuota = channel?.channelId ? await dailyIdeasExtensionQuota(own.owner.id, own.day, !!batch) : undefined;
+  check();
+  const saved = quotaAware && !batch && extensionQuota?.blocked
+    ? await prisma.dailyIdea.findFirst({ where: { userId: own.owner.id, date: { lt: own.day } }, orderBy: { date: 'desc' },
+        select: { userId: true, date: true, ideas: true, createdAt: true } })
+    : null;
+  check();
+  const projected=projectExtensionDailyIdeas(channel,batch??saved,own.owner.id,own.day,Date.now(),!!saved);
   const snapshot=Object.freeze({...projected,ideas:projected.ideas===null?null:Object.freeze(projected.ideas.map(x=>Object.freeze({...x}))),dataQuality:Object.freeze({...projected.dataQuality})});
   // This fresh read can only revoke the original grant, never select another
   // owner or renew the token horizon captured by the incoming credential.
@@ -59,6 +67,6 @@ export async function readExtensionDailyIdeas(original: ExtensionDailyIdeasSessi
   if (!eligible(current, own.token) || !current || current.id !== own.tokenId
     || current.userId !== own.owner.id || current.user.email !== own.owner.email
     || current.user.emailVerified?.getTime()!==own.verifiedAt || current.expiresAt.getTime() !== own.expires) throw Error('Extension identity unconfirmed');
-  const result={...snapshot,readRef,expiresAt:own.horizon,...(binding?{dailyIdeas:Object.freeze({readRef,...binding,userId:own.owner.id,expiresAt:own.horizon})}:{})};
+  const result={...snapshot,...(quotaAware && extensionQuota ? {extensionQuota} : {}),readRef,expiresAt:own.horizon,...(binding?{dailyIdeas:Object.freeze({readRef,...binding,userId:own.owner.id,expiresAt:own.horizon})}:{})};
   check(); return result;
 }

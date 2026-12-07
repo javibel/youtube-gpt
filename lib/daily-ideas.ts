@@ -1,3 +1,4 @@
+import { dailyIdeasExtensionQuota } from '@/lib/extension-free-quota';
 import { randomUUID } from 'node:crypto';
 import { getMessagesTask } from '@/lib/ai/task-runtime';
 import { prisma } from '@/lib/prisma';
@@ -101,7 +102,11 @@ export function generateDailyIdeas(original?:NativeCronDailyIdeas):Promise<Daily
       result.pages++;result.hasMore=users.length===25;
       for(const user of users){check();if(!user.userId||seen.has(user.userId))throw Error('daily_ideas_unconfirmed');seen.add(user.userId);cursor=user.userId;result.scanned++;
         if(!eligible(user))continue;
-        try{await produce(user,date,check);result.generated++;}catch{result.unconfirmed++;check();}
+        try{
+          const quota = await dailyIdeasExtensionQuota(user.userId,date);check();
+          if (quota?.blocked) continue;
+          await produce(user,date,check);result.generated++;
+        }catch{result.unconfirmed++;check();}
         check();
       }
       if(!result.hasMore)return result;

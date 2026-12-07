@@ -608,6 +608,12 @@ async function renderShellChannelTab(body) {
 }
 
 // ── "Ideas" tab ──────────────────────────────────────────────────
+function mountDailyIdeasQuota(owner, data) {
+  if (!data.extensionQuota || typeof extensionUpgradeCard === 'undefined' || !dailyIdeasViewCurrent(data, owner)) return;
+  const card = extensionUpgradeCard.mount(owner,data.extensionQuota,'daily-ideas',_lang,sendMsg);
+  if (card) dailyIdeasReceipts.get(data).nodes.push(card);
+}
+
 async function renderShellIdeasTab(body) {
   body.innerHTML = renderLoading(t('Cargando ideas...', 'Loading ideas...'));
 
@@ -633,7 +639,8 @@ async function renderShellIdeasTab(body) {
           <p>${t('Tus ideas de hoy aún no están listas — se generan cada mañana (~06:00 UTC). Vuelve más tarde.', "Today's ideas aren't ready yet — they're generated every morning (~06:00 UTC). Check back later.")}</p>
           <a href="https://ytubviral.com/generate?utm_source=extension&utm_medium=shellideas" target="_blank" class="ytv-btn ytv-btn-red ytv-btn-sm">${t('Ir al generador →', 'Open the generator →')}</a>
         </div>`;
-    paintDailyIdeasForView(body,data,emptyHtml);
+    paintDailyIdeasForView(body,data,data.extensionQuota?.blocked ? '' : emptyHtml);
+    mountDailyIdeasQuota(body,data);
     return; // a later foreground intent performs a new read
   }
   shellRendered.ideas = true;
@@ -649,6 +656,7 @@ async function renderShellIdeasTab(body) {
     </div>`;
   }).join('')}</div>`;
   paintDailyIdeasForView(body,data,html);
+  mountDailyIdeasQuota(body,data);
 }
 
 // ── "Coach" tab (P5 of the vidIQ teardown, 2026-09) ─────────────────────────────
@@ -2165,6 +2173,7 @@ function readVphCache(id) {
 }
 function retireBatchViews() {
  batchViewRevision++;badgeBatchOriginal?.retire();vphCache.clear();hideHoverCard();
+ document.querySelectorAll('[data-extension-quota="video-batch"]').forEach(node=>node.remove());
  document.querySelectorAll('.ytv-thumb-badge').forEach(node=>node.remove());
 }
 chrome.storage.onChanged.addListener((changes,area)=>{if(area==='local'&&Object.hasOwn(changes,'ytv_token'))retireBatchViews();});
@@ -2184,9 +2193,16 @@ async function readBadgeBatches(videoIds) {
    check();const requested=ids.slice(start,start+50),nativeMessage=sendMsg({type:'VIDEO_BATCH',videoIds:requested});original.message=nativeMessage;
    const data=await nativeMessage;check();
    if(!data||JSON.stringify(data.requestedVideoIds)!==JSON.stringify(requested)||!Array.isArray(data.videos)||!Number.isSafeInteger(data.expiresAt)||data.expiresAt<=Date.now()||data.dataQuality?.freshness!=='unconfirmed')throw Error('No se pudo confirmar el lote.');
+   if(data.extensionQuota&&typeof extensionUpgradeCard!=='undefined'){
+    const panel=document.querySelector('ytd-search #contents, ytd-browse #contents, #secondary-inner, ytd-app');
+    if(panel){
+      panel.querySelector('[data-extension-quota="video-batch"]')?.remove();
+      extensionUpgradeCard.mount(panel,data.extensionQuota,'video-batch',_lang,sendMsg);
+    }
+   }
    for(const value of data.videos){
     check();if(!requested.includes(value.videoId)||data.expiresAt<=Date.now())throw Error('No se pudo confirmar el lote.');
-    const copy=Object.freeze({...value}),own={revision,href,deadline,expiresAt:data.expiresAt};batchViewReceipts.set(copy,own);vphCache.set(copy.videoId,copy);
+    const copy=Object.freeze({...value,...(data.basicOnly===true?{basicOnly:true}:{})}),own={revision,href,deadline,expiresAt:data.expiresAt};batchViewReceipts.set(copy,own);vphCache.set(copy.videoId,copy);
     setTimeout(()=>{if(vphCache.get(copy.videoId)===copy){vphCache.delete(copy.videoId);document.querySelectorAll('.ytv-thumb-badge').forEach(node=>node.remove());hideHoverCard();}},Math.max(1,Math.min(55000,data.expiresAt-Date.now())));
    }
    while(vphCache.size>500)vphCache.delete(vphCache.keys().next().value);
@@ -2288,12 +2304,13 @@ function renderHoverCard(d) {
       <div><b>${fmtAge(d.ageDays, d.ageHours || d.ageDays * 24)}</b><span>${t('Edad', 'Age')}</span></div>
     </div>
     <div class="ytv-hover-vph">⚡ ${vphStr} ${t('VPH media','Avg VPH')}${d.channelTitle ? ' · ' + escapeHtml(d.channelTitle) : ''}</div>
-    <div class="ytv-hint">${t('Media de vida del vídeo. Actualidad sin confirmar.', 'Lifetime average. Freshness unconfirmed.')}</div>
+    <div class="ytv-hint">${d.observedAt ? t('Guardado el ', 'Saved on ') + escapeHtml(d.observedAt.slice(0,10)) + ' UTC' : t('Media de vida del vídeo. Actualidad sin confirmar.', 'Lifetime average. Freshness unconfirmed.')}</div>
   `;
 }
 
 function showHoverCard(thumb, d) {
   hideHoverCard();
+  if (d.basicOnly) return;
   const rect = thumb.getBoundingClientRect();
   const card = document.createElement('div');
   card.className = 'ytv-hover-card';

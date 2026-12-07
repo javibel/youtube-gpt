@@ -349,8 +349,34 @@ async function runComments(msg) {
 
 const VIDEO_BATCH_PENDING = 'ytv_video_batch_pending';
 let videoBatchOriginal = null;
+function validExtensionQuota(quota) {
+ return quota && Number.isInteger(quota.remainingDays) && quota.remainingDays >= 0 && quota.remainingDays <= 6
+   && typeof quota.blocked === 'boolean' && (!quota.blocked || quota.remainingDays === 0)
+   && typeof quota.trialEligible === 'boolean' && typeof quota.resetsAt === 'string'
+   && /^\d{4}-\d{2}-01T00:00:00\.000Z$/.test(quota.resetsAt);
+}
+async function openQuotaCheckout(msg, sender) {
+ if (!dailyIdeasCaller(sender) || !['es','en'].includes(msg.lang)) throw Error('checkout_unconfirmed');
+ const revision = identityRevision, identity = await getExtensionIdentity();
+ const receipt = identity && identityReadReceipts.get(identity);
+ if (!receipt || receipt.revision !== revision || revision !== identityRevision) throw Error('not_logged_in');
+ const key = crypto.randomUUID(), plan = 'monthly';
+ const {res,data} = await apiFetch(API_BASE+'/api/stripe/checkout', {
+   method:'POST', timeoutMs:55_000, maxResponseBytes:8192, credentials:'omit', cache:'no-store',
+   headers:{'Content-Type':'application/json','Authorization':'Bearer '+receipt.token,'Idempotency-Key':key},
+   body: JSON.stringify({plan,lang:msg.lang}),
+ });
+ const token = await getToken();
+ if (revision !== identityRevision || token !== receipt.token || res.status !== 200 || data?.mode !== 'stripe'
+     || data.key !== key || data.userId !== identity.id || data.email !== identity.email || data.plan !== plan || data.lang !== msg.lang
+     || typeof data.url !== 'string' || !data.url.startsWith('https://checkout.stripe.com/')) throw Error('checkout_unconfirmed');
+ const url = new URL(data.url);
+ if (url.href !== data.url || url.origin !== 'https://checkout.stripe.com' || url.username || url.password) throw Error('checkout_unconfirmed');
+ await chrome.tabs.create({url:url.href});
+ return {opened:true};
+}
 function validVideoBatchResult(data,key,ids,startedAt,token) {
- if(!data||data.operationKey!==key||JSON.stringify(data.requestedVideoIds)!==JSON.stringify(ids)||data.mode!==(token?'authenticated':'public')
+ if(!data||(data.extensionQuota!==undefined&&(!token||!validExtensionQuota(data.extensionQuota)))||data.operationKey!==key||JSON.stringify(data.requestedVideoIds)!==JSON.stringify(ids)||data.mode!==(token?'authenticated':'public')
   ||!Number.isSafeInteger(data.expiresAt)||data.expiresAt<=Date.now()||typeof data.observedAt!=='string'||!Number.isFinite(Date.parse(data.observedAt))||Date.parse(data.observedAt)<startedAt||Date.parse(data.observedAt)>Date.now()||data.expiresAt>Date.parse(data.observedAt)+55_000
   ||!data.dataQuality||data.dataQuality.source!=='youtube-batch-response'||data.dataQuality.freshness!=='unconfirmed'||data.dataQuality.velocity!=='lifetime-average'||!['available','unconfirmed'].includes(data.dataQuality.subscriberEnrichment)
   ||!Array.isArray(data.videos)||!Array.isArray(data.missingVideoIds)||data.videos.length+data.missingVideoIds.length!==ids.length)return false;
@@ -358,7 +384,10 @@ function validVideoBatchResult(data,key,ids,startedAt,token) {
  for(const v of data.videos){
   if(!v||!ids.includes(v.videoId)||seen.has(v.videoId)||typeof v.title!=='string'||v.title.length>200||typeof v.channelTitle!=='string'||v.channelTitle.length>200||typeof v.channelId!=='string'||!/^UC[A-Za-z0-9_-]{22}$/.test(v.channelId)||!count(v.views)||!count(v.likes)||!count(v.comments)||!count(v.subscribers)
    ||typeof v.publishedAt!=='string'||!Number.isFinite(Date.parse(v.publishedAt))||Date.parse(v.publishedAt)<0||Date.parse(v.publishedAt)>Date.parse(data.observedAt)||!['available','hidden','unconfirmed'].includes(v.subscriberState)||v.subscriberState==='available'&&v.subscribers===null||v.subscriberState!=='available'&&v.subscribers!==null)return false;
-  const age=Math.max(1,(Date.parse(data.observedAt)-Date.parse(v.publishedAt))/3600000),vph=v.views===null?null:Math.round(v.views/age*10)/10,engagement=v.views===null||v.likes===null||v.comments===null?null:v.views>0?Math.round((v.likes+v.comments)/v.views*1000)/10:0;
+  const observation=v.observedAt===undefined?Date.parse(data.observedAt):Date.parse(v.observedAt);
+  if(!Number.isFinite(observation)||observation>Date.parse(data.observedAt)||observation<Date.parse(v.publishedAt)
+    ||v.observedAt!==undefined&&!data.extensionQuota?.blocked)return false;
+  const age=Math.max(1,(observation-Date.parse(v.publishedAt))/3600000),vph=v.views===null?null:Math.round(v.views/age*10)/10,engagement=v.views===null||v.likes===null||v.comments===null?null:v.views>0?Math.round((v.likes+v.comments)/v.views*1000)/10:0;
   if(v.likes!==null&&v.comments!==null&&!Number.isSafeInteger(v.likes+v.comments)||v.ageDays!==Math.floor(age/24)||v.ageHours!==Math.round(age)||v.vph!==vph||v.engagement!==engagement||[v.vph,v.engagement].some(n=>n!==null&&(!Number.isFinite(n)||!Number.isSafeInteger(Math.round(n*10))||n<0)))return false;
   seen.add(v.videoId);
  }
@@ -392,7 +421,7 @@ async function runVideoBatch(msg) {
     await chrome.storage.local.set({[VIDEO_BATCH_PENDING]:{key}}); check();
     const {res,data} = await apiFetch(API_BASE+'/api/extension/video-batch',{
       method:'POST',timeoutMs:55_000,maxResponseBytes:512*1024,cache:'no-store',credentials:'omit',observeOriginal:promise=>{original.http=promise;},
-      headers:{'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{}),'Idempotency-Key':key},body:JSON.stringify({videoIds}),
+      headers:{'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{}),'Idempotency-Key':key,'X-YTV-Extension-Quota':'1'},body:JSON.stringify({videoIds}),
     }); check();
     if (data?.operationKey !== key) throw Error('No se pudo confirmar el análisis de vídeos.');
     const known = {invalid_video_input:400,not_logged_in:401,batch_configuration_unavailable:503,rate_limited:429};
@@ -720,11 +749,11 @@ function dailyIdeasCheck(own){if(dailyIdeasOriginal!==own||own.retired||own.revi
 async function dailyIdeasIdentityMarkers(check){for(const key of[IDENTITY_WRITE_PENDING,PASSWORD_LOGIN_PENDING]){const row=await chrome.storage.local.get(key);check();if(Object.hasOwn(row,key))throw Error('daily_ideas_unconfirmed');}}
 function dailyIdeasProjection(d,own){
  const fail=()=>{throw Error('daily_ideas_unconfirmed');},e=d?.dailyIdeas;
- if(!d||Object.keys(d).length!==9||!e||Object.keys(e).length!==6||e.readRef!==own.readRef||e.viewRef!==own.viewRef||e.language!==own.lang||e.requestedDate!==own.day||e.userId!==own.identity.id||e.expiresAt!==d.expiresAt||d.readRef!==own.readRef||d.requestedDate!==own.day||!Number.isSafeInteger(d.expiresAt)||d.expiresAt<=Date.now()||d.expiresAt>own.identityReceipt.expiresAt||d.expiresAt>own.postStartedAt+30000||d.expiresAt>Date.now()+25000||d.expiresAt>own.dayEnd||typeof d.channelConnected!=='boolean')fail();
- const q=d.dataQuality;if(!q||Object.keys(q).length!==4||q.source!=='stored-daily-ideas'||q.freshness!=='unconfirmed'||q.connection!=='stored-channel-reference')fail();
+ if(!d||Object.keys(d).length!==(d.extensionQuota===undefined?9:10)||d.extensionQuota!==undefined&&!validExtensionQuota(d.extensionQuota)||!e||Object.keys(e).length!==6||e.readRef!==own.readRef||e.viewRef!==own.viewRef||e.language!==own.lang||e.requestedDate!==own.day||e.userId!==own.identity.id||e.expiresAt!==d.expiresAt||d.readRef!==own.readRef||d.requestedDate!==own.day||!Number.isSafeInteger(d.expiresAt)||d.expiresAt<=Date.now()||d.expiresAt>own.identityReceipt.expiresAt||d.expiresAt>own.postStartedAt+30000||d.expiresAt>Date.now()+25000||d.expiresAt>own.dayEnd||typeof d.channelConnected!=='boolean')fail();
+ const q=d.dataQuality;if(!q||Object.keys(q).length!==4||q.source!=='stored-daily-ideas'||!(q.freshness==='unconfirmed'||q.freshness==='saved'&&d.extensionQuota?.blocked)||q.connection!=='stored-channel-reference')fail();
  let ideas=null;if(d.ideas===null){if(d.date!==null||q.savedAt!==null||d.batchState!==(d.channelConnected?'pending':'not-connected'))fail();}
- else{const at=typeof q.savedAt==='string'?Date.parse(q.savedAt):NaN;if(!d.channelConnected||d.batchState!=='available'||d.date!==own.day||!Number.isFinite(at)||at<0||at>Date.now()||new Date(at).toISOString()!==q.savedAt||q.savedAt.slice(0,10)!==own.day||!Array.isArray(d.ideas)||d.ideas.length<1||d.ideas.length>5||new TextEncoder().encode(JSON.stringify(d.ideas)).byteLength>48*1024)fail();ideas=Object.freeze(d.ideas.map(x=>{if(!x||typeof x!=='object'||Array.isArray(x)||Object.keys(x).length!==4||!['title_es','title_en','idea_es','idea_en'].every(k=>typeof x[k]==='string'&&x[k].trim()&&x[k].length<=(k.startsWith('title')?200:4000)))fail();return Object.freeze({title_es:x.title_es,title_en:x.title_en,idea_es:x.idea_es,idea_en:x.idea_en});}));}
- return Object.freeze({requestedDate:own.day,date:d.date,channelConnected:d.channelConnected,batchState:d.batchState,ideas,dataQuality:Object.freeze({...q})});
+ else{const at=typeof q.savedAt==='string'?Date.parse(q.savedAt):NaN;if(!d.channelConnected||d.batchState!=='available'||(q.freshness==='saved'?typeof d.date!=='string'||d.date>=own.day:d.date!==own.day)||!Number.isFinite(at)||at<0||at>Date.now()||new Date(at).toISOString()!==q.savedAt||q.savedAt.slice(0,10)!==d.date||!Array.isArray(d.ideas)||d.ideas.length<1||d.ideas.length>5||new TextEncoder().encode(JSON.stringify(d.ideas)).byteLength>48*1024)fail();ideas=Object.freeze(d.ideas.map(x=>{if(!x||typeof x!=='object'||Array.isArray(x)||Object.keys(x).length!==4||!['title_es','title_en','idea_es','idea_en'].every(k=>typeof x[k]==='string'&&x[k].trim()&&x[k].length<=(k.startsWith('title')?200:4000)))fail();return Object.freeze({title_es:x.title_es,title_en:x.title_en,idea_es:x.idea_es,idea_en:x.idea_en});}));}
+ return Object.freeze({requestedDate:own.day,date:d.date,channelConnected:d.channelConnected,batchState:d.batchState,ideas,...(d.extensionQuota?{extensionQuota:Object.freeze({...d.extensionQuota})}:{}),dataQuality:Object.freeze({...q})});
 }
 function retireDailyIdeasFromView(msg,sender){const own=dailyIdeasOriginal,caller=dailyIdeasCaller(sender);if(own&&caller&&caller.document===own.document&&msg.viewRef===own.viewRef)own.retire();return{retired:!!own?.retired};}
 async function readDailyIdeas(msg,sender){
@@ -735,7 +764,7 @@ async function readDailyIdeas(msg,sender){
  let rejectWait;const stopped=new Promise((_,reject)=>{rejectWait=reject;});void stopped.catch(()=>{});const release=()=>{if(own.retired&&own.drained&&dailyIdeasOriginal===own){dailyIdeasOriginal=null;clearTimeout(own.timer);}};own.retire=()=>{if(!own.retired){own.retired=true;own.controller.abort();rejectWait(Error('daily_ideas_unconfirmed'));}release();};own.timer=setTimeout(own.retire,Math.max(1,Math.min(30000,dayEnd-Date.now())));const check=()=>dailyIdeasCheck(own);
  const producer=(async()=>{
   await dailyIdeasIdentityMarkers(check);const identity=await getExtensionIdentity();check();const receipt=identity&&identityReadReceipts.get(identity);if(!receipt||receipt.revision!==own.revision)throw Error('not_logged_in');own.identity=identity;own.identityReceipt=receipt;own.expiresAt=Math.min(own.expiresAt,receipt.expiresAt);check();const token=await chrome.storage.local.get('ytv_token');check();if(token.ytv_token!==receipt.token)throw Error('daily_ideas_unconfirmed');
-  own.postStartedAt=Date.now();const{res,data}=await apiFetch(API_BASE+'/api/extension/daily-ideas',{method:'GET',signal:own.controller.signal,timeoutMs:Math.min(25000,Math.max(1,Math.floor(own.deadline-performance.now()))),maxResponseBytes:64*1024,credentials:'omit',cache:'no-store',observeOriginal:p=>{own.http=p;},headers:{Authorization:'Bearer '+receipt.token,'X-YTV-Read-Ref':own.readRef,'X-YTV-View-Ref':own.viewRef,'X-YTV-Language':own.lang,'X-YTV-Requested-Date':own.day}});check();if(res.status!==200){if(data?.readRef===own.readRef&&res.status===401&&data.code==='not_logged_in')throw Error('not_logged_in');throw Error('daily_ideas_unconfirmed');}
+  own.postStartedAt=Date.now();const{res,data}=await apiFetch(API_BASE+'/api/extension/daily-ideas',{method:'GET',signal:own.controller.signal,timeoutMs:Math.min(25000,Math.max(1,Math.floor(own.deadline-performance.now()))),maxResponseBytes:64*1024,credentials:'omit',cache:'no-store',observeOriginal:p=>{own.http=p;},headers:{Authorization:'Bearer '+receipt.token,'X-YTV-Read-Ref':own.readRef,'X-YTV-View-Ref':own.viewRef,'X-YTV-Language':own.lang,'X-YTV-Requested-Date':own.day,'X-YTV-Extension-Quota':'1'}});check();if(res.status!==200){if(data?.readRef===own.readRef&&res.status===401&&data.code==='not_logged_in')throw Error('not_logged_in');throw Error('daily_ideas_unconfirmed');}
   await dailyIdeasIdentityMarkers(check);const projected=dailyIdeasProjection(data,own);own.expiresAt=Math.min(own.expiresAt,data.expiresAt);const current=await chrome.storage.local.get('ytv_token');check();if(current.ytv_token!==receipt.token)throw Error('daily_ideas_unconfirmed');own.data=Object.freeze({readRef:own.readRef,viewRef:own.viewRef,language:own.lang,surface:own.surface,expiresAt:own.expiresAt,...projected});own.ready=true;check();return own.data;
  })();
  // Read-only purpose: no persistent journal or dated cache is authority. Only
@@ -1083,6 +1112,7 @@ async function handleMessage(msg,sender) {
   if (msg.type === 'CHANNEL_STATS_RETIRE') return retireChannelStatsFromView(msg,sender);
   if (msg.type === 'SEO_QUICK') return runSeoQuick(msg);
   if (msg.type === 'COMMENTS') return runComments(msg);
+  if (msg.type === 'QUOTA_CHECKOUT') return openQuotaCheckout(msg,sender);
   if (msg.type === 'VIDEO_BATCH') return runVideoBatch(msg);
   if (msg.type === 'SCORECARD') return runScorecard(msg);
   if (msg.type === 'GET_USER') return getExtensionIdentity();

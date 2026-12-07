@@ -20,15 +20,27 @@ export async function POST(request: Request) {
       check();
       const suppliedKey = request.headers.get('Idempotency-Key'), key = suppliedKey ?? randomUUID();
       if (!validCheckoutKey(key)) return { body: { error: 'invalid_input' }, status: 400 };
-      const session = await auth(); check();
-      if (!session?.user?.id || typeof session.user.email !== 'string' || !session.user.email)
-        return { body: { error: 'Unauthorized' }, status: 401 };
-      const owner = Object.freeze({ userId: session.user.id, email: session.user.email });
+      let owner: { userId: string; email: string } | null;
+      let checkOwner = check;
+      if (request.headers.has('authorization')) {
+        const { authorizeExtensionBatch, checkExtensionBatch, extensionCheckoutOwner } = await import('@/lib/extension-video-batch-native-authorization');
+        const original = await authorizeExtensionBatch(request);
+        check();
+        owner = original ? extensionCheckoutOwner(original) : null;
+        if (original) checkOwner = () => { check(); checkExtensionBatch(original); };
+      } else {
+        const session = await auth(); check();
+        if ((session?.user as { requiresVerification?: boolean } | undefined)?.requiresVerification)
+          return { body: { error: 'email_verification_required' }, status: 403 };
+        owner = session?.user?.id && session.user.email ? { userId: session.user.id, email: session.user.email } : null;
+      }
+      if (!owner) return { body: { error: 'Unauthorized' }, status: 401 };
+      Object.freeze(owner);
       let body: unknown;
       try { body = await request.json(); } catch { check(); return { body: { error: 'invalid_input' }, status: 400 }; }
       check(); if (!validCheckoutInput(body)) return { body: { error: 'invalid_input' }, status: 400 };
       const input = Object.freeze({ plan: body.plan, lang: body.lang }), currency = currencyForCountry(request.headers.get('x-vercel-ip-country'));
-      check(); const result = await checkoutOriginal(owner, input, key, currency, check); check();
+      check(); const result = await checkoutOriginal(owner, input, key, currency, checkOwner); check();
       if (!result.ok) return { body: { error: result.error }, status: result.status };
       const { ok: _ok, ...receipt } = result;
       // Keyed callers bind the Stripe URL to the submitted plan and request.

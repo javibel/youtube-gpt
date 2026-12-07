@@ -35,20 +35,20 @@ async function resource(kind:'videos'|'channels',ids:readonly string[],key:strin
   if(response.status!==200||!Array.isArray(value.items)||value.items.length>ids.length)throw Error('Batch response unconfirmed');return value.items;
  }finally{try{if(reader)void reader.cancel().catch(()=>{});else void response?.body?.cancel().catch(()=>{});}catch{}}
 }
-export async function readBatchYoutube(ids:readonly string[],key:string,capturedAt:number,check:()=>void,signal:AbortSignal){
+export async function readBatchYoutube(ids:readonly string[],key:string,capturedAt:number,check:()=>void,signal:AbortSignal,basic=false){
  const raw=await resource('videos',ids,key,check,signal);check();if(raw===null)throw Error('Batch videos unconfirmed');
  const seen=new Set<string>(),videos:BatchVideo[]=raw.map<BatchVideo>(value=>{
   if(!object(value)||typeof value.id!=='string'||!ids.includes(value.id)||seen.has(value.id)||!object(value.snippet)||!object(value.statistics))throw Error('Batch video unconfirmed');seen.add(value.id);
   const snippet=value.snippet,stats=value.statistics;
   if(typeof snippet.title!=='string'||snippet.title.length>200||typeof snippet.channelTitle!=='string'||snippet.channelTitle.length>200||typeof snippet.channelId!=='string'||!/^UC[A-Za-z0-9_-]{22}$/.test(snippet.channelId))throw Error('Batch snippet unconfirmed');
-  const published=dateValue(snippet.publishedAt,capturedAt),views=finiteCount(stats.viewCount),likes=finiteCount(stats.likeCount),comments=finiteCount(stats.commentCount),ageHours=Math.max(1,(capturedAt-published)/(1000*60*60));
+  const published=dateValue(snippet.publishedAt,capturedAt),views=finiteCount(stats.viewCount),likes=basic?null:finiteCount(stats.likeCount),comments=basic?null:finiteCount(stats.commentCount),ageHours=Math.max(1,(capturedAt-published)/(1000*60*60));
   if(likes!==null&&comments!==null&&!Number.isSafeInteger(likes+comments))throw Error('Batch engagement unconfirmed');
   const vph=views===null?null:Math.round((views/ageHours)*10)/10,engagement=views===null||likes===null||comments===null?null:views>0?Math.round(((likes+comments)/views)*1000)/10:0;
   if([vph,engagement].some(n=>n!==null&&(!Number.isFinite(n)||n<0||!Number.isSafeInteger(Math.round(n*10)))))throw Error('Batch ratio unconfirmed');
   return{videoId:value.id,title:snippet.title,channelId:snippet.channelId,channelTitle:snippet.channelTitle,publishedAt:snippet.publishedAt as string,views,likes,comments,vph,engagement,ageDays:Math.floor(ageHours/24),ageHours:Math.round(ageHours),subscribers:null,subscriberState:'unconfirmed'};
  });
  const channels=[...new Set(videos.map(v=>v.channelId))],subs=new Map<string,{count:number|null;state:'available'|'hidden'|'unconfirmed'}>();
- if(channels.length){const data=await resource('channels',channels,key,check,signal);check();if(data!==null){const seenChannels=new Set<string>();for(const item of data){if(!object(item)||typeof item.id!=='string'||!channels.includes(item.id)||seenChannels.has(item.id)||!object(item.statistics))throw Error('Batch channel unconfirmed');seenChannels.add(item.id);const stats=item.statistics;if(stats.hiddenSubscriberCount!==undefined&&typeof stats.hiddenSubscriberCount!=='boolean')throw Error('Batch subscriber policy unconfirmed');const count=finiteCount(stats.subscriberCount);subs.set(item.id,{count:stats.hiddenSubscriberCount===true?null:count,state:stats.hiddenSubscriberCount===true?'hidden':count===null?'unconfirmed':'available'});}}}
+ if(!basic&&channels.length){const data=await resource('channels',channels,key,check,signal);check();if(data!==null){const seenChannels=new Set<string>();for(const item of data){if(!object(item)||typeof item.id!=='string'||!channels.includes(item.id)||seenChannels.has(item.id)||!object(item.statistics))throw Error('Batch channel unconfirmed');seenChannels.add(item.id);const stats=item.statistics;if(stats.hiddenSubscriberCount!==undefined&&typeof stats.hiddenSubscriberCount!=='boolean')throw Error('Batch subscriber policy unconfirmed');const count=finiteCount(stats.subscriberCount);subs.set(item.id,{count:stats.hiddenSubscriberCount===true?null:count,state:stats.hiddenSubscriberCount===true?'hidden':count===null?'unconfirmed':'available'});}}}
  check();for(const video of videos){const sub=subs.get(video.channelId);if(sub){video.subscribers=sub.count;video.subscriberState=sub.state;}}
  return{videos,missingVideoIds:ids.filter(id=>!seen.has(id)),subscriberEnrichment:videos.every(v=>v.subscriberState!=='unconfirmed')?'available':'unconfirmed'};
 }

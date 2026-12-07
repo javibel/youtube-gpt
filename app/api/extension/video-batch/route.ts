@@ -1,3 +1,5 @@
+import { randomUUID } from 'node:crypto';
+import { extensionQuotaEnabled, withExtensionVideoQuota } from '@/lib/extension-free-quota';
 import { NextResponse } from 'next/server';
 import { authorizeExtensionBatch, checkExtensionBatch, runExtensionBatch, validBatchKey, extensionBatchMeta } from '@/lib/extension-video-batch-native-authorization';
 import { readBatchYoutube, readBatchInputBody } from '@/lib/extension-video-batch-youtube';
@@ -25,14 +27,17 @@ async function nativePOST(request: Request) {
     const ids=Object.freeze([...videoIds]) as readonly string[];
     const apiKey = process.env.YOUTUBE_API_KEY?.trim();
     if (!apiKey) return json({ code: 'batch_configuration_unavailable', operationKey: key }, 503);
-    const result = await run(() => runExtensionBatch(original, key, check, async ownCheck => {
-      ownCheck();
-      const result = await readBatchYoutube(ids, apiKey, capturedAt, ownCheck, transport.signal);
-      ownCheck(); return result;
-    }));
-    check();
     const meta=extensionBatchMeta(original);
-    const response = result===null ? json({code:'rate_limited',operationKey:key},429) : json({videos:result.videos,missingVideoIds:result.missingVideoIds,requestedVideoIds:ids,operationKey:key,expiresAt:Math.min(capturedAt+55_000,meta.expires),observedAt:new Date(capturedAt).toISOString(),mode:meta.mode,dataQuality:{source:'youtube-batch-response',freshness:'unconfirmed',velocity:'lifetime-average',subscriberEnrichment:result.subscriberEnrichment}});
+    const result = await run(() => runExtensionBatch(original, key, check, ownCheck => withExtensionVideoQuota(meta.userId, ids, capturedAt, ownCheck, async basic => {
+      ownCheck();
+      const result = await readBatchYoutube(ids, apiKey, capturedAt, ownCheck, transport.signal, basic);
+      ownCheck(); return result;
+    })));
+    check();
+    const quotaAware = request.headers.get('x-ytv-extension-quota') === '1';
+    const videos = result && !quotaAware && result.extensionQuota?.blocked ? [] : result?.videos;
+    const missing = result && !quotaAware && result.extensionQuota?.blocked ? ids : result?.missingVideoIds;
+    const response = result===null ? json({code:'rate_limited',operationKey:key},429) : json({videos,missingVideoIds:missing,requestedVideoIds:ids,operationKey:key,expiresAt:Math.min(capturedAt+55_000,meta.expires),observedAt:new Date(capturedAt).toISOString(),mode:meta.mode,...(meta.mode==='public' && extensionQuotaEnabled() ? { basicOnly:true } : {}),...(quotaAware && result.extensionQuota ? { extensionQuota: result.extensionQuota } : {}),dataQuality:{source:'youtube-batch-response',freshness:'unconfirmed',velocity:'lifetime-average',subscriberEnrichment:result.subscriberEnrichment}});
     check(); return response;
   } catch { return json({ code: 'batch_unconfirmed', operationKey: key }, 503); }
   finally { clearTimeout(timer); request.signal.removeEventListener('abort', retire); }
@@ -41,6 +46,11 @@ async function nativePOST(request: Request) {
 export async function POST(request: Request) {
   // Extensión publicada (v2.11.1) sin cabeceras nuevas → handler anterior. Ver lib/extension-legacy/detect.ts
   if (!request.headers.has('idempotency-key') && !request.headers.has('x-ytv-read-ref')) {
+    if (extensionQuotaEnabled()) {
+      const headers = new Headers(request.headers);
+      headers.set('idempotency-key', randomUUID());
+      return nativePOST(new Request(request, { headers }));
+    }
     const legacy = await import('@/lib/extension-legacy/video-batch');
     return legacy.POST(request as Parameters<typeof legacy.POST>[0]);
   }

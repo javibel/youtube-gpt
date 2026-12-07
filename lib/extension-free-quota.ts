@@ -1,0 +1,87 @@
+import type { Prisma } from '@prisma/client';
+import { prisma } from '@/lib/prisma';
+import { hasPaidAccess } from '@/lib/plans';
+import type { readBatchYoutube, BatchVideo } from '@/lib/extension-video-batch-youtube';
+
+export function extensionQuotaEnabled() {
+  return process.env.EXTENSION_FREE_QUOTA_ENABLED === '1' || process.env.EXTENSION_FREE_QUOTA_ENABLED === 'true';
+}
+
+const quotaDays = 6;
+function month(day: string) {
+  const utc = new Date(day + 'T00:00:00Z');
+  const next = new Date(Date.UTC(utc.getUTCFullYear(), utc.getUTCMonth() + 1, 1));
+  return { start: day.slice(0, 7) + '-01', next: next.toISOString().slice(0, 10) };
+}
+
+function status(used: number, foundToday: boolean, next: string, trialEligible: boolean) {
+  return { remainingDays: Math.max(0, quotaDays - used), blocked: used >= quotaDays && !foundToday,
+    resetsAt: next + 'T00:00:00.000Z', trialEligible };
+}
+const planFor = (db: Prisma.TransactionClient, userId: string) =>
+  db.subscription.findUnique({ where: { userId }, select: {
+    plan: true, status: true, stripeCustomerId: true, stripePriceId: true, currentPeriodEnd: true,
+  } });
+const unlimited = (sub: Awaited<ReturnType<typeof planFor>>) =>
+  !!sub && (sub.plan === 'pro' || sub.plan === 'business') && hasPaidAccess(sub);
+
+export async function dailyIdeasExtensionQuota(userId: string, day: string, hasToday = false) {
+  if (!extensionQuotaEnabled()) return undefined;
+  const sub = await planFor(prisma, userId);
+  if (unlimited(sub)) return undefined;
+  const { start, next } = month(day);
+  // DailyIdea already has a unique account/day key. Only saved results count.
+  const used = await prisma.dailyIdea.count({ where: { userId, date: { gte: start, lt: next } } });
+  return status(used, hasToday, next, !sub?.stripePriceId);
+}
+
+type VideoResult = Awaited<ReturnType<typeof readBatchYoutube>>;
+type ReturnedVideo = BatchVideo & { observedAt?: string };
+type VideoOutput = Omit<VideoResult, 'videos'> & { videos: ReturnedVideo[]; extensionQuota?: ReturnType<typeof status> };
+
+export async function withExtensionVideoQuota(userId: string | undefined, ids: readonly string[], capturedAt: number,
+  check: () => void, load: (basic: boolean) => Promise<VideoResult>): Promise<VideoOutput> {
+  if (!extensionQuotaEnabled()) return load(false);
+  if (!userId) return load(true);
+  const day = new Date(capturedAt).toISOString().slice(0, 10), { start, next } = month(day);
+  return prisma.$transaction(async tx => {
+    check();
+    const [owner] = await tx.$queryRawUnsafe<Array<{ id: string }>>('SELECT id FROM users WHERE id=$1 FOR UPDATE', userId);
+    check();
+    if (owner?.id !== userId) throw Error('Batch quota unavailable');
+    const sub = await planFor(tx, userId);
+    check();
+    if (unlimited(sub)) return load(false);
+
+    const days = await tx.extensionVideoQuotaDay.findMany({
+      where: { userId, day: { gte: start, lt: next } }, select: { day: true },
+    });
+    check();
+    const today = days.some(row => row.day === day);
+    const quota = status(days.length, today, next, !sub?.stripePriceId);
+    if (quota.blocked) {
+      const snapshots = await tx.extensionVideoSnapshot.findMany({ where: { userId, videoId: { in: [...ids] } } });
+      check();
+      const videos = snapshots.map(row => ({ ...(row.result as unknown as BatchVideo), observedAt: row.observedAt.toISOString() }));
+      return {
+        videos, missingVideoIds: ids.filter(id => !videos.some(video => video.videoId === id)),
+        subscriberEnrichment: videos.every(video => video.subscriberState !== 'unconfirmed') ? 'available' : 'unconfirmed',
+        extensionQuota: quota,
+      };
+    }
+
+    const result = await load(false);
+    check();
+    if (result.videos.length === 0) return { ...result, extensionQuota: quota };
+    if (!today) await tx.extensionVideoQuotaDay.create({ data: { userId, day } });
+    const observedAt = new Date(capturedAt);
+    for (const video of result.videos) {
+      check();
+      const values = { observedAt, result: video };
+      await tx.extensionVideoSnapshot.upsert({ where: { userId_videoId: { userId, videoId: video.videoId } },
+        create: { userId, videoId: video.videoId, ...values }, update: values });
+    }
+    check();
+    return { ...result, extensionQuota: status(days.length + (today ? 0 : 1), true, next, !sub?.stripePriceId) };
+  }, { maxWait: 5_000, timeout: 50_000 });
+}
