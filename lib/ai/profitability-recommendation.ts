@@ -10,6 +10,14 @@ const count = (value: unknown): value is number => typeof value === 'number' && 
 const positive = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value) && value > 0;
 const since = Date.parse('2026-11-10T23:00:00Z');
 const day = 86400000;
+const minSavingsPercent = 20;
+const verdictLabels = {
+  recommend: 'Recomendado',
+  'insufficient-evidence': 'Sin evidencia',
+  'objective-regression': 'Empeora una comprobación objetiva',
+  'judge-regression': 'Baja la calidad según el juez',
+  'insufficient-savings': 'Ahorro inferior al umbral',
+} as const;
 
 export function currentModel(config: Configuration, task: BenchmarkTask): ModelSelection | undefined {
   return config.exceptions.find(ex => ex.scope === 'task' && ex.id === task)?.selection
@@ -60,7 +68,8 @@ export function recommendationThresholds(env: { minSavings?: string; judgeTolera
     if (!value.trim() || !Number.isFinite(number) || number < 0 || number > 100) throw Error('Invalid profitability threshold');
     return number;
   };
-  return { minSavings: threshold(env.minSavings, 20), judgeTolerance: threshold(env.judgeTolerance, 0) };
+  return { minSavings: Math.max(minSavingsPercent, threshold(env.minSavings, minSavingsPercent)),
+    judgeTolerance: threshold(env.judgeTolerance, 0) };
 }
 
 export function recommendProfitability(report: BenchmarkReport, history: ReturnType<typeof historicalCost>,
@@ -71,29 +80,43 @@ export function recommendProfitability(report: BenchmarkReport, history: ReturnT
     ) ? rows.reduce((sum, item) => sum + item.costMicros!, 0) : null;
   const currentCost = measuredCost(baseline?.cases);
   const comparisons = report.results.filter(result => !sameModel(result.selection, report.active)).map(candidate => {
-    const paired = baseline?.cases.map(current => ({ current, next: candidate.cases.find(row => row.fixture === current.fixture) }));
-    const pairedAll = !!paired?.length && paired.length === candidate.cases.length && paired.every(pair => !!pair.next);
-    const objectiveRegression = !pairedAll || paired!.some(({ current, next }) =>
-      Object.entries(current.checks).some(([name, passed]) => passed && !next!.checks[name as keyof typeof current.checks]));
+    const byFixture = new Map(candidate.cases.map(row => [row.fixture, row]));
+    const paired = baseline?.cases.flatMap(current => {
+      const next = byFixture.get(current.fixture);
+      return next ? [{ current, next }] : [];
+    }) ?? [];
+    const pairedAll = paired.length > 0 && paired.length === baseline?.cases.length && paired.length === candidate.cases.length
+      && new Set(paired.map(({ current }) => current.fixture)).size === paired.length;
+    const objectiveRegression = paired.some(({ current, next }) =>
+      Object.entries(current.checks).some(([name, passed]) => passed && !next.checks[name as keyof typeof current.checks]));
     const sameProvider = candidate.selection.providerId === report.active.providerId;
-    const qualityDelta = pairedAll && paired!.every(({ current, next }) => current.score !== null && next!.score !== null
-      && (!sameProvider || (current.judge?.selection.providerId !== report.active.providerId
-        && sameModel(current.judge?.selection, next!.judge?.selection))))
-      ? paired!.reduce((sum, { current, next }) => sum + next!.score! - current.score!, 0) / paired!.length : null;
+    const unscored = paired.flatMap(({ current, next }) => [current, next].filter(row => !Number.isFinite(row.score)));
+    const comparableJudges = !sameProvider || paired.every(({ current, next }) =>
+      current.judge?.selection.providerId !== report.active.providerId && sameModel(current.judge?.selection, next.judge?.selection));
+    const qualityDelta = pairedAll && unscored.length === 0 && comparableJudges
+      ? paired.reduce((sum, { current, next }) => sum + next.score! - current.score!, 0) / paired.length : null;
     const cost = measuredCost(candidate.cases);
     const savingsPercent = pairedAll && currentCost !== null && currentCost > 0 && cost !== null
       ? 100 * (currentCost - cost) / currentCost : null;
     const monthlySavingsMicros = savingsPercent !== null && history ? history.monthlyMicros * savingsPercent / 100 : null;
-    const verdict = report.stopReason || !pairedAll || monthlySavingsMicros === null || savingsPercent === null
-      ? 'insufficient-evidence' : objectiveRegression ? 'objective-regression'
-        : qualityDelta === null ? 'insufficient-evidence'
-          : qualityDelta < -thresholds.judgeTolerance ? 'judge-regression'
-          : savingsPercent < thresholds.minSavings ? 'insufficient-savings' : 'recommend';
-    // Keep positive savings even when a quality gate disqualifies the candidate.
-    return { selection: candidate.selection, objectiveRegression, qualityDelta, savingsPercent, monthlySavingsMicros, verdict };
+    const missingScores = [...new Set(unscored.map(row => row.judgeStatus ?? 'sin nota'))];
+    const evidenceReason = !pairedAll ? 'Faltan casos comparables.'
+      : savingsPercent === null ? 'Faltan costes medidos de generación.' + (report.stopReason ? ' Parada: ' + report.stopReason + '.' : '')
+      : unscored.length ? 'Faltan notas del juez (' + missingScores.join(', ') + ').'
+      : !comparableJudges ? 'Las notas requieren el mismo juez externo para ambos modelos.'
+      : null;
+    const verdict = !pairedAll || savingsPercent === null ? 'insufficient-evidence'
+      : objectiveRegression ? 'objective-regression'
+      : qualityDelta === null ? 'insufficient-evidence'
+      : qualityDelta < -thresholds.judgeTolerance ? 'judge-regression'
+      : savingsPercent < thresholds.minSavings ? 'insufficient-savings' : 'recommend';
+    const reason = verdict === 'insufficient-evidence' ? evidenceReason : null;
+    return { selection: candidate.selection, objectiveRegression, qualityDelta, savingsPercent, monthlySavingsMicros,
+      verdict, verdictLabel: verdictLabels[verdict], reason };
   }).sort((a, b) => Number(b.verdict === 'recommend') - Number(a.verdict === 'recommend')
     || (b.savingsPercent ?? -Infinity) - (a.savingsPercent ?? -Infinity)
     || (b.qualityDelta ?? -Infinity) - (a.qualityDelta ?? -Infinity)
     || a.selection.model.localeCompare(b.selection.model));
-  return { task: report.task, revision: report.revision, current: report.active, history, thresholds, best: comparisons[0] ?? null, comparisons };
+  const best = comparisons.find(item => item.verdict === 'recommend') ?? null;
+  return { task: report.task, revision: report.revision, current: report.active, history, thresholds, best, comparisons };
 }

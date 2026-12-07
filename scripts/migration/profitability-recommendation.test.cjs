@@ -1,6 +1,10 @@
 'use strict';
 const assert = require('node:assert/strict');
 const test = require('node:test');
+const fs = require('node:fs');
+const vm = require('node:vm');
+const ts = require('typescript');
+const { renderToStaticMarkup } = require('react-dom/server');
 const { load } = require('./route-harness.cjs');
 const policy = require('../../lib/ai/benchmark-policy.cjs');
 const release = require('../../lib/ai/ytubviral-native-release.json');
@@ -31,38 +35,79 @@ const report = (rows = [row(80)]) => ({ task, active, revision: config.revision,
     ...rows.map((entry, index) => ({ selection: index ? highModel : alternative, cases: [entry] }))] });
 const history = historicalCost(costReport, task, active, now);
 const thresholds = recommendationThresholds({});
+const haiku55 = { providerId: active.providerId, model: 'claude-haiku-5-5' };
+
+function secondPilot(firstScore = 110) {
+  const makeCases = (scores, cost, judge, judgeStatus) => scores.map((score, index) => row(cost, {
+    fixture: 'synthetic-v2-' + index, score, judge: { selection: judge }, judgeStatus,
+  }));
+  // The pilot supplied its total cost, but no per-model generation costs.
+  return { ...report(), fixtureVersion: 'synthetic-v2', confirmedCostMicros: 18600, results: [
+    { selection: active, cases: makeCases([83.33, 55.56, 60, 90, 33.33, 85.71], 1000, alternative, 'scored') },
+    { selection: haiku55, cases: makeCases([firstScore, 60, 77.78, 90, 50, 100], 600, alternative, 'scored') },
+    { selection: alternative, cases: makeCases(Array(6).fill(null), 300, active, 'incomplete') },
+  ] };
+}
 
 test('settled unit cost times 30-day volume, calibrated saving and inclusive thresholds', () => {
   assert.equal(history.monthlyMicros, 15000000);
   assert.equal(recommendProfitability(report(), history, thresholds).best.verdict, 'recommend');
   assert.equal(recommendProfitability(report(), history, thresholds).best.monthlySavingsMicros, 3000000);
-  assert.equal(recommendProfitability(report([row(81)]), history, thresholds).best.verdict, 'insufficient-savings');
-  assert.equal(recommendProfitability(report([row(80, { score: 99 })]), history, thresholds).best.verdict, 'judge-regression');
-  assert.equal(recommendProfitability(report([row(81, { score: 99 })]), history,
-    recommendationThresholds({ minSavings: '19', judgeTolerance: '1' })).best.verdict, 'recommend');
+  assert.equal(recommendProfitability(report([row(81)]), history, thresholds).comparisons[0].verdict, 'insufficient-savings');
+  assert.equal(recommendProfitability(report([row(80, { score: 99 })]), history, thresholds).comparisons[0].verdict, 'judge-regression');
+  assert.equal(recommendProfitability(report([row(80, { score: 99 })]), history,
+    recommendationThresholds({ minSavings: '20', judgeTolerance: '1' })).best.verdict, 'recommend');
+  assert.equal(recommendationThresholds({ minSavings: '19' }).minSavings, 20);
   assert.throws(() => recommendationThresholds({ minSavings: '-1' }));
 });
 test('same-provider comparisons require the identical external judge on both sides', () => {
   const selection = { providerId: active.providerId, model: 'claude-haiku-5-5' };
   const sample = report();
   sample.results[1].selection = selection;
-  assert.equal(recommendProfitability(sample, history, thresholds).best.verdict, 'insufficient-evidence');
+  assert.equal(recommendProfitability(sample, history, thresholds).comparisons[0].verdict, 'insufficient-evidence');
   sample.results[0].cases[0].judge = { selection: alternative };
   sample.results[1].cases[0].judge = { selection: highModel };
-  assert.equal(recommendProfitability(sample, history, thresholds).best.verdict, 'insufficient-evidence');
+  assert.equal(recommendProfitability(sample, history, thresholds).comparisons[0].verdict, 'insufficient-evidence');
   sample.results[1].cases[0].judge = { selection: alternative };
   assert.equal(recommendProfitability(sample, history, thresholds).best.verdict, 'recommend');
 });
-test('objective regression cannot win and unknown history, pricing or judge abstains', () => {
+test('objective regression cannot win and missing pricing or judge abstains independently of monthly projection', () => {
   const cheaperBad = row(10, { score: null, checks: { ...checks, language: false } });
   const result = recommendProfitability(report([cheaperBad, row(80)]), history, thresholds);
   assert.equal(result.best.selection.model, highModel.model);
   assert.equal(result.comparisons[1].verdict, 'objective-regression');
-  assert.equal(recommendProfitability(report([row(80, { score: null })]), history, thresholds).best.verdict, 'insufficient-evidence');
-  assert.equal(recommendProfitability(report([row(80, { estimated: true })]), history, thresholds).best.verdict, 'insufficient-evidence');
-  assert.equal(recommendProfitability(report(), null, thresholds).best.verdict, 'insufficient-evidence');
+  for (const sample of [report([row(80, { score: null })]), report([row(80, { estimated: true })])]) {
+    const decision = recommendProfitability(sample, history, thresholds);
+    assert.equal(decision.best, null);
+    assert.equal(decision.comparisons[0].verdict, 'insufficient-evidence');
+    assert(decision.comparisons[0].reason);
+  }
+  const withoutHistory = recommendProfitability(report(), null, thresholds);
+  assert.equal(withoutHistory.best.verdict, 'recommend');
+  assert.equal(withoutHistory.best.monthlySavingsMicros, null);
+  const chooseCheapest = recommendProfitability(report([row(75), row(70, { score: 98 })]), history,
+    recommendationThresholds({ judgeTolerance: '2' }));
+  assert.equal(chooseCheapest.best.selection.model, highModel.model);
   assert.equal(historicalCost(costReport, task, alternative, now), null);
   assert.equal(historicalCost(costReport, task, active, now + 15 * 86400000), null);
+});
+test('the 7 December pilot recommends Haiku 5.5 and explains the cheaper unscored Luna', () => {
+  for (const firstScore of [110, 91.67, 100]) {
+    const decision = recommendProfitability(secondPilot(firstScore), history, thresholds);
+    assert.equal(decision.best.selection.model, haiku55.model);
+    assert.equal(decision.best.verdict, 'recommend');
+    assert.equal(decision.best.savingsPercent, 40);
+    const luna = decision.comparisons.find(item => item.selection.model === alternative.model);
+    assert.equal(luna.savingsPercent, 70);
+    assert.equal(luna.verdict, 'insufficient-evidence');
+    assert.match(luna.reason, /incomplete/);
+  }
+  const partial = secondPilot();
+  partial.stopReason = 'ceiling';
+  partial.results[2].cases[5] = row(null, { fixture: 'synthetic-v2-5', status: 'not-run', score: null });
+  const decision = recommendProfitability(partial, history, thresholds);
+  assert.equal(decision.best.selection.model, haiku55.model);
+  assert.match(decision.comparisons[1].reason, /ceiling/);
 });
 test('proposal validates the exact catalog model and includes only advisory parameters', () => {
   const parsed = readProposal({ task, provider: highModel.providerId, model: highModel.model, revision: config.revision });
@@ -96,7 +141,7 @@ test('panel preselects exact model, sends existing preview, then explicitly acti
   h.unmount();
 });
 
-function route({ enabled = true, admin = true, owner = 'owner@fixture.invalid', stale = false } = {}) {
+function route({ enabled = true, admin = true, owner = 'owner@fixture.invalid', stale = false, sample = report() } = {}) {
   const calls = [];
   let reads = 0;
   const handler = load('app/api/admin/ai-profitability/route.ts', {
@@ -106,7 +151,7 @@ function route({ enabled = true, admin = true, owner = 'owner@fixture.invalid', 
     '@/lib/ai/task-runtime': { getMessagesTask: async () => assert.fail('Unsimulated provider call') },
     '@/lib/ai/benchmark-policy.cjs': policy,
     '@/lib/ai/profitability-benchmark': { runProfitabilityBenchmark: async input => {
-      calls.push(input); return report();
+      calls.push(input); return sample;
     } },
     '@/lib/ai/profitability-recommendation': {
       ...recommendation,
@@ -132,6 +177,26 @@ test('manual route is off by default, denies foreign origin, missing admin and u
   ]) {
     assert.equal((await instance.invoke(origin, changes)).status, status);
     assert.equal(instance.calls.length, 0);
+  }
+});
+
+test('the panel and both email formats list all pilot candidates and their verdicts', async () => {
+  const h = route({ sample: secondPilot(91.67) });
+  const data = await (await h.invoke(undefined, { selections: [haiku55, alternative] })).json();
+  assert.equal(new URL(data.proposal).searchParams.get('model'), haiku55.model);
+  const file = 'app/admin/ai-configuration/profitability-panel.tsx';
+  const entry = { exports: {} };
+  vm.runInNewContext(ts.transpileModule(fs.readFileSync(file, 'utf8'), { fileName: file, compilerOptions: {
+    jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020,
+  } }).outputText, { exports: entry.exports, require(id) {
+    if (id === 'react') return { useState: initial => [initial === null ? data : initial, () => {}], useRef: current => ({ current }) };
+    assert.equal(id, 'react/jsx-runtime');
+    return require(id);
+  } });
+  const panel = renderToStaticMarkup(entry.exports.default({ tasks: [{ task, models: [haiku55, alternative] }] }));
+  for (const view of [panel, h.calls[1].text, h.calls[1].html]) {
+    assert.match(view, /claude-haiku-5-5[^\n]*Recomendado/);
+    assert.match(view, /gpt-6-luna[^\n]*Sin evidencia[^\n]*incomplete/);
   }
 });
 test('summary goes solely to configured owner and stale head withholds link and mail', async () => {

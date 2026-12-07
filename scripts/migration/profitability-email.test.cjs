@@ -36,7 +36,7 @@ function harness({ owner = 'owner@example.invalid', transport = 'synthetic-only'
     '@/lib/ai/benchmark-policy.cjs': policy,
     '@/lib/ai/profitability-benchmark': { runProfitabilityBenchmark: async () => ({ confirmedCostMicros: 10 }) },
     '@/lib/ai/profitability-recommendation': {
-      currentModel: () => active, historicalCost: () => null, recommendProfitability: () => ({}), recommendationThresholds: () => ({}),
+      currentModel: () => active, historicalCost: () => null, recommendProfitability: () => ({ comparisons: [] }), recommendationThresholds: () => ({}),
     },
     '@/lib/send-email': mail,
   }, { process: { env }, AbortSignal: signalOverride });

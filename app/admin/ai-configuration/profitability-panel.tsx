@@ -8,12 +8,6 @@ type Result = { benchmark: BenchmarkReport; recommendation: Recommendation; fres
 const usd = (micros: number | null | undefined) => micros == null ? 'Sin datos'
   : (micros / 1000000).toLocaleString('es-ES', { style: 'currency', currency: 'USD', maximumFractionDigits: 4 });
 const number = (value: number | null | undefined) => value == null ? 'Sin datos' : value.toFixed(2);
-const verdicts: Record<string, string> = {
-  recommend: 'Recomendar cambio', 'insufficient-evidence': 'Evidencia insuficiente',
-  'objective-regression': 'Empeora una comprobación objetiva', 'judge-regression': 'Baja la calidad según el juez',
-  'insufficient-savings': 'Ahorro inferior al umbral',
-};
-
 const emailErrors: Record<string, string> = {
   'missing-owner': 'Falta configurar el destinatario del resumen.',
   'missing-mail-configuration': 'El transporte de correo carece de configuración.',
@@ -96,10 +90,26 @@ export default function ProfitabilityPanel({ tasks }: { tasks: { task: Benchmark
     </form>
     {error && <p role="alert">{error}</p>}
     {result && <div className="space-y-3" role="status">
-      <p>Modelo actual: {result.recommendation.current.model}. Mejor candidato: {result.recommendation.best?.selection.model ?? 'Sin datos'}.</p>
-      <p>Calidad: {number(result.recommendation.best?.qualityDelta)} puntos. Gasto mensual estimado: {usd(result.recommendation.history?.monthlyMicros)}.
-        {' '}Ahorro mensual: {usd(result.recommendation.best?.monthlySavingsMicros)} ({number(result.recommendation.best?.savingsPercent)} %).</p>
-      <p>{verdicts[result.recommendation.best?.verdict ?? 'insufficient-evidence']}. Gasto confirmado del banco: {usd(result.benchmark.confirmedCostMicros)}.</p>
+      <p>Modelo actual: {result.recommendation.current.model}. Mejor candidato: {result.recommendation.best?.selection.model ?? 'Ninguno recomendado'}.</p>
+      <p>Gasto mensual actual estimado: {usd(result.recommendation.history?.monthlyMicros)}.
+        {' '}Gasto confirmado del banco: {usd(result.benchmark.confirmedCostMicros)}.</p>
+      <div className="overflow-x-auto">
+        <table className="w-full text-left text-sm">
+          <thead><tr>
+            <th scope="col">Candidato</th><th scope="col">Veredicto</th><th scope="col">Diferencia de calidad</th>
+            <th scope="col">Ahorro medido</th><th scope="col">Ahorro mensual estimado</th>
+          </tr></thead>
+          <tbody>{result.recommendation.comparisons.map(item => (
+            <tr key={item.selection.providerId + '/' + item.selection.model}>
+              <th scope="row">{item.selection.providerId} · {item.selection.model}</th>
+              <td>{item.verdictLabel}{item.reason && <p>{item.reason}</p>}</td>
+              <td>{item.qualityDelta === null ? 'Sin datos' : number(item.qualityDelta) + ' puntos'}</td>
+              <td>{item.savingsPercent === null ? 'Sin datos' : number(item.savingsPercent) + ' %'}</td>
+              <td>{usd(item.monthlySavingsMicros)}</td>
+            </tr>
+          ))}</tbody>
+        </table>
+      </div>
       {!result.fresh && <p>El informe ya no coincide con la revisión o la ejecución ha expirado.</p>}
       {result.proposal && <a className="underline" href={result.proposal}>Revisar el modelo propuesto</a>}
       <p role="status">{profitabilityEmailMessage(result.email, result.emailReason)}</p>

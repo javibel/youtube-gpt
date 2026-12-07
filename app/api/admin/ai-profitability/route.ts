@@ -83,12 +83,16 @@ export async function POST(request: Request) {
       const lines = [
         `Tarea: ${task}`,
         `Actual: ${active!.providerId} / ${active!.model}`,
-        `Mejor candidato: ${best ? best.selection.providerId + ' / ' + best.selection.model : 'sin datos'}`,
-        `Diferencia de calidad: ${fixed(best?.qualityDelta)} puntos calibrados`,
+        `Mejor candidato: ${best ? best.selection.providerId + ' / ' + best.selection.model : 'ninguno recomendado'}`,
         `Gasto mensual actual estimado: ${usd(history?.monthlyMicros)}`,
-        `Ahorro mensual estimado: ${usd(best?.monthlySavingsMicros)} (${fixed(best?.savingsPercent)} %)`,
-        `Veredicto: ${best?.verdict ?? 'insufficient-evidence'}`,
         `Gasto del banco confirmado: ${usd(benchmark.confirmedCostMicros)}`,
+        ...recommendation.comparisons.map(item => [
+          `${item.selection.providerId} / ${item.selection.model} · ${item.verdictLabel}.`,
+          item.reason,
+          `Diferencia de calidad: ${item.qualityDelta === null ? 'sin datos' : fixed(item.qualityDelta) + ' puntos'}.`,
+          `Ahorro medido: ${item.savingsPercent === null ? 'sin datos' : fixed(item.savingsPercent) + ' %'}.`,
+          `Ahorro mensual estimado: ${usd(item.monthlySavingsMicros)}.`,
+        ].filter(Boolean).join(' ')),
       ];
       const url = proposal ?? new URL('/admin/ai-configuration', origin).href;
       const original = prepareDomainEmailOriginal({ to: owner, subject: 'YTubViral | Rentabilidad de ' + task,
