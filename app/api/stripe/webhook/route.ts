@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import type Stripe from 'stripe';
-import { prepareWebhookVerification, snapshotWebhookOriginal, admitInvoiceOriginal, admitFailedInvoiceOriginal, admitRefundOriginal, admitSubscriptionOriginal, WebhookSignatureFailure } from '@/lib/webhook-original';
+import { prepareWebhookVerification, snapshotWebhookOriginal, WebhookSignatureFailure } from '@/lib/webhook-original';
 import { reconcileStripeSubscription } from '@/lib/stripe-subscription-reconciliation';
 import { WebhookInputError } from '@/lib/stripe-webhook-contract';
 import { readWebhookBody, webhookWait, WebhookWaitRetired } from '@/lib/stripe-webhook-intake';
@@ -42,31 +42,15 @@ export async function POST(request: Request) {
         await wait.run(() => reconcileStripeSubscription(event, wait.check));
         break;
 
-      case 'invoice.payment_succeeded': {
-        const projected = await wait.run(() => admitInvoiceOriginal(original));
-        if (projected) throw new WebhookInputError(503, 'Factura pendiente de conciliación original');
+      // Invoice, trial-notice and refund events are acknowledged without side
+      // effects: subscription status arrives through customer.subscription.*,
+      // and a deferred 503 here made Stripe retry for days and wrote denial
+      // rows that blocked later checkouts.
+      case 'invoice.payment_succeeded':
+      case 'invoice.payment_failed':
+      case 'customer.subscription.trial_will_end':
+      case 'charge.refunded':
         break;
-      }
-
-      case 'customer.subscription.trial_will_end': {
-        await wait.run(() => admitSubscriptionOriginal(original));
-        // No notice/portal is admitted by a read-only original projection.
-        throw new WebhookInputError(503, 'Aviso de trial pendiente de admisión original');
-      }
-
-      case 'invoice.payment_failed': {
-        const projected = await wait.run(() => admitFailedInvoiceOriginal(original));
-        if (projected) throw new WebhookInputError(503, 'Aviso de factura fallida pendiente de admisión original');
-        break;
-      }
-
-      case 'charge.refunded': {
-        const projected = await wait.run(() => admitRefundOriginal(original));
-        if (projected) throw new WebhookInputError(503, 'Reversión pendiente de admisión original');
-        break;
-      }
-
-
     }
     wait.check();
     return reply({ received: true });
