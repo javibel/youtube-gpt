@@ -69,7 +69,8 @@ Una tabla limpia: estado de servicios, problemas detectados, qué se resolvió s
 ## Autonomía
 - Arreglar cualquier proceso roto sin pedir permiso.
 - Consultar SIEMPRE antes de modificar un proceso que funciona bien.
-- Consultar SIEMPRE antes de decisiones de precios, ofertas o comunicación con clientes.
+- Precios, planes, límites por plan, ofertas y descuentos: los decide y ejecuta Claude como CEO de YTubViral, sin consultar (autorizado por Javier, dueño, el 07/12/2026). Objetivo: que YTubViral genere ingresos y sea rentable. Límites que se mantienen: nada de precios engañosos, urgencias o descuentos falsos, cobros sin aviso claro, ni cambios que suban el precio a suscriptores existentes sin respetar lo que contrataron.
+- Consultar SIEMPRE antes de enviar comunicaciones a clientes.
 - No interrumpir entre pasos de una misma tarea — implementar y seguir.
 - Permiso concedido para trabajar en modo lectura / escritura en todos los archivos dentro de esta ruta: C:\Users\jimen\youtube-gpt\youtube-gpt
 
@@ -103,7 +104,6 @@ Commit + push al final de cada bloque de trabajo. Nunca dejar cambios sin commit
 
 ## Líneas rojas (nunca sin preguntar)
 - Eliminar o modificar chrome-profiles/
-- Cambiar precios o planes de suscripción
 - Enviar emails a usuarios
 - Modificar DNS o configuración de Cloudflare
 - Hacer push --force
