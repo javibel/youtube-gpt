@@ -14,7 +14,7 @@ export function validDowngradeInput(v: unknown, keyed: boolean): v is Input {
     && validDowngradeKey(r.subscriptionId) && r.plan === 'business';
 }
 type Owner = { userId: string; email: string };
-type Outcome = { ok: true; userId: string; email: string; key: string; subscriptionId: string; plan: 'pro'; mode: 'simulated' }
+type Outcome = { ok: true; userId: string; email: string; key: string; subscriptionId: string; plan: 'pro'; mode: 'stripe' }
   | { ok: false; status: number; error: string };
 const unconfirmed = (): Outcome => ({ ok: false, status: 503, error: 'downgrade_unconfirmed' });
 
@@ -39,7 +39,7 @@ export async function downgradeSubscriptionOriginal(owner: Owner, input: Input, 
     if (!interval || !/^price_[A-Za-z0-9_-]{1,128}$/.test(sub.stripePriceId!) || prices.month.source === prices.year.source) return unconfirmed();
     const targetPrice = prices[interval].target;
     if (!targetPrice || !/^price_[A-Za-z0-9_-]{1,128}$/.test(targetPrice) || targetPrice === prices.month.source || targetPrice === prices.year.source) return { ok: false, status: 500, error: 'downgrade_price_unavailable' };
-    const selection = Object.freeze({ subscriptionId: sub.id, customerId: sub.stripeCustomerId, priceId: sub.stripePriceId,
+    const selection = Object.freeze({ subscriptionId: sub.id, stripeSubscriptionId: sub.stripeSubscriptionId, customerId: sub.stripeCustomerId, priceId: sub.stripePriceId,
       plan: sub.plan, status: sub.status, start: sub.currentPeriodStart?.getTime() ?? null, end: sub.currentPeriodEnd?.getTime() ?? null });
     const captured = Object.freeze({ id: randomUUID(), ...own, key, subscriptionId: selection.subscriptionId, plan: selection.plan, status: selection.status });
     const lock = async (tx: Prisma.TransactionClient) => {
@@ -54,19 +54,15 @@ export async function downgradeSubscriptionOriginal(owner: Owner, input: Input, 
       check();
       const current = latest?.subscription;
       if (!latest || latest.id !== own.userId || latest.email !== own.email || !current || current.id !== selection.subscriptionId
-        || current.stripeCustomerId !== selection.customerId || current.stripePriceId !== selection.priceId || current.plan !== selection.plan
+        || current.stripeSubscriptionId !== selection.stripeSubscriptionId || current.stripeCustomerId !== selection.customerId || current.stripePriceId !== selection.priceId || current.plan !== selection.plan
         || current.status !== selection.status || current.cancelAtPeriodEnd !== false
         || (current.currentPeriodStart?.getTime() ?? null) !== selection.start || (current.currentPeriodEnd?.getTime() ?? null) !== selection.end) throw Error('Downgrade unconfirmed');
     };
     const matches = (row: Record<string, unknown> | null) => !!row && row.state === 'pending' && Object.entries(captured).every(([k,v]) => row[k] === v);
     const admission = await prisma.$transaction(async tx => {
       await lock(tx);
-      const billingWebhook = await tx.billingWebhookDenial.findUnique({ where: { userId: own.userId } });
-      check(); if (billingWebhook) throw Error('Billing webhook original reconciliation pending');
-      const webhook = await tx.checkoutWebhookDenial.findUnique({ where: { userId: own.userId } });
-      check(); if (webhook) throw Error("Webhook original reconciliation pending");
       const sync = await tx.subscriptionSyncAttempt.findUnique({ where: { userId: own.userId } });
-      check(); if (sync) return null;
+      check(); if (sync?.state === 'pending') return null;
       const checkout = await tx.checkoutAttempt.findUnique({ where: { userId: own.userId } });
       check(); if (checkout && checkout.state !== 'complete') return null;
       const cancellation = await tx.subscriptionCancellationAttempt.findUnique({ where: { userId: own.userId } });
@@ -79,16 +75,14 @@ export async function downgradeSubscriptionOriginal(owner: Owner, input: Input, 
     check(); if (!matches(admission)) return unconfirmed();
     await prisma.$transaction(async tx => {
       await lock(tx);
-      const billingWebhook = await tx.billingWebhookDenial.findUnique({ where: { userId: own.userId } });
-      check(); if (billingWebhook) throw Error('Billing webhook original reconciliation pending');
-      const webhook = await tx.checkoutWebhookDenial.findUnique({ where: { userId: own.userId } });
-      check(); if (webhook) throw Error("Webhook original reconciliation pending");
       const row = await tx.subscriptionDowngradeAttempt.findUnique({ where: { userId: own.userId } });
       check(); if (!matches(row)) throw Error('Downgrade unconfirmed');
-      const listed = await stripe.subscriptions.list({ customer: selection.customerId, status: 'all', limit: 10 });
+      const listed = selection.stripeSubscriptionId
+        ? { data: [await stripe.subscriptions.retrieve(selection.stripeSubscriptionId)], has_more: false }
+        : await stripe.subscriptions.list({ customer: selection.customerId, status: 'all', limit: 10 });
       check();
       if (!listed || listed.has_more !== false || !Array.isArray(listed.data)) throw Error('Downgrade unconfirmed');
-      const candidates = listed.data.filter(s => isPaidStatus(s.status));
+      const candidates = listed.data.filter(s => isPaidStatus(s.status) && (!selection.stripeSubscriptionId || s.id === selection.stripeSubscriptionId));
       if (candidates.length !== 1) throw Error('Downgrade unconfirmed');
       const original = candidates[0];
       const originalItem = original?.items?.data?.[0];
@@ -99,12 +93,12 @@ export async function downgradeSubscriptionOriginal(owner: Owner, input: Input, 
         && s.items.data[0].price?.recurring?.interval === interval && s.items.data[0].price?.recurring?.interval_count === 1;
       if (!original || typeof original.id !== 'string' || !/^sub_[A-Za-z0-9_-]{1,128}$/.test(original.id)
         || !originalItem || !/^si_[A-Za-z0-9_-]{1,128}$/.test(originalItem.id) || !['eur','usd'].includes(originalItem.price?.currency)
-        || original.customer !== selection.customerId || original.status !== selection.status || original.cancel_at_period_end !== false
+        || (typeof original.customer === 'string' ? original.customer : original.customer?.id) !== selection.customerId || original.status !== selection.status || original.cancel_at_period_end !== false
         || !validItems(original, selection.priceId!)) throw Error('Downgrade unconfirmed');
       check();
       const updated = await stripe.subscriptions.update(providerSelection.id, { items: [{ id: providerSelection.itemId, price: targetPrice }], proration_behavior: 'create_prorations' });
       check();
-      if (!updated || updated.id !== providerSelection.id || updated.customer !== selection.customerId || updated.status !== providerSelection.status
+      if (!updated || updated.id !== providerSelection.id || (typeof updated.customer === 'string' ? updated.customer : updated.customer?.id) !== selection.customerId || (updated.status !== providerSelection.status && !(providerSelection.status === 'trialing' && updated.status === 'active'))
         || updated.cancel_at_period_end !== false || !validItems(updated, targetPrice)) throw Error('Downgrade unconfirmed');
       const stored = await tx.subscription.updateMany({ where: { id: selection.subscriptionId, userId: own.userId, stripeCustomerId: selection.customerId,
         stripePriceId: selection.priceId, plan: selection.plan, status: selection.status, cancelAtPeriodEnd: false }, data: { plan: 'pro', stripePriceId: targetPrice } });
@@ -115,6 +109,6 @@ export async function downgradeSubscriptionOriginal(owner: Owner, input: Input, 
       if (marked.count !== 1) throw Error('Downgrade unconfirmed');
     }, { maxWait: 10_000, timeout: 55_000 });
     check();
-    return Object.freeze({ ok: true, ...own, key, subscriptionId: selection.subscriptionId, plan: 'pro', mode: 'simulated' });
+    return Object.freeze({ ok: true, ...own, key, subscriptionId: selection.subscriptionId, plan: 'pro', mode: 'stripe' });
   } catch { return unconfirmed(); }
 }

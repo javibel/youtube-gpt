@@ -14,7 +14,7 @@ export function validCancellationInput(v: unknown, keyed: boolean): v is Input {
     && validCancellationKey(r.subscriptionId) && ['pro', 'business'].includes(r.plan as string);
 }
 type Owner = { userId: string; email: string };
-type Outcome = { ok: true; userId: string; email: string; key: string; subscriptionId: string; cancelAtPeriodEnd: true; mode: 'simulated' }
+type Outcome = { ok: true; userId: string; email: string; key: string; subscriptionId: string; cancelAtPeriodEnd: true; mode: 'stripe' }
   | { ok: false; status: number; error: string };
 const unconfirmed = (): Outcome => ({ ok: false, status: 503, error: 'cancellation_unconfirmed' });
 
@@ -34,7 +34,7 @@ export async function cancelSubscriptionOriginal(owner: Owner, input: Input, key
     if (!sub || !validCancellationKey(sub.id) || !sub.stripeCustomerId || !/^cus_[A-Za-z0-9_-]{1,128}$/.test(sub.stripeCustomerId)
       || !['pro', 'business'].includes(sub.plan) || !isPaidStatus(sub.status)) return { ok: false, status: 400, error: 'subscription_unavailable' };
     if (sub.cancelAtPeriodEnd !== false || (expected.subscriptionId !== undefined && (sub.id !== expected.subscriptionId || sub.plan !== expected.plan))) return unconfirmed();
-    const selection = Object.freeze({ subscriptionId: sub.id, customerId: sub.stripeCustomerId, priceId: sub.stripePriceId,
+    const selection = Object.freeze({ subscriptionId: sub.id, stripeSubscriptionId: sub.stripeSubscriptionId, customerId: sub.stripeCustomerId, priceId: sub.stripePriceId,
       plan: sub.plan, status: sub.status, start: sub.currentPeriodStart?.getTime() ?? null, end: sub.currentPeriodEnd?.getTime() ?? null });
     const captured = Object.freeze({ id: randomUUID(), ...own, key, subscriptionId: selection.subscriptionId, plan: selection.plan, status: selection.status });
     const lock = async (tx: Prisma.TransactionClient) => {
@@ -49,21 +49,17 @@ export async function cancelSubscriptionOriginal(owner: Owner, input: Input, key
       check();
       const current = latest?.subscription;
       if (!latest || latest.id !== own.userId || latest.email !== own.email || !current || current.id !== selection.subscriptionId
-        || current.stripeCustomerId !== selection.customerId || current.stripePriceId !== selection.priceId || current.plan !== selection.plan
+        || current.stripeSubscriptionId !== selection.stripeSubscriptionId || current.stripeCustomerId !== selection.customerId || current.stripePriceId !== selection.priceId || current.plan !== selection.plan
         || current.status !== selection.status || current.cancelAtPeriodEnd !== false
         || (current.currentPeriodStart?.getTime() ?? null) !== selection.start || (current.currentPeriodEnd?.getTime() ?? null) !== selection.end) throw Error('Cancellation unconfirmed');
     };
     const matches = (row: Record<string, unknown> | null) => !!row && row.state === 'pending' && Object.entries(captured).every(([k,v]) => row[k] === v);
     const admission = await prisma.$transaction(async tx => {
       await lock(tx);
-      const billingWebhook = await tx.billingWebhookDenial.findUnique({ where: { userId: own.userId } });
-      check(); if (billingWebhook) throw Error('Billing webhook original reconciliation pending');
-      const webhook = await tx.checkoutWebhookDenial.findUnique({ where: { userId: own.userId } });
-      check(); if (webhook) throw Error("Webhook original reconciliation pending");
       const sync = await tx.subscriptionSyncAttempt.findUnique({ where: { userId: own.userId } });
-      check(); if (sync) return null;
+      check(); if (sync?.state === 'pending') return null;
       const downgrade = await tx.subscriptionDowngradeAttempt.findUnique({ where: { userId: own.userId } });
-      check(); if (downgrade) return null;
+      check(); if (downgrade?.state === 'pending') return null;
       const checkout = await tx.checkoutAttempt.findUnique({ where: { userId: own.userId } });
       check(); if (checkout && checkout.state !== 'complete') return null;
       const prior = await tx.subscriptionCancellationAttempt.findUnique({ where: { userId: own.userId } });
@@ -74,26 +70,24 @@ export async function cancelSubscriptionOriginal(owner: Owner, input: Input, key
     check(); if (!matches(admission)) return unconfirmed();
     await prisma.$transaction(async tx => {
       await lock(tx);
-      const billingWebhook = await tx.billingWebhookDenial.findUnique({ where: { userId: own.userId } });
-      check(); if (billingWebhook) throw Error('Billing webhook original reconciliation pending');
-      const webhook = await tx.checkoutWebhookDenial.findUnique({ where: { userId: own.userId } });
-      check(); if (webhook) throw Error("Webhook original reconciliation pending");
       const row = await tx.subscriptionCancellationAttempt.findUnique({ where: { userId: own.userId } });
       check(); if (!matches(row)) throw Error('Cancellation unconfirmed');
-      const listed = await stripe.subscriptions.list({ customer: selection.customerId, status: 'all', limit: 10 });
+      const listed = selection.stripeSubscriptionId
+        ? { data: [await stripe.subscriptions.retrieve(selection.stripeSubscriptionId)], has_more: false }
+        : await stripe.subscriptions.list({ customer: selection.customerId, status: 'all', limit: 10 });
       check();
       if (!listed || listed.has_more !== false || !Array.isArray(listed.data)) throw Error('Cancellation unconfirmed');
-      const candidates = listed.data.filter(s => isPaidStatus(s.status));
+      const candidates = listed.data.filter(s => isPaidStatus(s.status) && (!selection.stripeSubscriptionId || s.id === selection.stripeSubscriptionId));
       if (candidates.length !== 1) throw Error('Cancellation unconfirmed');
       const original = candidates[0];
       const validPrice = (s: typeof original) => selection.priceId === null || (s.items?.data?.length === 1 && s.items.data[0].price?.id === selection.priceId);
       if (!original || typeof original.id !== 'string' || !/^sub_[A-Za-z0-9_-]{1,128}$/.test(original.id)
-        || original.customer !== selection.customerId || original.status !== selection.status || original.cancel_at_period_end !== false || !validPrice(original)) throw Error('Cancellation unconfirmed');
+        || (typeof original.customer === 'string' ? original.customer : original.customer?.id) !== selection.customerId || original.status !== selection.status || original.cancel_at_period_end !== false || !validPrice(original)) throw Error('Cancellation unconfirmed');
       const providerSelection = Object.freeze({ id: original.id, status: original.status });
       check();
       const updated = await stripe.subscriptions.update(providerSelection.id, { cancel_at_period_end: true });
       check();
-      if (!updated || updated.id !== providerSelection.id || updated.customer !== selection.customerId || updated.status !== providerSelection.status
+      if (!updated || updated.id !== providerSelection.id || (typeof updated.customer === 'string' ? updated.customer : updated.customer?.id) !== selection.customerId || (updated.status !== providerSelection.status && !(providerSelection.status === 'trialing' && updated.status === 'active'))
         || updated.cancel_at_period_end !== true || !validPrice(updated)) throw Error('Cancellation unconfirmed');
       const stored = await tx.subscription.updateMany({ where: { id: selection.subscriptionId, userId: own.userId, stripeCustomerId: selection.customerId,
         stripePriceId: selection.priceId, plan: selection.plan, status: selection.status, cancelAtPeriodEnd: false }, data: { cancelAtPeriodEnd: true } });
@@ -104,6 +98,6 @@ export async function cancelSubscriptionOriginal(owner: Owner, input: Input, key
       if (marked.count !== 1) throw Error('Cancellation unconfirmed');
     }, { maxWait: 10_000, timeout: 55_000 });
     check();
-    return Object.freeze({ ok: true, ...own, key, subscriptionId: selection.subscriptionId, cancelAtPeriodEnd: true, mode: 'simulated' });
+    return Object.freeze({ ok: true, ...own, key, subscriptionId: selection.subscriptionId, cancelAtPeriodEnd: true, mode: 'stripe' });
   } catch { return unconfirmed(); }
 }

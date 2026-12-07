@@ -20,8 +20,20 @@ function harness(options={}) {
  const failedInvoiceBusiness=load('lib/failed-invoice-webhook-business.ts',{'@/lib/checkout-webhook-business':business,'@/lib/stripe-webhook-contract':contract},globals);
  const refundBusiness=load('lib/refund-webhook-business.ts',{'@/lib/prisma':{prisma},'@/lib/checkout-webhook-business':business,'@/lib/stripe-webhook-contract':contract},globals);
  const original=load('lib/webhook-original.ts',{'@/lib/refund-webhook-business':refundBusiness,'@/lib/failed-invoice-webhook-business':failedInvoiceBusiness,'@/lib/subscription-webhook-business':subscriptionBusiness,'@/lib/invoice-webhook-business':invoiceBusiness,'node:crypto':require('node:crypto'),'@/lib/prisma':{prisma},'@/lib/stripe':{stripe},'@/lib/stripe-webhook-contract':contract,'@/lib/checkout-webhook-business':{...business,preflightCheckoutBusiness:preflight}},globals);
+ // The historical tests below isolate verification/intake from the writer.
+ // Its real lifecycle handler and SQL writes are exercised by stripe-checkout-lifecycle.
+ let verifiedOriginal;
  const route=load('app/api/stripe/webhook/route.ts',{
-  '@/lib/webhook-original':original,'@/lib/checkout-webhook-business':{...business,preflightCheckoutBusiness:preflight},'next/server':{NextResponse:Response},'@/lib/stripe-webhook-contract':contract,'@/lib/stripe-webhook-intake':intake,'@/lib/prisma':{prisma},
+  '@/lib/stripe-subscription-reconciliation':{async reconcileStripeSubscription(event){
+   if(event.type==='checkout.session.completed'||event.type==='checkout.session.async_payment_succeeded'){
+    if(!contract.checkoutEventProjection(event))return;
+    await original.admitCheckoutOriginal(verifiedOriginal);
+   }else{
+    await original.admitSubscriptionOriginal(verifiedOriginal);
+   }
+   throw new contract.WebhookInputError(503,'Synthetic preflight stopped before reconciliation');
+  }},
+  '@/lib/webhook-original':{...original,snapshotWebhookOriginal(value){verifiedOriginal=value;return original.snapshotWebhookOriginal(value);}},'@/lib/checkout-webhook-business':{...business,preflightCheckoutBusiness:preflight},'next/server':{NextResponse:Response},'@/lib/stripe-webhook-contract':contract,'@/lib/stripe-webhook-intake':intake,'@/lib/prisma':{prisma},
   '@/lib/stripe':{stripe,subscriptionPeriod:()=>({start:new Date('2000-01-01'),end:new Date('2000-01-02')}),createBillingPortalUrl:forbidden('portal')},
   '@/lib/lifecycle-trigger':{triggerTrialEndingEmail:forbidden('trial email'),triggerPaymentFailedEmail:forbidden('failed email')},
   '@/lib/affiliate':{accrueAffiliateCommission:forbidden('commission'),reverseAffiliateCommissionForInvoice:forbidden('reverse')},
@@ -69,7 +81,7 @@ async function run(){
  await test('late read-only preflight result cannot become 2xx or trigger more effects',async()=>{let release,start;const gate=new Promise(r=>release=r),started=new Promise(r=>start=r),h=harness({preflight:async()=>{start();return gate;}});const p=h.post();await started;h.advance(55000);assert.equal((await p).status,503);release({});await flush();assert.equal(h.calls.retrieve.length,1);assert.equal(h.calls.other.length,0);assert.equal(h.timers.size,0);});
  await test('provider accessor cannot run during capture or start SQL',async()=>{let h;h=harness({retrieve:async()=>{const s=subscription();Object.defineProperty(s,'status',{get(){h.advance(55000,false);return 'trialing';}});return s;}});assert.equal((await h.post()).status,400);assert.equal(h.calls.upsert.length,0);assert.equal(h.calls.customer.length,0);});
  await test('unknown event safe acknowledgment has no effects',async()=>{const h=harness();h.current.type='customer.created';h.current.data.object={object:'customer',id:'cus_synthetic'};assert.equal((await h.post()).status,200);assert.equal(h.calls.other.length,0);assert.equal(h.calls.retrieve.length,0);});
- console.log(JSON.stringify({status:'PASS',scope:'local injected verifier/preflight shape/wait controls; application ingestion remains blocked; no writes or operational signature, provenance or acceptance',results},null,2));return results;
+ console.log(JSON.stringify({status:'PASS',scope:'local injected verifier/preflight shape/wait controls; subscription writer replaced by its preflight fixture; no writes or operational signature, provenance or acceptance',results},null,2));return results;
 }
 if(require.main===module)run().catch(e=>{console.error(e);process.exitCode=1;});
 module.exports={harness,event,subscription,flush,run};

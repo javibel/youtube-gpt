@@ -1,7 +1,7 @@
 import { syncDenied, denyOtherBilling } from '@/lib/subscription-sync-denial';
 export type CancellationOwner = Readonly<{ userId: string; email: string }>;
 export type CancellationSelection = Readonly<{ subscriptionId: string; plan: 'pro' | 'business'; status: string; cancelAtPeriodEnd: boolean }>;
-export type CancellationReceipt = Readonly<{ ok: true; userId: string; email: string; key: string; subscriptionId: string; cancelAtPeriodEnd: true; mode: 'simulated' }>;
+export type CancellationReceipt = Readonly<{ ok: true; userId: string; email: string; key: string; subscriptionId: string; cancelAtPeriodEnd: true; mode: 'stripe' }>;
 export type CancellationOutcome = { status: 'confirmed'; receipt: CancellationReceipt } | { status: 'unconfirmed' };
 export interface CancellationAttempt { readonly owner: CancellationOwner; readonly key: string; readonly selection: CancellationSelection; readonly lang: 'es' | 'en'; readonly original: Promise<CancellationOutcome>; readonly waiter: Promise<CancellationOutcome>; readonly pending: boolean }
 type RecordState = { pending: boolean; outcome?: CancellationOutcome };
@@ -22,8 +22,8 @@ export function cancellationBlocked(owner: CancellationOwner): boolean {
 export function validCancellationSelection(s: CancellationSelection | null | undefined): s is CancellationSelection { return !!s && id(s.subscriptionId) && ['pro','business'].includes(s.plan) && ['active','trialing'].includes(s.status) && typeof s.cancelAtPeriodEnd === 'boolean'; }
 function receipt(value: unknown, a: CancellationAttempt): CancellationReceipt | null {
   if (!object(value) || value.ok !== true || value.userId !== a.owner.userId || value.email !== a.owner.email || value.key !== a.key
-    || value.subscriptionId !== a.selection.subscriptionId || value.cancelAtPeriodEnd !== true || value.mode !== 'simulated') return null;
-  return Object.freeze({ ok: true, userId: a.owner.userId, email: a.owner.email, key: a.key, subscriptionId: a.selection.subscriptionId, cancelAtPeriodEnd: true, mode: 'simulated' });
+    || value.subscriptionId !== a.selection.subscriptionId || value.cancelAtPeriodEnd !== true || value.mode !== 'stripe') return null;
+  return Object.freeze({ ok: true, userId: a.owner.userId, email: a.owner.email, key: a.key, subscriptionId: a.selection.subscriptionId, cancelAtPeriodEnd: true, mode: 'stripe' });
 }
 // Consume only this captured simulated cancellation response. A UI timeout
 // cannot cancel/reissue the POST, remove denial or establish operative success.

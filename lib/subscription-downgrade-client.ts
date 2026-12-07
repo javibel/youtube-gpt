@@ -1,7 +1,7 @@
 import { syncDenied, denyOtherBilling } from '@/lib/subscription-sync-denial';
 export type DowngradeOwner = Readonly<{ userId: string; email: string }>;
 export type DowngradeSelection = Readonly<{ subscriptionId: string; plan: 'business'; status: string; cancelAtPeriodEnd: boolean }>;
-export type DowngradeReceipt = Readonly<{ ok: true; userId: string; email: string; key: string; subscriptionId: string; plan: 'pro'; mode: 'simulated' }>;
+export type DowngradeReceipt = Readonly<{ ok: true; userId: string; email: string; key: string; subscriptionId: string; plan: 'pro'; mode: 'stripe' }>;
 export type DowngradeOutcome = { status: 'confirmed'; receipt: DowngradeReceipt } | { status: 'unconfirmed' };
 export interface DowngradeAttempt { readonly owner: DowngradeOwner; readonly key: string; readonly selection: DowngradeSelection; readonly lang: 'es' | 'en'; readonly original: Promise<DowngradeOutcome>; readonly waiter: Promise<DowngradeOutcome>; readonly pending: boolean }
 type RecordState = { pending: boolean; outcome?: DowngradeOutcome };
@@ -22,8 +22,8 @@ export function downgradeBlocked(owner: DowngradeOwner): boolean {
 export function validDowngradeSelection(s: Readonly<{subscriptionId:string;plan:string;status:string;cancelAtPeriodEnd:boolean}> | null | undefined): s is DowngradeSelection { return !!s && id(s.subscriptionId) && s.plan === 'business' && ['active','trialing'].includes(s.status) && typeof s.cancelAtPeriodEnd === 'boolean'; }
 function receipt(value: unknown, a: DowngradeAttempt): DowngradeReceipt | null {
   if (!object(value) || Object.keys(value).length !== 7 || value.ok !== true || value.userId !== a.owner.userId || value.email !== a.owner.email || value.key !== a.key
-    || value.subscriptionId !== a.selection.subscriptionId || value.plan !== 'pro' || value.mode !== 'simulated') return null;
-  return Object.freeze({ ok: true, userId: a.owner.userId, email: a.owner.email, key: a.key, subscriptionId: a.selection.subscriptionId, plan: 'pro', mode: 'simulated' });
+    || value.subscriptionId !== a.selection.subscriptionId || value.plan !== 'pro' || value.mode !== 'stripe') return null;
+  return Object.freeze({ ok: true, userId: a.owner.userId, email: a.owner.email, key: a.key, subscriptionId: a.selection.subscriptionId, plan: 'pro', mode: 'stripe' });
 }
 // Consume only this captured simulated downgrade response. A UI timeout
 // cannot cancel/reissue its POST, remove denial or establish operative success.

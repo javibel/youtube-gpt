@@ -17,7 +17,11 @@ const user={id:'synthetic',email:'synthetic@example.invalid',name:'Synthetic',su
 const subscriptionWrites=[];
 const mocks={'@/auth':{auth:async()=>({user:{id:user.id,email:user.email}})},
  '@/lib/prisma':{prisma:{...require('./cancellation-store-fixture.cjs')(user,{onWrite:async args=>{subscriptionWrites.push(args);}})}},
- '@/lib/stripe':{stripe:runtime.stripe},
+ '@/lib/stripe':{stripe:{...runtime.stripe,
+  customers:{create:async (params,options)=>{assert.equal(params.email,user.email);assert.equal(options.idempotencyKey,'ytv-checkout-customer:'+user.id);return {id:'cus_synthetic',object:'customer'};}},
+  checkout:{sessions:{create:async (params,options)=>{assert.equal(params.customer,'cus_synthetic');assert.equal(params.mode,'subscription');assert.equal(params.locale,'es');assert.equal(params.metadata.userId,user.id);assert.equal(params.subscription_data.trial_period_days,7);assert.equal(options.idempotencyKey,'ytv-checkout-session:'+params.metadata.checkoutAttemptId);return {id:'cs_live_Synthetic123',object:'checkout.session',status:'open',url:'https://checkout.stripe.com/c/pay/cs_live_Synthetic123#fixture'};}}},
+ }},
+ '@/lib/checkout-contract':compile('lib/checkout-contract.ts'),
  '@/lib/pricing':pricing,
  '@/lib/plans':{isPaidStatus:status=>['active','trialing'].includes(status)},
  'next/server':{NextResponse:Response}};
@@ -35,15 +39,6 @@ global.fetch=()=>{externalAttempts++;throw Error('Network forbidden');};
  mocks['@/lib/checkout-session']=compile('lib/checkout-session.ts');
  const {POST}=compile('app/api/stripe/checkout/route.ts');
  runtime.configureOffline({config,context,paymentFixtures:[
-  {operation:'customers.create',args:[{email:user.email,name:user.name,metadata:{userId:user.id}}],result:{id:'cus_synthetic'}},
-  {operation:'checkout.sessions.create',args:[{
-   customer:'cus_synthetic',payment_method_types:['card'],line_items:[{price:'price_synthetic_monthly',quantity:1}],
-   mode:'subscription',currency:'eur',allow_promotion_codes:true,locale:'es',
-   success_url:'https://ytubviral.com/stripe/success',cancel_url:'https://ytubviral.com/dashboard',
-   metadata:{userId:user.id},subscription_data:{description:'YTubViral.com — Plan Pro (200 generaciones/mes)',
-    metadata:{userId:user.id,service:'YTubViral.com',plan:'pro'},trial_period_days:7},
-   custom_text:{submit:{message:'7 días gratis, luego 9,99€/mes. Cancela antes del día 7 sin coste.'}}
-  }],result:{url:'https://example.invalid/checkout'}},
   {operation:'subscriptions.list',args:[{customer:'cus_synthetic',status:'all',limit:10}],result:{data:[{id:'sub_synthetic',customer:'cus_synthetic',status:'active',cancel_at_period_end:false}],has_more:false}},
   {operation:'subscriptions.update',args:['sub_synthetic',{cancel_at_period_end:true}],result:{id:'sub_synthetic',customer:'cus_synthetic',status:'active',cancel_at_period_end:true}}
  ]});
@@ -51,7 +46,7 @@ global.fetch=()=>{externalAttempts++;throw Error('Network forbidden');};
  const response=await POST(new Request('https://example.invalid/api/stripe/checkout',{
   method:'POST',headers:{'content-type':'application/json','x-vercel-ip-country':'ES'},
   body:JSON.stringify({plan:'monthly',lang:'es'})}));
- assert.equal(response.status,200);assert.deepEqual(await response.json(),{userId:user.id,email:user.email,mode:'simulated',url:'https://example.invalid/checkout'});
+ assert.equal(response.status,200);assert.deepEqual(await response.json(),{userId:user.id,email:user.email,mode:'stripe',url:'https://checkout.stripe.com/c/pay/cs_live_Synthetic123#fixture'});
  user.subscription={id:'local_sub',userId:user.id,stripeCustomerId:'cus_synthetic',stripePriceId:null,plan:'pro',status:'active',cancelAtPeriodEnd:false,currentPeriodStart:null,currentPeriodEnd:null};
  mocks['@/lib/subscription-cancellation']=compile('lib/subscription-cancellation.ts');
  const {POST:cancel}=compile('app/api/stripe/cancel/route.ts');
@@ -71,7 +66,7 @@ global.fetch=()=>{externalAttempts++;throw Error('Network forbidden');};
  assert.equal(unconfigured.status,503);
  assert.equal(subscriptionWrites.length,1);
  assert.equal(externalAttempts,0);
- console.log('PASS: actual checkout and cancellation routes compose with exact synthetic payment fixtures; no external effect');
+ console.log('PASS: actual checkout and cancellation routes compose with Stripe-shaped checkout and explicit offline cancellation fixtures; no external effect');
 }finally{
  runtime.reset();Module._load=originalLoad;global.fetch=originalFetch;
  if(oldPrice===undefined)delete process.env.STRIPE_PRO_PRICE_ID;else process.env.STRIPE_PRO_PRICE_ID=oldPrice;

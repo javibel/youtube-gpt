@@ -4,6 +4,15 @@ import { randomUUID } from 'node:crypto';
 import { syncSubscriptionOriginal, validSyncKey, validSyncInput } from '@/lib/subscription-sync';
 
 export const maxDuration = 60;
+export async function GET() {
+  const session = await auth();
+  const headers = { 'Cache-Control': 'no-store' };
+  if (!session?.user?.id) return NextResponse.json({ error: 'Unauthorized' }, { status: 401, headers });
+  const { getUserPlan } = await import('@/lib/plans');
+  const plan = await getUserPlan(session.user.id);
+  return NextResponse.json({ plan }, { headers });
+}
+
 export async function POST(request: Request) {
   const deadline = performance.now() + 55_000;
   let retired = false, rejectWait!: (error: Error) => void;

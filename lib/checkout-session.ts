@@ -76,6 +76,8 @@ const paid = (sub: { plan: string; status: string; stripeCustomerId?: string | n
   !!sub && ['pro', 'business'].includes(sub.plan) && ['active', 'trialing'].includes(sub.status)
   && (sub.stripeCustomerId !== 'manual_admin' || (sub.currentPeriodEnd?.getTime() ?? 0) > Date.now());
 const minutes = 60_000;
+const recentPending = (row: { state: string; createdAt?: Date } | null) =>
+  row?.state === 'pending' && (!row.createdAt || Date.now() - row.createdAt.getTime() <= 2 * minutes);
 const providerStillSubscribed = (status: Stripe.Subscription.Status) => !['canceled', 'incomplete_expired'].includes(status);
 
 async function retirePrior(prior: { id: string; state: string; createdAt: Date; stripeCustomerId: string | null; stripeSessionId: string | null }, check: () => void) {
@@ -150,16 +152,12 @@ export async function checkoutOriginal(owner: Owner, input: unknown, key: string
       && Object.entries(captured).every(([k,v]) => r[k] === v);
     const admission = await prisma.$transaction(async tx => {
       await lock(tx);
-      const billingWebhook = await tx.billingWebhookDenial.findUnique({ where: { userId: own.userId } });
-      check(); if (billingWebhook) throw Error('Billing webhook original reconciliation pending');
-      const webhook = await tx.checkoutWebhookDenial.findUnique({ where: { userId: own.userId } });
-      check(); if (webhook) throw Error("Webhook original reconciliation pending");
       const sync = await tx.subscriptionSyncAttempt.findUnique({ where: { userId: own.userId } });
-      check(); if (sync?.state === 'pending') return null;
+      check(); if (recentPending(sync)) return null;
       const downgrade = await tx.subscriptionDowngradeAttempt.findUnique({ where: { userId: own.userId } });
-      check(); if (downgrade?.state === 'pending') return null;
+      check(); if (recentPending(downgrade)) return null;
       const cancellation = await tx.subscriptionCancellationAttempt.findUnique({ where: { userId: own.userId } });
-      check(); if (cancellation?.state === 'pending') return null;
+      check(); if (recentPending(cancellation)) return null;
       const prior = await tx.checkoutAttempt.findUnique({ where: { userId: own.userId } });
       check();
       if (prior && !(await retirePrior(prior, check))) return null;
@@ -187,10 +185,6 @@ export async function checkoutOriginal(owner: Owner, input: unknown, key: string
     // acknowledgement ends here; a later SQL read never resumes the provider.
     const url = await prisma.$transaction(async tx => {
       await lock(tx);
-      const billingWebhook = await tx.billingWebhookDenial.findUnique({ where: { userId: own.userId } });
-      check(); if (billingWebhook) throw Error('Billing webhook original reconciliation pending');
-      const webhook = await tx.checkoutWebhookDenial.findUnique({ where: { userId: own.userId } });
-      check(); if (webhook) throw Error("Webhook original reconciliation pending");
       const row = await tx.checkoutAttempt.findUnique({ where: { userId: own.userId } });
       check(); if (!matches(row)) throw Error('Checkout unconfirmed');
       const customerId = row?.stripeCustomerId;

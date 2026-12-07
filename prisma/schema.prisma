@@ -244,6 +244,7 @@ model Subscription {
   id              String    @id @default(cuid())
   userId          String    @unique
   stripeCustomerId String?
+  stripeSubscriptionId String? @unique
   stripePriceId   String?
   plan            String    @default("pro")
   status          String    @default("active")

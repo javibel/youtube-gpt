@@ -63,16 +63,17 @@ function reference(value: any, prefix: string, object: string): string {
   return id;
 }
 export function checkoutEventProjection(event: any) {
-  if (event.type !== 'checkout.session.completed') return null;
+  if (!['checkout.session.completed', 'checkout.session.async_payment_succeeded'].includes(event.type)) return null;
   const session = event.data.object;
   if (session.object !== 'checkout.session' || !validStripeId(session.id, 'cs') ||
       !['subscription', 'payment', 'setup'].includes(session.mode) ||
       !['paid', 'unpaid', 'no_payment_required'].includes(session.payment_status)) throw new WebhookInputError(400, 'Checkout inválido');
-  if (session.mode !== 'subscription') return null;
+  if (session.mode !== 'subscription' || session.payment_status === 'unpaid') return null;
   const userId = session.metadata?.userId;
   if (typeof userId !== 'string' || !/^[A-Za-z0-9_-]{1,128}$/.test(userId)) throw new WebhookInputError(400, 'Usuario de checkout inválido');
   return Object.freeze({ sessionId: session.id, userId,
     customerId: reference(session.customer, 'cus', 'customer'),
     subscriptionId: reference(session.subscription, 'sub', 'subscription'),
+    ...(typeof session.metadata?.checkoutAttemptId === 'string' ? { attemptId: session.metadata.checkoutAttemptId } : {}),
     paymentStatus: session.payment_status });
 }

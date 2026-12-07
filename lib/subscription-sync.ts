@@ -14,7 +14,7 @@ export function validSyncInput(v: unknown, keyed: boolean): v is Input {
 }
 type Owner = { userId: string; email: string };
 type Outcome = { ok: true; userId: string; email: string; key: string; selectedSubscriptionId: string | null;
-  subscriptionId: string | null; synced: boolean; status: string | null; plan: string | null; mode: 'simulated' }
+  subscriptionId: string | null; synced: boolean; status: string | null; plan: string | null; mode: 'stripe' }
   | { ok: false; status: number; error: string };
 const unconfirmed = (): Outcome => ({ ok: false, status: 503, error: 'sync_unconfirmed' });
 const customerID = (v: unknown): v is string => typeof v === 'string' && /^cus_[A-Za-z0-9_-]{1,128}$/.test(v);
@@ -48,7 +48,7 @@ export async function syncSubscriptionOriginal(owner: Owner, input: Input, key: 
       || !statuses.includes(sub.status) || typeof sub.cancelAtPeriodEnd !== 'boolean'
       || (sub.stripeCustomerId !== null && !customerID(sub.stripeCustomerId))
       || (sub.stripePriceId !== null && !priceID(sub.stripePriceId)))) return unconfirmed();
-    const selected = Object.freeze({id:sub?.id??null,customer:sub?.stripeCustomerId??null,price:sub?.stripePriceId??null,
+    const selected = Object.freeze({id:sub?.id??null,stripeSubscriptionId:sub?.stripeSubscriptionId??null,customer:sub?.stripeCustomerId??null,price:sub?.stripePriceId??null,
       plan:sub?.plan??null,status:sub?.status??null,cancel:sub?.cancelAtPeriodEnd??null,
       start:sub?.currentPeriodStart?.getTime()??null,end:sub?.currentPeriodEnd?.getTime()??null});
     if (Object.hasOwn(expected,'subscriptionId') && expected.subscriptionId !== selected.id) return unconfirmed();
@@ -61,19 +61,15 @@ export async function syncSubscriptionOriginal(owner: Owner, input: Input, key: 
       const latest = await tx.user.findUnique({where:{id:own.userId},include:{subscription:true}}); check();
       const s = latest?.subscription;
       if (!latest || latest.id !== own.userId || latest.email !== own.email || (s?.id??null)!==selected.id
-        || (s?.stripeCustomerId??null)!==selected.customer || (s?.stripePriceId??null)!==selected.price
+        || (s?.stripeSubscriptionId??null)!==selected.stripeSubscriptionId || (s?.stripeCustomerId??null)!==selected.customer || (s?.stripePriceId??null)!==selected.price
         || (s?.plan??null)!==selected.plan || (s?.status??null)!==selected.status || (s?.cancelAtPeriodEnd??null)!==selected.cancel
         || (s?.currentPeriodStart?.getTime()??null)!==selected.start || (s?.currentPeriodEnd?.getTime()??null)!==selected.end) throw Error('Sync unconfirmed');
     };
     const matches = (r:Record<string,unknown>|null)=>!!r && r.state==='pending' && Object.entries(captured).every(([k,v])=>r[k]===v);
     const admission = await prisma.$transaction(async tx=>{
       await lock(tx);
-      const billingWebhook = await tx.billingWebhookDenial.findUnique({ where: { userId: own.userId } });
-      check(); if (billingWebhook) throw Error('Billing webhook original reconciliation pending');
-      const webhook = await tx.checkoutWebhookDenial.findUnique({ where: { userId: own.userId } });
-      check(); if (webhook) throw Error("Webhook original reconciliation pending");
-      const downgrade = await tx.subscriptionDowngradeAttempt.findUnique({where:{userId:own.userId}}); check(); if(downgrade)return null;
-      const cancellation = await tx.subscriptionCancellationAttempt.findUnique({where:{userId:own.userId}}); check(); if(cancellation)return null;
+      const downgrade = await tx.subscriptionDowngradeAttempt.findUnique({where:{userId:own.userId}}); check(); if(downgrade?.state==='pending')return null;
+      const cancellation = await tx.subscriptionCancellationAttempt.findUnique({where:{userId:own.userId}}); check(); if(cancellation?.state==='pending')return null;
       const checkout = await tx.checkoutAttempt.findUnique({where:{userId:own.userId}}); check(); if(checkout && checkout.state!=='complete')return null;
       const prior = await tx.subscriptionSyncAttempt.findUnique({where:{userId:own.userId}}); check(); if(prior)return null;
       const row = await tx.subscriptionSyncAttempt.create({data:{...captured,state:'pending'}}); check(); return row;
@@ -81,28 +77,28 @@ export async function syncSubscriptionOriginal(owner: Owner, input: Input, key: 
     check(); if(!matches(admission))return unconfirmed();
     const result = await prisma.$transaction(async tx=>{
       await lock(tx);
-      const billingWebhook = await tx.billingWebhookDenial.findUnique({ where: { userId: own.userId } });
-      check(); if (billingWebhook) throw Error('Billing webhook original reconciliation pending');
-      const webhook = await tx.checkoutWebhookDenial.findUnique({ where: { userId: own.userId } });
-      check(); if (webhook) throw Error("Webhook original reconciliation pending");
       const attempt=await tx.subscriptionSyncAttempt.findUnique({where:{userId:own.userId}}); check();
       if(!matches(attempt))throw Error('Sync unconfirmed');
-      const customers = await stripe.customers.list({email:own.email,limit:5}); check();
+      const customers = selected.stripeSubscriptionId && selected.customer
+        ? {data:[await stripe.customers.retrieve(selected.customer)],has_more:false}
+        : await stripe.customers.list({email:own.email,limit:5}); check();
       if(!customers || customers.has_more!==false || !Array.isArray(customers.data) || customers.data.length>1)throw Error('Sync unconfirmed');
       let result:{subscriptionId:string|null;synced:boolean;status:string|null;plan:string|null}={subscriptionId:selected.id,synced:false,status:null,plan:null};
       if(customers.data.length){
         const customer=customers.data[0];
-        if(!customerID(customer.id) || customer.email!==own.email || deletedCustomer(customer) || (selected.customer!==null && customer.id!==selected.customer))throw Error('Sync unconfirmed');
+        if(!customerID(customer.id) || (!selected.stripeSubscriptionId && (!('email' in customer) || customer.email!==own.email)) || deletedCustomer(customer) || (selected.customer!==null && customer.id!==selected.customer))throw Error('Sync unconfirmed');
         const originalCustomer=customer.id;
-        const listed=await stripe.subscriptions.list({customer:originalCustomer,status:'all',limit:10}); check();
+        const listed=selected.stripeSubscriptionId
+          ? {data:[await stripe.subscriptions.retrieve(selected.stripeSubscriptionId)],has_more:false}
+          : await stripe.subscriptions.list({customer:originalCustomer,status:'all',limit:10}); check();
         if(!listed || listed.has_more!==false || !Array.isArray(listed.data) || listed.data.length>10
-          || listed.data.some(s=>!s || typeof s.id!=='string' || !/^sub_[A-Za-z0-9_-]{1,128}$/.test(s.id) || s.customer!==originalCustomer || !statuses.includes(s.status))
+          || listed.data.some(s=>!s || typeof s.id!=='string' || !/^sub_[A-Za-z0-9_-]{1,128}$/.test(s.id) || (typeof s.customer === 'string' ? s.customer : s.customer?.id)!==originalCustomer || !statuses.includes(s.status))
           || new Set(listed.data.map(s=>s.id)).size!==listed.data.length)throw Error('Sync unconfirmed');
         const paid=listed.data.filter(s=>isPaidStatus(s.status)); if(paid.length>1)throw Error('Sync unconfirmed');
         if(paid.length){
           const original=paid[0],item=original.items?.data?.[0],price=prices.find(p=>p.id===item?.price?.id);
           if(original.items?.data?.length!==1 || !item || !/^si_[A-Za-z0-9_-]{1,128}$/.test(item.id) || item.quantity!==1
-            || !price || !['eur','usd'].includes(item.price.currency) || item.price.recurring?.interval!==price.interval
+            || !price || !['eur','usd'].includes(original.currency ?? item.price.currency) || item.price.recurring?.interval!==price.interval
             || item.price.recurring?.interval_count!==1 || typeof original.cancel_at_period_end!=='boolean')throw Error('Sync unconfirmed');
           // Preserve explicit provider periods; missing data never becomes now.
           const periodItem=item as typeof item & {current_period_start?:number;current_period_end?:number};
@@ -128,6 +124,6 @@ export async function syncSubscriptionOriginal(owner: Owner, input: Input, key: 
       const marked=await tx.subscriptionSyncAttempt.updateMany({where:{...captured,state:'pending'},data:{state:'complete'}}); check();
       if(marked.count!==1)throw Error('Sync unconfirmed');return result;
     },{maxWait:10_000,timeout:55_000});
-    check(); return Object.freeze({ok:true,...own,key,selectedSubscriptionId:selected.id,...result,mode:'simulated'});
+    check(); return Object.freeze({ok:true,...own,key,selectedSubscriptionId:selected.id,...result,mode:'stripe'});
   }catch{return unconfirmed();}
 }

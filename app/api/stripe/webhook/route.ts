@@ -1,7 +1,8 @@
 import { NextResponse } from 'next/server';
 import type Stripe from 'stripe';
-import { prepareWebhookVerification, snapshotWebhookOriginal, admitCheckoutOriginal, admitInvoiceOriginal, admitFailedInvoiceOriginal, admitRefundOriginal, admitSubscriptionOriginal, WebhookSignatureFailure } from '@/lib/webhook-original';
-import { checkoutEventProjection, WebhookInputError } from '@/lib/stripe-webhook-contract';
+import { prepareWebhookVerification, snapshotWebhookOriginal, admitInvoiceOriginal, admitFailedInvoiceOriginal, admitRefundOriginal, admitSubscriptionOriginal, WebhookSignatureFailure } from '@/lib/webhook-original';
+import { reconcileStripeSubscription } from '@/lib/stripe-subscription-reconciliation';
+import { WebhookInputError } from '@/lib/stripe-webhook-contract';
 import { readWebhookBody, webhookWait, WebhookWaitRetired } from '@/lib/stripe-webhook-intake';
 
 export const runtime = 'nodejs';
@@ -33,16 +34,13 @@ export async function POST(request: Request) {
     }
     // Snapshot the verified SDK result before any downstream await; no authority is inferred here.
     const event = snapshotWebhookOriginal(original) as Stripe.Event;
-    const checkout = checkoutEventProjection(event);
     switch (event.type) {
-      case 'checkout.session.completed': {
-        if (checkout) {
-          await wait.run(() => admitCheckoutOriginal(original));
-          // This native ACK records denial only; entitlement and original reconciliation remain pending.
-          throw new WebhookInputError(503, 'Evento pendiente de conciliación original');
-        }
+      case 'checkout.session.completed':
+      case 'checkout.session.async_payment_succeeded':
+      case 'customer.subscription.updated':
+      case 'customer.subscription.deleted':
+        await wait.run(() => reconcileStripeSubscription(event, wait.check));
         break;
-      }
 
       case 'invoice.payment_succeeded': {
         const projected = await wait.run(() => admitInvoiceOriginal(original));
@@ -68,11 +66,6 @@ export async function POST(request: Request) {
         break;
       }
 
-      case 'customer.subscription.updated':
-      case 'customer.subscription.deleted': {
-        await wait.run(() => admitSubscriptionOriginal(original));
-        throw new WebhookInputError(503, 'Suscripción pendiente de conciliación original');
-      }
 
     }
     wait.check();

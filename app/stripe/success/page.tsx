@@ -5,10 +5,11 @@ import { useRouter } from 'next/navigation';
 import { useLang } from '@/components/LangProvider';
 
 type Phase = 'syncing' | 'success' | 'error';
-type Lang = 'es' | 'en';
+type PaidPlan = 'pro' | 'business';
 
 export default function StripeSuccessPage() {
   const router = useRouter();
+  const [plan, setPlan] = useState<PaidPlan>('pro');
   const [phase, setPhase] = useState<Phase>('syncing');
   const lang = useLang();
 
@@ -17,21 +18,23 @@ export default function StripeSuccessPage() {
   useEffect(() => {
     let cancelled = false;
     let attempt = 0;
+    let timer: ReturnType<typeof setTimeout> | undefined;
 
     async function trySync() {
       try {
-        const res = await fetch('/api/stripe/sync', { method: 'POST' });
+        const res = await fetch('/api/stripe/sync', { cache: 'no-store' });
         const d = await res.json();
 
         if (cancelled) return;
 
-        if (d.synced) {
+        if (res.ok && (d.plan === 'pro' || d.plan === 'business')) {
+          setPlan(d.plan);
           setPhase('success');
-          setTimeout(() => router.push('/dashboard'), 2500);
+          timer = setTimeout(() => router.push('/dashboard'), 2500);
         } else {
           attempt++;
           if (attempt < 6) {
-            setTimeout(trySync, 2000);
+            timer = setTimeout(trySync, 2000);
           } else {
             setPhase('error');
           }
@@ -43,7 +46,7 @@ export default function StripeSuccessPage() {
 
     trySync();
 
-    return () => { cancelled = true; };
+    return () => { cancelled = true; clearTimeout(timer); };
   }, [router]);
 
   return (
@@ -55,7 +58,7 @@ export default function StripeSuccessPage() {
             <div className="w-16 h-16 mx-auto mb-8 rounded-2xl flex items-center justify-center" style={{ background: 'rgba(232,77,91,0.15)', border: '1px solid rgba(232,77,91,0.3)' }}>
               <div className="w-7 h-7 border-2 border-transparent rounded-full spin-r" style={{ borderTopColor: 'var(--red)' }} />
             </div>
-            <h1 className="font-display font-bold text-3xl mb-3">{t('Activando tu plan Pro...', 'Activating your Pro plan...')}</h1>
+            <h1 className="font-display font-bold text-3xl mb-3">{t('Comprobando tu suscripción…', 'Checking your subscription…')}</h1>
             <p className="text-zinc-500 font-mono-jb text-sm">{t('Estamos sincronizando tu suscripción. Un momento.', 'Syncing your subscription. Just a moment.')}</p>
           </>
         )}
@@ -67,9 +70,9 @@ export default function StripeSuccessPage() {
                 <polyline points="20 6 9 17 4 12" />
               </svg>
             </div>
-            <p className="font-mono-jb text-[13px] tracking-[0.3em] uppercase mb-3" style={{ color: 'var(--red)' }}>{t('BIENVENIDO A PRO', 'WELCOME TO PRO')}</p>
+            <p className="font-mono-jb text-[13px] tracking-[0.3em] uppercase mb-3" style={{ color: 'var(--red)' }}>{plan === 'business' ? t('BIENVENIDO A BUSINESS', 'WELCOME TO BUSINESS') : t('BIENVENIDO A PRO', 'WELCOME TO PRO')}</p>
             <h1 className="font-display font-bold text-3xl mb-3">{t('¡Todo listo!', 'You\'re all set!')}</h1>
-            <p className="text-zinc-400 text-sm mb-6">{t('Tu cuenta está activa con 200 generaciones al mes. Redirigiendo al panel...', 'Your account is active with 200 generations per month. Redirecting to dashboard...')}</p>
+            <p className="text-zinc-400 text-sm mb-6">{t('Tu suscripción está activa. Redirigiendo al panel…', 'Your subscription is active. Redirecting to your dashboard…')}</p>
             <div className="w-full h-1 rounded-full bg-white/10 overflow-hidden">
               <div className="h-full rounded-full" style={{ background: 'var(--red)', width: '100%' }} />
             </div>
@@ -83,11 +86,11 @@ export default function StripeSuccessPage() {
                 <circle cx="12" cy="12" r="10" /><line x1="12" y1="8" x2="12" y2="12" /><line x1="12" y1="16" x2="12.01" y2="16" />
               </svg>
             </div>
-            <h1 className="font-display font-bold text-3xl mb-3">{t('Pago recibido', 'Payment received')}</h1>
+            <h1 className="font-display font-bold text-3xl mb-3">{t('Suscripción pendiente de confirmar', 'Subscription pending confirmation')}</h1>
             <p className="text-zinc-400 text-sm mb-6">
               {t(
-                'Tu pago se procesó correctamente. Tu cuenta Pro se activará en unos minutos de forma automática.',
-                'Your payment was processed successfully. Your Pro account will activate automatically in a few minutes.'
+                'Puedes revisar el estado de tu suscripción en el panel.',
+                'You can check your subscription status on the dashboard.'
               )}
             </p>
             <button onClick={() => router.push('/dashboard')} className="btn-offset px-6 py-3 font-display text-sm">
