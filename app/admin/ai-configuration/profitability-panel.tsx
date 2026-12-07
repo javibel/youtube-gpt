@@ -18,7 +18,7 @@ const emailErrors: Record<string, string> = {
   'missing-owner': 'Falta configurar el destinatario del resumen.',
   'missing-mail-configuration': 'El transporte de correo carece de configuración.',
   'invalid-message': 'La dirección o el mensaje del propietario no es válido.',
-  'configuration-changed': 'La configuración del banco cambió durante la ejecuci?n.',
+  'configuration-changed': 'La configuración del banco cambió durante la ejecución.',
   'benchmark-expired': 'El banco agotó el tiempo disponible.',
   'not-issued': 'El envío perdió su autorización antes de salir.',
   'receipt-timeout': 'Resend no confirmó el envío dentro del plazo.',
