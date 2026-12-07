@@ -1030,6 +1030,7 @@ model PageView {
   // cuentas internas. Se marca al escribir y se excluye por defecto al consultar.
   // Sin esto las cifras mezclaban las visitas de Javier con las de usuarios reales.
   internal  Boolean  @default(false)
+  funnelContext Json? @map("funnel_context")
   createdAt DateTime @default(now()) @map("created_at")
 
   @@index([path, createdAt])

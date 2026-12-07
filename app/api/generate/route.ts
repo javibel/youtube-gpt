@@ -9,6 +9,7 @@ import { triggerConversionEmail } from '@/lib/lifecycle-trigger';
 import { createHash } from 'node:crypto';
 import { readGenerationQuota } from '@/lib/generation-quota';
 import { unkeyedTextGeneration, keyedTextGeneration, retrieveKeyedTextGeneration } from '@/lib/text-generation-attempt';
+import { trackQuotaResponse } from '@/lib/monetization-funnel';
 
 export const maxDuration = 60; // generación con Claude puede pasar de 15s en plantillas largas
 
@@ -115,6 +116,9 @@ async function generateOriginal(request: Request, context?: ExtensionGenerateCon
       return Response.json({ error: 'No autorizado' }, { status: 401 });
     }
     let userId: string | null = authenticatedUser.id;
+    const finish = (response: Response) => trackQuotaResponse(response, {
+      id: authenticatedUser.id, email: extAuth?.user.email ?? session?.user?.email,
+    }, extAuth ? 'extension' : 'web', 'generate');
     const generationId = operationKey === null ? null : 'generate_' + createHash('sha256')
       .update(JSON.stringify([userId,operationKey])).digest('hex');
     const inputDigest = createHash('sha256').update(JSON.stringify([template,
@@ -308,7 +312,7 @@ async function generateOriginal(request: Request, context?: ExtensionGenerateCon
     };
     if (operationKey === null) {
       const denied = await preflight();
-      if (denied) return denied;
+      if (denied) return finish(denied);
     }
 
     // Token limits per template — long-form content needs more tokens
@@ -391,9 +395,9 @@ async function generateOriginal(request: Request, context?: ExtensionGenerateCon
         inputs: { ...inputs, ...(generationId ? { _migrationRetry: { inputDigest, content, truncated } } : {}) },
         output: isContinuation ? previousContent + content : content, tokensUsed, ipAddress: getIp(request) } };
     };
-    if (operationKey === null) return unkeyedTextGeneration(ownerId, request.signal, () => execute(), client);
+    if (operationKey === null) return finish(await unkeyedTextGeneration(ownerId, request.signal, () => execute(), client));
     if (recovery !== null) return retrieveKeyedTextGeneration(ownerId, generationId!, request.signal, () => execute(true), client);
-    return keyedTextGeneration(ownerId, generationId!, request.signal, preflight, () => execute(), () => execute(true), client);
+    return finish(await keyedTextGeneration(ownerId, generationId!, request.signal, preflight, () => execute(), () => execute(true), client));
   } catch (error) {
     console.error('API Error:', error);
     const code = error && typeof error === 'object' && 'code' in error ? error.code : null;

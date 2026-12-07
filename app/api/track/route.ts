@@ -4,6 +4,8 @@ import { prisma } from '@/lib/prisma';
 import { rateLimitRequest } from '@/lib/rate-limit-db';
 import { auth } from '@/auth';
 import { isInternalAccount } from '@/lib/internal-accounts';
+import { authorizeExtensionMe, readExtensionMe } from '@/lib/extension-me-native-authorization';
+import { funnelEnabled, pricingAttribution, readUpgradeEvent, recordUpgradeEvent } from '@/lib/monetization-funnel';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -67,7 +69,27 @@ function isInternalRequest(req: NextRequest, userAgent: string | undefined, emai
 
 export async function POST(req: NextRequest) {
   try {
-    const { path, referrer } = await req.json();
+    const { path, referrer, funnel, ...body } = await req.json();
+
+    if (body.event !== undefined) {
+      try {
+        const event = funnelEnabled() ? readUpgradeEvent(body) : null;
+        const bearer = req.headers.has('authorization');
+        if (!event || bearer !== (event.source === 'extension')) return NextResponse.json({ ok: true });
+        if (!await rateLimitRequest(req, 'track-funnel', 60, 1)) return NextResponse.json({ ok: true });
+        const extension = bearer ? await authorizeExtensionMe(req) : null;
+        const owner = bearer
+          ? extension && await readExtensionMe(extension, crypto.randomUUID(), () => {})
+            .then(({ userId, email }) => ({ id: userId, email }))
+          : (await auth())?.user;
+        if (owner?.id && owner.email && !isInternalRequest(req, req.headers.get('user-agent') || undefined, owner.email)) {
+          await recordUpgradeEvent(owner.id, event);
+        }
+      } catch {
+        // Tracking can fail independently of the action or navigation.
+      }
+      return NextResponse.json({ ok: true });
+    }
 
     if (!path || typeof path !== 'string') {
       return NextResponse.json({ ok: false }, { status: 400 });
@@ -127,6 +149,7 @@ export async function POST(req: NextRequest) {
     // habia trafico real. Un INSERT tarda milisegundos: no hay nada que ahorrar aqui.
     try {
       await prisma.pageView.create({
+        select: { id: true },
         data: {
           path,
           referrer: referrer || undefined,
@@ -135,6 +158,7 @@ export async function POST(req: NextRequest) {
           userId,
           sessionId,
           internal,
+          ...(path === '/pricing' && funnelEnabled() ? { funnelContext: pricingAttribution(funnel, referrer) } : {}),
         },
       });
     } catch {

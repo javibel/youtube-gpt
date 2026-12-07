@@ -1042,6 +1042,20 @@ async function acknowledgeCoach(msg,sender){
 }
 
 async function handleMessage(msg,sender) {
+  if (msg.type === 'TRACK_UPGRADE') {
+    try {
+      const token = await getToken();
+      if (typeof token !== 'string' || !/^[a-f0-9]{64}$/.test(token)) return { ok: true };
+      await apiFetch(API_BASE + '/api/track', {
+        method: 'POST', credentials: 'omit', cache: 'no-store', timeoutMs: 3000, maxResponseBytes: 4096,
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+        body: JSON.stringify({ event: msg.event, source: 'extension', feature: msg.feature, ref: msg.ref }),
+      });
+    } catch {
+      // A best-effort event is independent of the extension UI.
+    }
+    return { ok: true };
+  }
   if (msg.type === 'COACH') return sendCoachFromDocument(msg,sender);
   if (msg.type === 'COACH_ACK') return acknowledgeCoach(msg,sender);
   if (msg.type === 'COACH_RETIRE') return retireCoachFromView(msg,sender);

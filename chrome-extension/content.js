@@ -115,7 +115,16 @@ function retireGenerationDisplays(){generationViewRevision++;for(const own of ge
 chrome.storage.onChanged.addListener((changes,area)=>{if(area==='local'&&(Object.hasOwn(changes,'ytv_token')||Object.hasOwn(changes,'ytv_lang')))retireGenerationDisplays();});
 document.addEventListener('yt-navigate-finish',()=>{for(const own of generationViewDisplays.values())if(!own.scope())own.retire();});
 for(const event of ['input','change'])document.addEventListener(event,()=>{for(const own of generationViewDisplays.values())if(!own.scope())own.retire();});
-function paintGeneration(owner,data,html){const own=data&&generationViewReceipts.get(data);if(!generationViewCurrent(data)||own.owner!==owner)return false;owner.innerHTML=html+(data.outcome==='generated'&&data.truncated?'<div class="ytv-hint">'+t('Resultado parcial. No se continuará automáticamente.','Partial result. It will not continue automatically.')+'</div>':'');own.nodes.push(...owner.children);return true;}
+function paintGeneration(owner,data,html){
+  const own=data&&generationViewReceipts.get(data);
+  if(!generationViewCurrent(data)||own.owner!==owner)return false;
+  owner.innerHTML=html+(data.outcome==='generated'&&data.truncated?'<div class="ytv-hint">'+t('Resultado parcial. No se continuará automáticamente.','Partial result. It will not continue automatically.')+'</div>':'');
+  own.nodes.push(...owner.children);
+  if (data.outcome === 'rejected' && typeof extensionUpgradeTracking !== 'undefined') {
+    extensionUpgradeTracking.observe(owner.querySelector('.ytv-cta-link'), 'generate');
+  }
+  return true;
+}
 function generateForView(owner,msg,coherent=()=>true){
  const input={template:msg.template,inputs:{...msg.inputs},lang:msg.lang||_lang};
  if(typeof input.template!=='string'||!input.template||!['en','es'].includes(input.lang)||!msg.inputs||typeof msg.inputs!=='object'||Array.isArray(msg.inputs)||Object.values(input.inputs).some(v=>typeof v!=='string'))return Promise.reject(Error('generation_input_changed'));
@@ -1728,6 +1737,9 @@ async function createAbView(button,owner,input,extraCheck=()=>true){
    if(!ack||ack.key!==data.key||ack.viewRef!==own.viewRef||ack.closed!==true)throw Error('ab_creation_unconfirmed');
    const result=Object.freeze({...data,...(data.test?{test:Object.freeze({...data.test})}:{})});own.data=result;own.closed=true;abCreateViewReceipts.set(result,own);own.check();
    paint(result.outcome==='created'?renderAbCreated(result):renderAbTestOutcome({message:result.code},result.limit));
+   if (result.code === 'pro_required' && typeof extensionUpgradeTracking !== 'undefined') {
+     extensionUpgradeTracking.observe(owner.querySelector('.ytv-ab-upsell a'), 'ab-test');
+   }
    if(result.outcome==='rejected')button.disabled=false;
    clearTimeout(own.timer);own.timer=setTimeout(own.retire,Math.max(1,Math.min(own.deadline-performance.now(),result.expiresAt-Date.now())));return result;
   }catch{own.retire();if(own.scope())paint(renderAbTestOutcome({message:'ab_creation_unconfirmed'}));}

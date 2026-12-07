@@ -1,10 +1,11 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { toast } from '@/components/Toaster';
 import { CrossIcon, LockIcon, BoltIcon, TargetIcon, ChatIcon, InfinityIcon, UsersIcon, TrophyIcon, RocketIcon, DiamondIcon } from '@/components/icons';
 import { useCurrency } from '@/components/CurrencyProvider';
 import { PRICES, formatPrice } from '@/lib/pricing';
+import { trackWebUpgrade } from '@/lib/monetization-funnel-client';
 
 interface LimitReachedModalProps {
   onClose: () => void;
@@ -14,6 +15,12 @@ interface LimitReachedModalProps {
 
 export default function LimitReachedModal({ onClose, reason = 'limit', lang = 'es' }: LimitReachedModalProps) {
   const [loading, setLoading] = useState(false);
+  const tracked = useRef(false);
+  useEffect(() => {
+    if (tracked.current) return;
+    tracked.current = true;
+    trackWebUpgrade('upgrade_shown', 'video-tips');
+  }, []);
   const [selectedPlan, setSelectedPlan] = useState<'monthly' | 'yearly' | 'business_monthly' | 'business_yearly'>('monthly');
   const t = (es: string, en: string) => lang === 'en' ? en : es;
   const currency = useCurrency();
@@ -25,6 +32,8 @@ export default function LimitReachedModal({ onClose, reason = 'limit', lang = 'e
   const bizMoEquiv = formatPrice(PRICES.business.yearly.eur / 12, currency, lang);
 
   async function handleUpgrade() {
+    trackWebUpgrade('upgrade_clicked', 'video-tips');
+    trackWebUpgrade('checkout_requested', 'video-tips');
     setLoading(true);
     try {
       const res = await fetch('/api/stripe/checkout', {

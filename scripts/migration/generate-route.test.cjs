@@ -24,6 +24,7 @@ function harness(options={}){
  const native=load('lib/extension-generate-native-authorization.ts',{'@/lib/prisma':{prisma}},{Date,Headers,TextEncoder,AbortController,...options.nativeGlobals});
  const originalFactory=runtime.getMessagesTask.bind(runtime);runtime.getMessagesTask=(...args)=>options.nativeStep?options.nativeStep('factory',()=>originalFactory(...args)):originalFactory(...args);
  const route=load('app/api/generate/route.ts',{
+  ...(options.funnel && {'@/lib/monetization-funnel': options.funnel}),
 
   '@/lib/extension-generate-native-authorization':native,
   '@/lib/text-generation-attempt':require('./text-generation-attempt-fixture.cjs')(prisma,planMock),

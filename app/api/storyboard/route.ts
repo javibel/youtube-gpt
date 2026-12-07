@@ -6,6 +6,7 @@ import { getMessagesTask } from '@/lib/ai/task-runtime';
 import { createHash } from 'node:crypto';
 import { readGenerationQuota } from '@/lib/generation-quota';
 import { unkeyedStoryboardGeneration, keyedStoryboardGeneration, retrieveKeyedStoryboardGeneration, type TextGenerationResult } from '@/lib/text-generation-attempt';
+import { trackQuotaResponse } from '@/lib/monetization-funnel';
 
 export const maxDuration = 60;
 
@@ -102,7 +103,8 @@ async function storyboard(request: Request, wait: ReturnType<typeof storyboardHt
   const session = await wait.run(() => auth());
   if (!session?.user?.id) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
-  const userId = session.user.id;
+  const { id: userId, email } = session.user;
+  const finish = (response: Response) => trackQuotaResponse(response, { id: userId, email }, 'web', 'video-tips');
   const operationKey = request.headers.get('idempotency-key');
   if (operationKey !== null && !/^[A-Za-z0-9._:-]{1,128}$/.test(operationKey)) {
     return NextResponse.json({ error: 'Invalid operation key' }, { status: 400 });
@@ -217,7 +219,7 @@ async function storyboard(request: Request, wait: ReturnType<typeof storyboardHt
   };
   if (operationKey === null) {
     const denied = await preflight();
-    if (denied) return denied;
+    if (denied) return finish(denied);
   }
 
   const execute = async (readOnly = false): Promise<Response | TextGenerationResult> => {
@@ -275,5 +277,5 @@ async function storyboard(request: Request, wait: ReturnType<typeof storyboardHt
     const result = await wait.run(() => confirmed.json());
     return NextResponse.json({ storyboard: result.content }, { headers: { 'Cache-Control': 'no-store' } });
   }
-  return confirmed;
+  return finish(confirmed);
 }

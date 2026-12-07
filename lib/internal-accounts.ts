@@ -1,6 +1,6 @@
 // Cuentas internas / de prueba — NUNCA reciben emails de marketing (G4).
 // Confirmadas por Javier 2026-06-13. Añadir aquí cualquier cuenta de test futura.
-const INTERNAL_EMAILS = new Set<string>([
+export const internalAccountEmails = Object.freeze([
   'javibel214@gmail.com',
   'javibel@yahoo.com',
   'jimeno_plata@yahoo.es',
@@ -10,6 +10,7 @@ const INTERNAL_EMAILS = new Set<string>([
   'antibrg01@blogerspace.com',// correo temporal
   'gorgeous1@web-library.net',// correo temporal
 ]);
+const INTERNAL_EMAILS = new Set<string>(internalAccountEmails);
 
 export function isInternalAccount(email: string | null | undefined): boolean {
   if (!email) return false;

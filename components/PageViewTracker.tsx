@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from 'react';
 import { usePathname } from 'next/navigation';
+import { webFunnelEnabled } from '@/lib/monetization-funnel-client';
 
 export default function PageViewTracker() {
   const pathname = usePathname();
@@ -9,7 +10,19 @@ export default function PageViewTracker() {
 
   useEffect(() => {
     if (pathname === lastPath.current) return;
+    const previousPath = lastPath.current;
     lastPath.current = pathname;
+
+    let funnel;
+    if (webFunnelEnabled() && pathname === '/pricing') {
+      const params = new URLSearchParams(window.location.search);
+      funnel = {
+        source: params.get('utm_source') ?? (previousPath ? 'web' : undefined),
+        medium: params.get('utm_medium'),
+        feature: params.get('utm_content'),
+        ref: params.get('ytv_funnel'),
+      };
+    }
 
     fetch('/api/track', {
       method: 'POST',
@@ -17,6 +30,7 @@ export default function PageViewTracker() {
       body: JSON.stringify({
         path: pathname,
         referrer: document.referrer || undefined,
+        ...(funnel ? { funnel } : {}),
       }),
     }).catch(() => {});
   }, [pathname]);

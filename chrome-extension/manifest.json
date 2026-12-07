@@ -33,6 +33,7 @@
         "https://studio.youtube.com/*"
       ],
       "js": [
+        "upgrade-tracking.js",
         "content.js"
       ],
       "css": [

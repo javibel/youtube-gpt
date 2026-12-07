@@ -1,0 +1,82 @@
+import { after } from 'next/server';
+import { isInternalAccount } from '@/lib/internal-accounts';
+import { getUserPlan } from '@/lib/plans';
+import { prisma } from '@/lib/prisma';
+
+type Surface = 'web' | 'extension';
+const features = ['generate', 'video-tips', 'ab-test', 'video-batch', 'daily-ideas', 'checkout'] as const;
+type Feature = typeof features[number];
+const isFeature = (value: unknown): value is Feature => features.some(feature => feature === value);
+const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/;
+const isRef = (value: unknown): value is string => typeof value === 'string' && uuid.test(value);
+
+export function funnelEnabled() {
+  return process.env.MONETIZATION_FUNNEL_ENABLED === '1';
+}
+
+export function readUpgradeEvent(value: unknown) {
+  if (!value || typeof value !== 'object') return null;
+  const { event, source, feature, ref } = value as Record<string, unknown>;
+  if ((event !== 'upgrade_shown' && event !== 'upgrade_clicked' && event !== 'checkout_requested')
+    || (source !== 'web' && source !== 'extension') || !isFeature(feature)
+    || (ref !== undefined && !isRef(ref))) return null;
+  if (event === 'checkout_requested' && (source !== 'web' || ref !== undefined)) return null;
+  return { event, source, feature, ref } as const;
+}
+
+export function pricingAttribution(value: unknown, referrer: unknown) {
+  const attrs = value && typeof value === 'object' ? value as Record<string, unknown> : {};
+  const { source, medium, feature, ref } = attrs;
+  const origin = source === 'extension' || source === 'web' ? source : referrerOrigin(referrer);
+  const fromLegacyLink = medium === 'abtest' ? 'ab-test' : medium === 'quota' || medium === 'panel' ? 'generate' : undefined;
+  const attributedFeature = isFeature(feature) ? feature : origin === 'extension' ? fromLegacyLink : undefined;
+  return {
+    origin,
+    ...(attributedFeature ? { feature: attributedFeature } : {}),
+    ...(isRef(ref) && attributedFeature && (origin === 'web' || origin === 'extension') ? { ref } : {}),
+  };
+}
+
+function referrerOrigin(value: unknown) {
+  if (typeof value !== 'string' || value.length > 2048) return 'direct';
+  try {
+    const url = new URL(value);
+    if (url.protocol === 'chrome-extension:') return 'extension';
+    return ['ytubviral.com', 'www.ytubviral.com'].includes(url.hostname) ? 'web' : 'external';
+  } catch {
+    return 'direct';
+  }
+}
+
+export async function recordUpgradeEvent(userId: string, event: NonNullable<ReturnType<typeof readUpgradeEvent>>) {
+  const { event: stage, source, feature, ref } = event;
+  await prisma.extensionEvent.create({ data: {
+    userId, action: `funnel:${stage}:${source}:${feature}`,
+    ...(ref ? { id: `funnel:${stage}:${ref}` } : {}),
+  } });
+}
+
+export function trackQuotaResponse(response: Response, owner: { id: string; email?: string | null },
+  source: Surface, feature: Feature): Response {
+  if (!funnelEnabled() || response.status !== 429 || isInternalAccount(owner.email)) return response;
+  try {
+    const { id } = owner;
+    const payload = response.clone().json().catch(() => null);
+    const observedAt = new Date();
+    after(async () => {
+      try {
+        const body = await payload;
+        if (body?.limitReached !== true) return;
+        const plan = await getUserPlan(id);
+        await prisma.extensionEvent.create({ data: {
+          userId: id, action: `funnel:quota_reached:${source}:${feature}:${plan}`, createdAt: observedAt,
+        } });
+      } catch {
+        // Analytics is independent of generation and its response.
+      }
+    });
+  } catch {
+    // A missing request lifecycle must also leave the response intact.
+  }
+  return response;
+}

@@ -1,4 +1,5 @@
 import { syncDenied, denyOtherBilling } from '@/lib/subscription-sync-denial';
+import { trackWebUpgrade } from '@/lib/monetization-funnel-client';
 export type CheckoutOwner = Readonly<{ userId: string; email: string }>;
 export type CheckoutPlan = 'monthly' | 'yearly' | 'business_monthly' | 'business_yearly';
 export type CheckoutReceipt = Readonly<{ userId: string; email: string; key: string; plan: CheckoutPlan; lang: 'es' | 'en'; mode: 'simulated'; url: string }>;
@@ -88,6 +89,7 @@ export function beginCheckout(owner: CheckoutOwner, plan: CheckoutPlan, lang: 'e
   const original = Promise.resolve().then(async (): Promise<CheckoutOutcome> => {
     try {
       if (performance.now() >= deadline || !canConsume()) return uncertain();
+      trackWebUpgrade('checkout_requested', 'checkout');
       const response = await fetch('/api/stripe/checkout', { method: 'POST', cache: 'no-store', redirect: 'error', headers: { 'Content-Type': 'application/json', 'Idempotency-Key': key }, body });
       const value: unknown = await checkoutBody(response, canConsume);
       if (!canConsume()) return uncertain();
