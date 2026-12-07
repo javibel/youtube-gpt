@@ -104,6 +104,24 @@ test('a settled incomplete judge retries once with a larger allowance and the re
     }
   }
 });
+test('rubric answers that previously scored 110 are measured against the fixed criterion maxima', async () => {
+  const grades = ([grounding, actionability, taskFit]) => ({ grounding, actionability, taskFit });
+  const rows = [
+    { answer: [4, 4, 3], strong: [4, 3, 3], weak: [0, 0, 0], expected: 91.67 },
+    { answer: [4, 4, 4], strong: [4, 4, 3], weak: [1, 0, 0], expected: 100 },
+    { answer: [0, 0, 0], strong: [4, 4, 3], weak: [1, 0, 0], expected: 0 },
+  ];
+  for (const { answer, strong, weak, expected } of rows) {
+    const sum = row => row.reduce((total, value) => total + value, 0);
+    if (expected > 0) assert.equal(100 * (sum(answer) - sum(weak)) / (sum(strong) - sum(weak)), 110);
+    const mock = fake({ judge: true, change(identity, index) {
+      if (index === 2) return receipt(identity, { A: grades(answer), B: grades(strong), C: grades(weak) }, 10);
+    } });
+    const { results } = await bench(mock, true);
+    assert.equal(results[0].cases[0].score, expected);
+    assert.equal(results[0].cases[0].judgeStatus, 'scored');
+  }
+});
 test('each 5.5 candidate is eligible and Claude vs Claude shares a blind OpenAI judge', async () => {
   const ids = ['claude-haiku-5-5', 'claude-sonnet-5-5', 'claude-opus-5-5'];
   for (const benchmarkTask of policy.benchmarkTasks) for (const model of ids) {

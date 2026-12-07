@@ -79,7 +79,8 @@ function objective(task: BenchmarkTask, result: Readonly<Result> | undefined, la
 }
 const labels = ['A', 'B', 'C'] as const;
 const dimensions = ['grounding', 'actionability', 'taskFit'] as const;
-const scoreDimension: OutputSchema = { type: 'number', minimum: 0, maximum: 4 };
+const maxCriterionScore = 4;
+const scoreDimension: OutputSchema = { type: 'number', minimum: 0, maximum: maxCriterionScore };
 const answerScores: OutputSchema = { type: 'object', additionalProperties: false, required: [...dimensions],
   properties: { grounding: scoreDimension, actionability: scoreDimension, taskFit: scoreDimension } };
 const judgeSchema: OutputSchema = { type: 'object', additionalProperties: false, required: [...labels],
@@ -92,12 +93,13 @@ function calibrated(data: unknown, order: readonly string[]) {
     const row = data[label];
     if (!record(row)) return null;
     const values = dimensions.map(key => row[key]);
-    if (values.some(value => typeof value !== 'number' || !Number.isInteger(value) || value < 0 || value > 4)) return null;
+    if (values.some(value => typeof value !== 'number' || !Number.isInteger(value) || value < 0 || value > maxCriterionScore)) return null;
     totals[order[index]] = (values as number[]).reduce((sum, value) => sum + value, 0);
   }
   if (totals.strong - totals.weak < 4) return null;
-  // Keep the relative distance, including outputs that beat the strong anchor.
-  return Math.round(10000 * (totals.answer - totals.weak) / (totals.strong - totals.weak)) / 100;
+  // Anchors check that the judge distinguishes the examples. The rubric's
+  // three fixed criterion maxima define the scale for every answer.
+  return Math.round(10000 * totals.answer / (dimensions.length * maxCriterionScore)) / 100;
 }
 const count = (value: unknown): value is number => typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
 const rejectedBeforeDispatch = new Set(['quota', 'capability', 'permissions', 'credentials', 'provider_unavailable']);
