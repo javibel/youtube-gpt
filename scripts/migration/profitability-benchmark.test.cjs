@@ -34,7 +34,10 @@ function fake({ judge = false, change } = {}) {
     const kind = identity.instructionsVersion;
     if (kind === 'profitability-rubric-v1') {
       assert(judge);
-      assert(params.max_tokens <= 200);
+      const { initial, retry } = policy.judgeOutputTokens(identity.benchmark.model);
+      assert([initial, retry].includes(params.max_tokens));
+      const override = change?.(identity, calls.length, params);
+      if (override) return override;
       const { answers, reference } = JSON.parse(params.messages[0].content.split('\n')[1]);
       const weak = dataset.cases.find(item => item.reference === reference).weak.en;
       const scores = {};
@@ -73,6 +76,33 @@ test('fixed paired fixtures, token normalization and blind cross-provider judge'
   assert(Object.values(second.cases[1].checks).every(Boolean));
   assert.equal(mock.calls[0].params.messages[0].content, mock.calls[fixtureCount * 2].params.messages[0].content);
   assert.equal(mock.calls[1].identity.benchmark.remainingMicros, 499900);
+});
+test('a settled incomplete judge retries once with a larger allowance and the reduced ceiling', async () => {
+  for (const blocked of [false, true]) {
+    const mock = fake({ judge: true, change(identity, index) {
+      if (index === 2 || index === 5 || index === 6) {
+        return receipt(identity, null, index === 2 && blocked ? 499900 : 30, { status: 'incomplete', text: '{' });
+      }
+    } });
+    const result = await bench(mock, true);
+    const [first, second] = result.results[0].cases;
+    const limits = policy.judgeOutputTokens(candidate.model);
+    assert.deepEqual(Array.from(first.judgeAttempts, x => x.maxTokens), [limits.initial, limits.retry]);
+    if (blocked) {
+      assert.equal(mock.calls.length, 2);
+      assert.equal(first.score, null);
+      assert.equal(first.judgeStatus, 'incomplete-retry-ceiling');
+      assert.equal(result.confirmedCostMicros, policy.benchmarkCapMicros);
+    } else {
+      assert.equal(mock.calls[2].identity.benchmark.remainingMicros, 499870);
+      assert.equal(first.score, 100);
+      assert.equal(first.judgeStatus, 'scored');
+      assert.equal(second.score, null);
+      assert.equal(second.judgeStatus, 'incomplete-after-retry');
+      assert.equal(second.judge.status, 'incomplete');
+      assert.equal(result.confirmedCostMicros, fixtureCount * 200 + 80);
+    }
+  }
 });
 test('each 5.5 candidate is eligible and Claude vs Claude shares a blind OpenAI judge', async () => {
   const ids = ['claude-haiku-5-5', 'claude-sonnet-5-5', 'claude-opus-5-5'];
@@ -157,6 +187,13 @@ test('real shared factory/store/runner admits a different model into monthly SQL
     assert.match([...h.state.runs.values()][0].dispatch_digest, /^[a-f0-9]{64}$/);
     assert.equal([...h.state.runs.values()][0].snapshot.exception.authorizedBy, policy.benchmarkService);
     assert.deepEqual(h.state.dispatches, [candidate.providerId]);
+    const judge = await prepared.factory({ ...identity, instructionsVersion: policy.benchmarkRubric });
+    const { retry } = policy.judgeOutputTokens(candidate.model);
+    await assert.rejects(judge.create({ ...params, max_tokens: retry + 1 }), { code: 'quota' });
+    assert.equal((await judge.create({ ...params, max_tokens: retry })).execution.status, 'completed');
+    const generation = await prepared.factory(identity);
+    await assert.rejects(generation.create({ ...params, max_tokens: 201 }), { code: 'quota' });
+    assert.equal(h.state.reserveCalls, 2);
   } finally {
     if (previous === undefined) delete process.env.AI_PROFITABILITY_MANUAL_ENABLED;
     else process.env.AI_PROFITABILITY_MANUAL_ENABLED = previous;
@@ -191,7 +228,7 @@ test('pilot replay uses native response normalization, widened Haiku 5.5 and a c
       toolPolicy: { maxCalls: 0, allowed: [] },
       budget: { currency: 'USD', maxCostMicros: 500000, maxOutputTokens: params.max_tokens, deadlineMs: 1000 },
     };
-    assert(params.max_tokens <= 200, 'The same SEO facade cap applies to generation and the judge');
+    assert.equal(params.max_tokens, grading ? policy.judgeOutputTokens(model).initial : 200);
     let body;
     if (grading) {
       const { answers, reference } = JSON.parse(params.messages[0].content.split('\n')[1]);
@@ -246,7 +283,7 @@ test('completed answers with failed checks are judged and skipped cases have a c
   assert.equal((await bench(fake())).results[0].cases[0].judgeStatus, 'disabled');
 });
 
-test('six unique synthetic cases per task and the complete judged cost projection fit the cap', () => {
+test('six unique synthetic cases per task and initial judge projections fit each run ceiling', () => {
   const { syntheticImage, isSyntheticThumbnail, rates55 } = require('../../lib/ai/adapters/anthropic-5-5.cjs');
   const { RATES, createOpenAIPricing } = require('../../lib/ai/adapters/openai-pricing.cjs');
   const release = require('../../lib/ai/ytubviral-native-release.json');
@@ -285,10 +322,12 @@ test('six unique synthetic cases per task and the complete judged cost projectio
       const maximum = release.modelOutputTokens[benchmarkTask][option.model] ??
         release.policies[benchmarkTask].budget.maxOutputTokens;
       return sum + cases.length * (price(option.model, vision ? 2500 : 1000, maximum) +
-        price(grader.model, 4500, vision ? 256 : 192));
+        price(grader.model, 4500, policy.judgeOutputTokens(grader.model).initial));
     }, 0);
     const theoretical = estimate([active, haiku55, luna, terra]);
     const admitted = estimate([active, haiku55, luna, vision ? sonnet55 : terra]);
+    assert(theoretical < policy.benchmarkCapMicros);
+    assert(admitted < policy.benchmarkCapMicros);
     theoreticalTotal += theoretical;
     admittedTotal += admitted;
     if (vision) {
@@ -304,7 +343,5 @@ test('six unique synthetic cases per task and the complete judged cost projectio
     }
     console.log(JSON.stringify({ task: benchmarkTask, theoreticalMicros: theoretical, admittedMicros: admitted }));
   }
-  assert(theoreticalTotal < policy.benchmarkCapMicros);
-  assert(admittedTotal < policy.benchmarkCapMicros);
   console.log(JSON.stringify({ theoreticalTotal, admittedTotal }));
 });

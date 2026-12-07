@@ -2,7 +2,7 @@ import { validateData } from '@/contracts/ai/v1/core.cjs';
 import { auditInsights } from '@/lib/audit-contract';
 import { parseModelJson } from './public-seo-output.cjs';
 import type { OutputSchema, Result } from '@/contracts/ai/v1/core.cjs';
-import { benchmarkCapMicros, benchmarkService, candidatesFor, judgeFor, sameModel, type BenchmarkTask, type ModelSelection } from './benchmark-policy.cjs';
+import { benchmarkCapMicros, benchmarkRubric, benchmarkService, candidatesFor, judgeFor, judgeOutputTokens, sameModel, type BenchmarkTask, type ModelSelection } from './benchmark-policy.cjs';
 import { benchmarkFixtures, fixtureInstructionsVersion, fixtureVersion } from './benchmark-fixtures';
 import type { MessageContent, MessagesTask, TaskIdentity } from './task-runtime';
 
@@ -18,12 +18,14 @@ export type BenchmarkCall = {
   inputTokens: number | null;
   outputTokens: number | null;
 };
+type JudgeAttempt = BenchmarkCall & { selection: ModelSelection; maxTokens: number };
 type BenchmarkCase = BenchmarkCall & {
   fixture: string;
   checks: Checks;
   score: number | null;
   judgeStatus: string;
-  judge: (BenchmarkCall & { selection: ModelSelection }) | null;
+  judge: JudgeAttempt | null;
+  judgeAttempts: JudgeAttempt[];
 };
 export type BenchmarkReport = Awaited<ReturnType<typeof runProfitabilityBenchmark>>;
 const blank = (): Checks => ({ complete: false, json: false, fields: false, length: false, language: false });
@@ -124,7 +126,7 @@ export async function runProfitabilityBenchmark({
     let receipt: Receipt;
     try {
       const facade = await getTask({ taskType: task, serviceId: benchmarkService, language,
-        instructionsVersion: judge ? 'profitability-rubric-v1' : fixtureInstructionsVersion,
+        instructionsVersion: judge ? benchmarkRubric : fixtureInstructionsVersion,
         outputSchema: schema, benchmark: { ...selection, revision, remainingMicros: remaining } }, { signal });
       receipt = await facade.create({ max_tokens: maxTokens, messages: [{ role: 'user', content }] }, { signal });
     } catch (error) {
@@ -163,6 +165,7 @@ export async function runProfitabilityBenchmark({
       const { checks, output } = objective(task, response.result, fixture.language);
       let score: number | null = null;
       let judge: BenchmarkCase['judge'] = null;
+      const judgeAttempts: JudgeAttempt[] = [];
       const grader = withJudge && checks.complete ? judgeFor(task, selection, active) : undefined;
       let judgeStatus = !withJudge ? 'disabled' : !checks.complete ? 'generation-incomplete' : 'judge-unavailable';
       if (grader) {
@@ -176,15 +179,25 @@ export async function runProfitabilityBenchmark({
           'actionability (specific and feasible action), and taskFit (addresses the requested task and language). ' +
           'Use integers 0 = absent or wrong, 1 = poor, 2 = partial, 3 = good, 4 = excellent.\n' +
           JSON.stringify({ task: fixture.prompt, reference: fixture.reference, answers });
-        // The SEO facade admits up to 200 tokens. Leave its generation
-        // allowance distinct from the fixed rubric request.
-        const graded = await call(grader, 'en', prompt, task === 'public.seo-tip' ? 192 : 256, judgeSchema, true);
-        judge = { selection: grader, ...graded.call };
-        score = graded.result?.status === 'completed' ? calibrated(graded.result.data, order) : null;
-        judgeStatus = score !== null ? 'scored' : graded.call.status === 'completed' ? 'uncalibrated'
-          : graded.result?.error?.code ?? (graded.call.status === 'not-run' ? stopReason ?? 'not-run' : graded.call.status);
+        const limits = judgeOutputTokens(grader.model);
+        for (const maxTokens of [limits.initial, limits.retry]) {
+          const retried = judgeAttempts.length > 0;
+          const graded = await call(grader, 'en', prompt, maxTokens, judgeSchema, true);
+          const attempt = { selection: grader, maxTokens, ...graded.call };
+          judgeAttempts.push(attempt);
+          if (attempt.costMicros !== null || !judge) judge = attempt;
+          score = graded.result?.status === 'completed' ? calibrated(graded.result.data, order) : null;
+          if (graded.call.status === 'incomplete') {
+            judgeStatus = retried ? 'incomplete-after-retry' : 'incomplete';
+            continue;
+          }
+          const failure = graded.result?.error?.code ?? (graded.call.status === 'not-run' ? stopReason ?? 'not-run' : graded.call.status);
+          judgeStatus = score !== null ? 'scored' : graded.call.status === 'completed' ? 'uncalibrated'
+            : retried ? 'incomplete-retry-' + failure : failure;
+          break;
+        }
       }
-      cases.push({ fixture: fixture.id, ...response.call, checks, score, judgeStatus, judge });
+      cases.push({ fixture: fixture.id, ...response.call, checks, score, judgeStatus, judge, judgeAttempts });
     }
     results.push({ selection, cases });
   }

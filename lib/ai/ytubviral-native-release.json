@@ -1145,6 +1145,18 @@
       "claude-opus-5-5": 2400
     }
   },
+  "judgeOutputTokens": {
+    "claude-haiku-4-5-20251001": { "initial": 384, "retry": 768 },
+    "claude-opus-4-6": { "initial": 768, "retry": 1536 },
+    "claude-opus-4-8": { "initial": 768, "retry": 1536 },
+    "claude-sonnet-4-6": { "initial": 640, "retry": 1280 },
+    "claude-haiku-5-5": { "initial": 640, "retry": 1280 },
+    "claude-sonnet-5-5": { "initial": 640, "retry": 1280 },
+    "claude-opus-5-5": { "initial": 768, "retry": 1536 },
+    "gpt-6.1-terra": { "initial": 640, "retry": 1280 },
+    "gpt-6-luna": { "initial": 640, "retry": 1280 },
+    "gpt-6.2-sol": { "initial": 640, "retry": 1280 }
+  },
   "modelIds": [
     "claude-haiku-4-5-20251001",
     "claude-opus-4-6",
