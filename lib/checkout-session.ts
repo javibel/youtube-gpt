@@ -1,7 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { prisma } from '@/lib/prisma';
 import { stripe } from '@/lib/stripe';
-import { PRICES, formatPrice, type Currency } from '@/lib/pricing';
+import { PRICES, formatPrice, founderPriceLabel, type Currency } from '@/lib/pricing';
+import { FOUNDER_COUPON_ID, founderSeatsLeft, getProPriceId } from '@/lib/founder-offer';
 import type Stripe from 'stripe';
 import { checkoutURL, type CheckoutPlan } from '@/lib/checkout-contract';
 import type { Prisma } from '@prisma/client';
@@ -10,8 +11,8 @@ export { checkoutURL };
 
 function getPriceId(plan: CheckoutPlan): string | null {
   switch (plan) {
-    case 'monthly': return process.env.STRIPE_PRO_PRICE_ID?.trim() || null;
-    case 'yearly': return process.env.STRIPE_PRO_YEARLY_PRICE_ID?.trim() || null;
+    case 'monthly':
+    case 'yearly': return getProPriceId(plan);
     case 'business_monthly': return process.env.STRIPE_BUSINESS_PRICE_ID?.trim() || null;
     case 'business_yearly': return process.env.STRIPE_BUSINESS_YEARLY_PRICE_ID?.trim() || null;
   }
@@ -55,6 +56,13 @@ function getSubmitMessage(plan: CheckoutPlan, isEn: boolean, trialEligible: bool
   return yearly
     ? (isEn ? `Annual plan — ${p}/yr. Your Pro access activates instantly. No surprise renewals.` : `Plan anual — ${p}/año. Tu acceso Pro se activa al instante. Sin renovaciones sorpresa.`)
     : (isEn ? 'Your YTubViral.com Pro subscription activates instantly. Cancel anytime.' : 'Tu suscripción a YTubViral.com Pro se activa al instante. Puedes cancelar en cualquier momento.');
+}
+
+function getFounderSubmitMessage(plan: 'monthly' | 'yearly', lang: 'es' | 'en', trialEligible: boolean, currency: Currency) {
+  const price = founderPriceLabel(plan, currency, lang);
+  const terms = lang === 'en' ? ' while you keep your subscription.' : ' mientras mantengas la suscripción.';
+  const trial = lang === 'en' ? ' 7 days free. Cancel before day 7 at no cost.' : ' 7 días gratis. Cancela antes del día 7 sin coste.';
+  return price + terms + (trialEligible ? trial : '');
 }
 
 
@@ -131,6 +139,8 @@ export async function checkoutOriginal(owner: Owner, input: unknown, key: string
     if (!user || user.id !== own.userId || user.email !== own.email) return { ok: false, status: 401, error: 'Unauthorized' };
     const alreadySubscribed = (): Outcome => ({ ok: false, status: 409, error: 'already_subscribed' });
     if (paid(user.subscription)) return alreadySubscribed();
+    const founderPlan = (plan === 'monthly' || plan === 'yearly') && await founderSeatsLeft() > 0 ? plan : null;
+    check();
     const selection = Object.freeze({ name: user.name, subscriptionId: user.subscription?.id ?? null,
       customerId: user.subscription?.stripeCustomerId ?? null, previousPrice: user.subscription?.stripePriceId ?? null });
     const lock = async (tx: Prisma.TransactionClient) => {
@@ -194,11 +204,14 @@ export async function checkoutOriginal(owner: Owner, input: unknown, key: string
       check();
       const session = await stripe.checkout.sessions.create({
         customer: customerId, expires_at: Math.ceil(Date.now() / 1000) + 1800 + 5, line_items: [{ price: priceId, quantity: 1 }], mode: 'subscription',
-        currency, allow_promotion_codes: true, locale: lang,
+        currency, locale: lang,
+        ...(founderPlan ? { discounts: [{ coupon: FOUNDER_COUPON_ID }] } : { allow_promotion_codes: true }),
         success_url: 'https://ytubviral.com/stripe/success', cancel_url: 'https://ytubviral.com/dashboard', metadata: { userId: own.userId, checkoutAttemptId: captured.id },
         subscription_data: { description: getPlanDescription(plan, isEn, currency), metadata: { userId: own.userId, service: 'YTubViral.com', plan: tierPlan },
           ...(trialEligible ? { trial_period_days: 7 } : {}) },
-        custom_text: { submit: { message: getSubmitMessage(plan, isEn, trialEligible, currency) } },
+        custom_text: { submit: { message: founderPlan
+          ? getFounderSubmitMessage(founderPlan, lang, trialEligible, currency)
+          : getSubmitMessage(plan, isEn, trialEligible, currency) } },
       }, { idempotencyKey: 'ytv-checkout-session:' + captured.id });
       check(); if (!session || !sessionID(session.id) || session.status !== 'open' || !checkoutURL(session.url)) throw Error('Checkout unconfirmed');
       // Provider effects cannot be rolled back with SQL. An ambiguous provider,

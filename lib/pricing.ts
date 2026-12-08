@@ -22,6 +22,25 @@ export const PRICES = {
   business: { monthly: { eur: 29.99, usd: 29.99 }, yearly: { eur: 299, usd: 299 } },
 } as const;
 
+export const FOUNDER_SEAT_LIMIT = 20;
+export const FOUNDER_PERCENT_OFF = 50;
+
+function founderAmount(amount: number): number {
+  const cents = Math.round(amount * 100);
+  return (cents - Math.round(cents * FOUNDER_PERCENT_OFF / 100)) / 100;
+}
+
+export const FOUNDER_PRICES = {
+  monthly: founderAmount(PRICES.pro.monthly.eur),
+  yearly: founderAmount(PRICES.pro.yearly.eur),
+};
+
+export function founderPriceLabel(interval: 'monthly' | 'yearly', currency: Currency, lang: 'es' | 'en') {
+  const amount = formatPrice(FOUNDER_PRICES[interval], currency, lang);
+  if (lang === 'en') return `Founder price: ${amount}/${interval === 'monthly' ? 'mo' : 'yr'} forever`;
+  return `Precio Fundador: ${amount}/${interval === 'monthly' ? 'mes' : 'año'} para siempre`;
+}
+
 const SYMBOL: Record<Currency, string> = { eur: '€', usd: '$' };
 
 // Los precios son idénticos en dígitos entre EUR y USD, así que solo cambia
