@@ -1,5 +1,6 @@
 'use strict';
 const assert=require('node:assert/strict'),{load}=require('./route-harness.cjs'),{deferred,flush}=require('./chat-widget-harness.cjs');
+const { founderStripeFixture, couponId } = require('./founder-stripe-fixture.cjs');
 const copy=v=>JSON.parse(JSON.stringify(v));
 function harness(options={}){
  let now=1000,serial=0,txs=0,row=options.prior?{id:'retained',state:options.prior,createdAt:new Date(Date.now()-(options.age??0)),stripeCustomerId:options.age?'cus_synthetic':null,stripeSessionId:options.prior==='complete'?'cs_live_Abandoned123':null}:null;
@@ -17,11 +18,13 @@ function harness(options={}){
  }};
  const globals={performance:{now:()=>now},setTimeout(fn,ms){const id=++serial;timers.set(id,{fn,at:now+ms});return id;},clearTimeout:id=>timers.delete(id),process:{env:options.noPrice?{}:{STRIPE_PRO_PRICE_ID:'price_synthetic_monthly',STRIPE_PRO_YEARLY_PRICE_ID:'price_synthetic_yearly',STRIPE_BUSINESS_PRICE_ID:'price_synthetic_business_monthly',STRIPE_BUSINESS_YEARLY_PRICE_ID:'price_synthetic_business_yearly'}}};
  const stripe={customers:{create:args=>{queries.push({customer:args});return step('customer',()=>options.badCustomer?{id:'foreign'}:{id:'cus_synthetic'});}},subscriptions:{list:async()=>({data:[],has_more:false})},checkout:{sessions:{retrieve:async()=>({id:'cs_live_Abandoned123',status:'expired',customer:'cus_synthetic',metadata:{checkoutAttemptId:'retained'}}),list:async()=>({data:[],has_more:false}),create:args=>{queries.push({checkout:args});return step('session',()=>({id:'cs_live_Synthetic123',status:'open',url:options.url??'https://checkout.stripe.com/c/pay/cs_live_Synthetic123#fixture'}));}}}};
+ const founder = options.founder ? founderStripeFixture(options.founder) : null;
+ if (founder) Object.assign(stripe, founder.stripe);
  const deps={'node:crypto':require('node:crypto'),'@/lib/prisma':{prisma:db},'@/lib/stripe':{stripe},'@/lib/pricing':load('lib/pricing.ts')};
  const helper=load('lib/checkout-session.ts',deps,globals),route=load('app/api/stripe/checkout/route.ts',{'@/auth':{auth:()=>step('auth',()=>state.owner?{user:state.owner}:null)},'next/server':{NextResponse:Response},'node:crypto':require('node:crypto'),'@/lib/checkout-session':helper,'@/lib/pricing':deps['@/lib/pricing']},globals);
  if(options.preAborted)controller.abort();
  const original=route.POST({signal:controller.signal,headers:{has:()=>false,get:k=>k==='Idempotency-Key'?state.key:state.country},json:()=>step('body',()=>state.body)});running.push(original);
- return{state,calls,queries,timers,controller,original,row:()=>row,
+ return{state,calls,queries,timers,controller,original,founder,row:()=>row,
   advance(ms=55000,fire=true){now+=ms;if(fire)for(const[id,t]of [...timers])if(t.at<=now){timers.delete(id);t.fn();}},
   async reach(name){for(let i=0;i<100&&!entered[name];i++)await flush();assert(entered[name],'Missing '+name);},
   async release(name){gates[name]?.resolve();await flush();},
@@ -32,6 +35,41 @@ async function observe(h,status){const r=await h.original;assert.equal(r.status,
 async function run(){const results=[],test=async(name,fn)=>{try{await fn();results.push({name,status:'PASS'});}catch(e){results.push({name,status:'FAIL',error:e.stack});}};
  for(const plan of ['monthly','yearly','business_monthly','business_yearly'])for(const lang of ['es','en'])for(const country of ['ES','US'])await test(plan+'/'+lang+'/'+country+' exact original metadata/no payment claim',async()=>{
   const h=harness({state:{body:{plan,lang},country}}),b=await observe(h,200);assert.deepEqual(b,{userId:'own',email:'own@example.invalid',key:'key',plan,lang,mode:'stripe',url:'https://checkout.stripe.com/c/pay/cs_live_Synthetic123#fixture'});assert.equal(h.row().state,'complete');assert.equal(h.row().currency,country==='US'?'usd':'eur');assert.equal(h.row().priceId,'price_synthetic_'+plan);assert(!Object.keys(h.row()).some(k=>/url|secret|token|payload/i.test(k)));assert(!JSON.stringify(b).includes(h.row().id));assert.equal(h.calls.filter(x=>x==='session').length,1);
+ });
+ for (const [plan, lang, country, amount] of [
+   ['monthly', 'es', 'ES', '4,99€/mes'], ['yearly', 'es', 'ES', '49,99€/año'],
+   ['monthly', 'en', 'US', '$4.99/mo'], ['yearly', 'en', 'US', '$49.99/yr'],
+ ]) await test('Founder Checkout '+plan+'/'+country, async()=>{
+   const h=harness({founder:{},state:{body:{plan,lang},country}});
+   await observe(h,200);
+   const params=h.queries.find(x=>x.checkout).checkout;
+   assert.equal(Object.hasOwn(params,'allow_promotion_codes'),false);
+   assert.deepEqual(copy(params.discounts),[{coupon:couponId}]);
+   assert.equal(params.subscription_data.trial_period_days,7);
+   assert(params.custom_text.submit.message.includes(amount));
+   assert(params.custom_text.submit.message.includes(lang==='es'?'mientras mantengas la suscripción':'while you keep your subscription'));
+ });
+ for (const [plan, founder] of [
+   ['monthly', { coupon: { times_redeemed: 20 } }],
+   ['yearly', { retrievalError: true }],
+   ['business_monthly', {}],
+   ['business_yearly', {}],
+ ]) await test('standard Checkout remains available '+plan+'/'+JSON.stringify(founder), async()=>{
+   const h=harness({founder,state:{body:{plan,lang:'es'}}});
+   await observe(h,200);
+   const params=h.queries.find(x=>x.checkout).checkout;
+   assert.equal(params.allow_promotion_codes,true);
+   assert.equal(Object.hasOwn(params,'discounts'),false);
+   if(plan.startsWith('business')) {
+     assert.deepEqual(h.founder.calls,[]);
+     assert.equal(Object.hasOwn(params.subscription_data,'trial_period_days'),false);
+   } else assert.equal(params.subscription_data.trial_period_days,7);
+ });
+ await test('Stripe session failure with Founder does not fall back to another session',async()=>{
+   const h=harness({founder:{},fail:'session'});
+   await observe(h,503);
+   assert.equal(h.calls.filter(call=>call==='session').length,1);
+   assert.equal(h.queries.find(x=>x.checkout).checkout.discounts[0].coupon,couponId);
  });
  const stages=['auth','body','read','lock1-1','lock1-2','selection1','prior','customer','admit','ack1','lock2-1','lock2-2','selection2','attempt','session','mark','ack2'];
  for(const held of stages)for(const action of ['timeout','abort'])await test(held+'/'+action+' original once; no late producer or recovered acknowledgement',async()=>{

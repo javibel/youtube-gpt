@@ -8,6 +8,7 @@ const vm = require('node:vm');
 const ts = require('typescript');
 const Stripe = require('stripe');
 const {load} = require('./route-harness.cjs');
+const {couponId, env, founderStripeFixture} = require('./founder-stripe-fixture.cjs');
 
 const sql = new DatabaseSync(':memory:');
 sql.exec('CREATE TABLE attempts (userId TEXT PRIMARY KEY, payload TEXT NOT NULL); CREATE TABLE subscriptions (userId TEXT PRIMARY KEY, payload TEXT NOT NULL);');
@@ -62,8 +63,9 @@ const sessionId='cs_live_Fixture123Atomic', checkoutURL='https://checkout.stripe
 const customer = {id:customerId,object:'customer',address:null,balance:0,created:now,currency:null,default_source:null,
   delinquent:false,description:null,email:user.email,invoice_prefix:'ABCDEF',invoice_settings:{custom_fields:null,default_payment_method:null,footer:null,rendering_options:null},
   livemode:true,metadata:{userId:user.id},name:user.name,phone:null,preferred_locales:[],shipping:null,tax_exempt:'none'};
-const priceId='price_Fixture123Annual';
+const priceId=env.STRIPE_PRO_YEARLY_PRICE_ID;
 const sub = {id:subId,object:'subscription',customer:customerId,status:'trialing',currency:'usd',cancel_at_period_end:false,
+  discount:{id:'di_FounderFixture',object:'discount',coupon:{id:couponId,percent_off:50,duration:'forever'},subscription:subId},
   trial_start:now,trial_end:now+7*86400,metadata:{userId:user.id,plan:'pro',service:'YTubViral.com'},
   items:{object:'list',has_more:false,url:'/v1/subscription_items?subscription='+subId,data:[{
     id:'si_Fixture123Atomic',object:'subscription_item',subscription:subId,quantity:1,current_period_start:now,current_period_end:now+7*86400,
@@ -75,6 +77,7 @@ const sdk = new Stripe('sk_test_fixture_only', {apiVersion:'2024-06-20',httpClie
 })});
 let session, sessions=0, customers=0, navigation;
 const stripe = {
+  ...founderStripeFixture().stripe,
   webhooks:sdk.webhooks,
   customers:{create:async (params,opts)=>{
     assert.equal(params.metadata.userId,user.id);assert.equal(opts.idempotencyKey,'ytv-checkout-customer:'+user.id);
@@ -84,6 +87,7 @@ const stripe = {
   checkout:{sessions:{create:async (params,opts)=>{
     sessions++;assert.equal(params.line_items[0].price,priceId);assert.equal(params.currency,'usd');assert.equal(params.locale,'en');
     assert.equal(params.subscription_data.trial_period_days,7);assert.equal(params.customer,customerId);
+    assert.equal(params.discounts[0].coupon,couponId);assert.equal(Object.hasOwn(params,'allow_promotion_codes'),false);
     assert(opts.idempotencyKey.endsWith(params.metadata.checkoutAttemptId));
     session={id:sessionId,object:'checkout.session',status:'open',payment_status:'unpaid',mode:'subscription',
       created:now,expires_at:params.expires_at,url:checkoutURL,customer:customerId,subscription:null,metadata:params.metadata,
@@ -92,7 +96,7 @@ const stripe = {
     return structuredClone(session);
   }}},
 };
-const processMock = {env:{STRIPE_PRO_YEARLY_PRICE_ID:priceId,STRIPE_WEBHOOK_SECRET:signing}};
+const processMock = {env:{...env,STRIPE_WEBHOOK_SECRET:signing}};
 const globals = {process:processMock, crypto:{randomUUID}, Date};
 const deps = {'node:crypto':require('node:crypto'),'@/auth':{auth:async()=>({user})},'@/lib/prisma':{prisma:db},'@/lib/stripe':{stripe},
   'next/server':{NextResponse:Response},'@/lib/pricing':load('lib/pricing.ts')};
@@ -134,7 +138,8 @@ async function delivered(type, object, signed=true) {
   assert.equal(read('subscriptions',user.id),null);
   await assert.rejects(client.requestHostedCheckout('yearly','en'),/checkout_unconfirmed/);
   assert.equal(sessions,1);
-  const completed = {...session,status:'complete',payment_status:'no_payment_required',url:null,subscription:subId};
+  const completed = {...session,status:'complete',payment_status:'no_payment_required',url:null,subscription:subId,
+    total_details:{amount_discount:0,amount_shipping:0,amount_tax:0}};
   assert.equal((await delivered('checkout.session.completed',completed,false)).status,400);
   assert.equal(read('subscriptions',user.id),null);
   assert.equal((await delivered('checkout.session.completed',completed)).status,200);

@@ -36,6 +36,7 @@ Module._load=function(name,...args){
 };
 global.fetch=()=>{externalAttempts++;throw Error('Network forbidden');};
 (async()=>{try{
+ mocks['@/lib/founder-offer']=compile('lib/founder-offer.ts');
  mocks['@/lib/checkout-session']=compile('lib/checkout-session.ts');
  const {POST}=compile('app/api/stripe/checkout/route.ts');
  runtime.configureOffline({config,context,paymentFixtures:[
