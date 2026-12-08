@@ -364,8 +364,20 @@ function shellLoggedOutCta(reasonEs, reasonEn) {
 
 async function refreshShellFoot() {
   const els = shellEls(); if (!els) return;
-  const user = await sendMsg({ type: 'GET_USER' }).catch(() => null);
-  if (user) { els.foot.innerHTML = ''; els.foot.style.display = 'none'; return; }
+  const revision = scorecardViewRevision;
+  const user = await sendMsg({ type: 'GET_USER', reviewPrompt: shellState.open }).catch(() => null);
+  if (!els.foot.isConnected || revision !== scorecardViewRevision) return;
+  if (user) {
+    if (els.foot.querySelector('[data-ytv-review-prompt]')) return;
+    els.foot.replaceChildren();
+    if (user.reviewPrompt === true && shellState.open && typeof extensionReviewPrompt !== 'undefined') {
+      extensionReviewPrompt.mount(els.foot, _lang);
+      els.foot.style.display = '';
+    } else {
+      els.foot.style.display = 'none';
+    }
+    return;
+  }
   els.foot.style.display = '';
   els.foot.innerHTML = `<a href="https://ytubviral.com/signup?utm_source=extension&utm_medium=shellfoot" target="_blank">${t('Crear cuenta gratis — IA + tu canal + histórico', 'Create free account — AI + your channel + history')} →</a>`;
 }
@@ -401,7 +413,12 @@ let scorecardViewRevision = 0;
 function retireScorecardViews() {
  scorecardViewRevision++;for(const own of [...scorecardDisplays.values()])own.retire();
 }
-chrome.storage.onChanged.addListener((changes,area)=>{if(area==='local'&&Object.hasOwn(changes,'ytv_token'))retireScorecardViews();});
+chrome.storage.onChanged.addListener((changes,area)=>{
+ if(area==='local'&&Object.hasOwn(changes,'ytv_token')){
+  retireScorecardViews();
+  shellEls()?.foot?.querySelector('[data-ytv-review-prompt]')?.remove();
+ }
+});
 document.addEventListener('yt-navigate-finish',retireScorecardViews);
 async function readScorecardView(videoId,owner,extraCheck=()=>true) {
  scorecardDisplays.get(owner)?.retire();
@@ -480,7 +497,6 @@ async function renderShellScorecard(body) {
   mountScorecardView(d,body,[body.querySelector('.ytv-shell-scorecard')]);
   observeScorecardScope(d,document.body);
   wireShellScorecard(body, d, videoId, loggedIn);
-  if (loggedIn) maybeShowReviewPrompt(body);
 }
 
 // Extracted from the old injectVideoPanel pill-click handler — wires the expanded scorecard.
@@ -726,29 +742,6 @@ async function renderShellCoachTab(body) {
     finally{sending=false;sendBtn.disabled=uncertain;textEl.disabled=uncertain;if(!uncertain&&textEl.isConnected)textEl.focus();}
   }
   sendBtn.addEventListener('click',send);textEl.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();void send();}});
-}
-
-// Genuine review collection (G2 ASO lever #1): after a user has loaded the scorecard a few times
-// (i.e. they're engaged and getting value), ask ONCE for a Chrome Web Store review. No fake
-// reviews — we only prompt real, active users. Shown once, then never again.
-const CWS_REVIEW_URL = 'https://chromewebstore.google.com/detail/ytubviral-para-youtube/gkjecjfhdmfbhhcemcjdkjkcdbljkcfh/reviews';
-function maybeShowReviewPrompt(panel) {
-  try {
-    chrome.storage.local.get(['ytv_sc_views', 'ytv_review_done'], (store) => {
-      if (chrome.runtime.lastError || store.ytv_review_done) return;
-      const views = (store.ytv_sc_views || 0) + 1;
-      if (views < 5) { chrome.storage.local.set({ ytv_sc_views: views }); return; }
-      // Threshold reached — show once and don't nag again
-      chrome.storage.local.set({ ytv_sc_views: views, ytv_review_done: true });
-      const el = document.createElement('div');
-      el.style.cssText = 'margin-top:8px;padding:8px 10px;border:1px solid rgba(232,77,91,.3);border-radius:8px;background:rgba(232,77,91,.06);font-size:12px;display:flex;align-items:center;gap:8px;line-height:1.3';
-      el.innerHTML = `<span style="flex:1">${t('¿Te sirve YTubViral? Déjanos una reseña ⭐', 'Enjoying YTubViral? Leave us a review ⭐')}</span>`
-        + `<a href="${CWS_REVIEW_URL}" target="_blank" class="ytv-btn ytv-btn-sm ytv-btn-red">${t('Reseñar', 'Review')}</a>`
-        + `<button class="ytv-review-x" title="${t('Cerrar', 'Dismiss')}" style="background:none;border:none;color:inherit;cursor:pointer;opacity:.6;font-size:13px">✕</button>`;
-      panel.appendChild(el);
-      el.querySelector('.ytv-review-x').addEventListener('click', () => el.remove());
-    });
-  } catch { /* storage unavailable — skip */ }
 }
 
 // ============================================================

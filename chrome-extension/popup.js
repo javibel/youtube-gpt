@@ -110,10 +110,14 @@ function showUserView(user) {
 
   popupUpgradeCard?.remove();
   popupUpgradeCard = null;
+  if (user.reviewPrompt === true && typeof extensionReviewPrompt !== 'undefined') {
+    extensionReviewPrompt.mount(document.getElementById('pop-review'), lang);
+  }
   loadDashboard();
 }
 
 function showLoginView() {
+  document.getElementById('pop-review')?.replaceChildren();
   popupUpgradeCard?.remove();
   popupUpgradeCard = null;
   popupStatsOwn?.retire();popupIdeasOwn?.retire();
@@ -199,7 +203,7 @@ btnVideoBannerClose.addEventListener('click', async () => {
   checkVideoBanner();
 
   try {
-    const user = await sendMsg({ type: 'GET_USER' });
+    const user = await sendMsg({ type: 'GET_USER', reviewPrompt: true });
     if (user) showUserView(user);
     else showLoginView();
   } catch {

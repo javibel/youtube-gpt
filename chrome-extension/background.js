@@ -2,6 +2,8 @@
 
 const API_BASE = 'https://ytubviral.com';
 const FETCH_TIMEOUT_MS = 15000;
+const REVIEW_PROMPT_ENABLED = true;
+const REVIEW_MIN_DISTINCT_DAYS = 5;
 chrome.storage.onChanged.addListener((changes,area)=>{
   if(area==='local'&&Object.hasOwn(changes,'ytv_token')) { identityRevision++; retireExtensionIdentity(); }
   if(area==='local'&&Object.hasOwn(changes,'ytv_lang')) { keywordsOriginal?.retire(); generationOriginal?.retire(); seoLiveOriginal?.retire(); dailyIdeasOriginal?.retire(); channelStatsOriginal?.retire(); coachOriginal?.retire(); coachConversation=null; }
@@ -388,6 +390,37 @@ async function getFounderOffer(msg, sender) {
     }
   } catch { /* Leave the regular upgrade available if the offer lookup fails. */ }
   return { active: false };
+}
+
+let reviewUpdates = Promise.resolve();
+async function reserveReviewPrompt(identity) {
+  const receipt = identityReadReceipts.get(identity);
+  const key = 'ytv_review_usage:' + identity.id;
+  // A single worker owns the writes. Reserve before responding so two views
+  // that reach the threshold on the same day cannot each show the prompt.
+  const result = reviewUpdates.then(async () => {
+    const current = () => receipt && receipt.revision === identityRevision && receipt.expiresAt > Date.now();
+    if (!current()) return false;
+    const storage = await chrome.storage.local.get([key, 'ytv_review_done']);
+    const record = storage[key];
+    if (storage.ytv_review_done || record?.shown || await getToken() !== receipt.token || !current()) return false;
+    const day = new Date().toISOString().slice(0, 10);
+    const days = new Set(Array.isArray(record?.days) ? record.days : []);
+    if (days.has(day)) return false;
+    days.add(day);
+    const shown = days.size >= REVIEW_MIN_DISTINCT_DAYS;
+    await chrome.storage.local.set({ [key]: shown ? { shown } : { days: [...days] } });
+    return shown && current();
+  });
+  reviewUpdates = result.catch(() => false);
+  return reviewUpdates;
+}
+
+async function getUserForView(msg, sender) {
+  const user = await getExtensionIdentity();
+  if (REVIEW_PROMPT_ENABLED && msg.reviewPrompt === true && user && dailyIdeasCaller(sender)
+      && await reserveReviewPrompt(user)) return { ...user, reviewPrompt: true };
+  return user;
 }
 function validVideoBatchResult(data,key,ids,startedAt,token) {
  if(!data||(data.extensionQuota!==undefined&&(!token||!validExtensionQuota(data.extensionQuota)))||data.operationKey!==key||JSON.stringify(data.requestedVideoIds)!==JSON.stringify(ids)||data.mode!==(token?'authenticated':'public')
@@ -1130,7 +1163,7 @@ async function handleMessage(msg,sender) {
   if (msg.type === 'GET_FOUNDER_OFFER') return getFounderOffer(msg, sender);
   if (msg.type === 'VIDEO_BATCH') return runVideoBatch(msg);
   if (msg.type === 'SCORECARD') return runScorecard(msg);
-  if (msg.type === 'GET_USER') return getExtensionIdentity();
+  if (msg.type === 'GET_USER') return getUserForView(msg, sender);
   if (msg.type === 'STORE_TOKEN' || msg.type === 'LOGOUT') return mutateExtensionToken(msg);
   if (msg.type === 'LOGIN') return passwordLogin(msg);
   const lang = await getLang();
