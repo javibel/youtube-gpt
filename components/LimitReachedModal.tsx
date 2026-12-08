@@ -4,7 +4,8 @@ import { useEffect, useRef, useState } from 'react';
 import { toast } from '@/components/Toaster';
 import { CrossIcon, LockIcon, BoltIcon, TargetIcon, ChatIcon, InfinityIcon, UsersIcon, TrophyIcon, RocketIcon, DiamondIcon } from '@/components/icons';
 import { useCurrency } from '@/components/CurrencyProvider';
-import { PRICES, formatPrice } from '@/lib/pricing';
+import { FOUNDER_PRICES, PRICES, formatPrice, founderPriceLabel } from '@/lib/pricing';
+import { useFounderOffer } from '@/lib/use-founder-offer';
 import { hostedCheckoutError, requestHostedCheckout } from '@/lib/hosted-checkout-client';
 import { trackWebUpgrade } from '@/lib/monetization-funnel-client';
 
@@ -26,11 +27,13 @@ export default function LimitReachedModal({ onClose, reason = 'limit', lang = 'e
   const [selectedPlan, setSelectedPlan] = useState<'monthly' | 'yearly' | 'business_monthly' | 'business_yearly'>('monthly');
   const t = (es: string, en: string) => lang === 'en' ? en : es;
   const currency = useCurrency();
+  const founderActive = useFounderOffer();
   const proMo = formatPrice(PRICES.pro.monthly.eur, currency, lang);
   const proYr = formatPrice(PRICES.pro.yearly.eur, currency, lang);
   const bizMo = formatPrice(PRICES.business.monthly.eur, currency, lang);
   const bizYr = formatPrice(PRICES.business.yearly.eur, currency, lang);
-  const proMoEquiv = formatPrice(PRICES.pro.yearly.eur / 12, currency, lang);
+  const founderYear = formatPrice(FOUNDER_PRICES.yearly, currency, lang);
+  const proMoEquiv = formatPrice((founderActive ? FOUNDER_PRICES.yearly : PRICES.pro.yearly.eur) / 12, currency, lang);
   const bizMoEquiv = formatPrice(PRICES.business.yearly.eur / 12, currency, lang);
 
   async function handleUpgrade() {
@@ -127,7 +130,10 @@ export default function LimitReachedModal({ onClose, reason = 'limit', lang = 'e
               PRO
             </div>
             <p className="text-[13px] uppercase tracking-widest mb-2" style={{ color: isPro ? 'rgba(0,217,255,0.7)' : '#71717a' }}>Pro</p>
-            <p className="text-xl font-bold text-white mb-1">{proMo}</p>
+            {founderActive ? <>
+              <del className="text-gray-400 text-sm">{proMo}</del>
+              <p className="text-xl font-bold text-white mb-1">{formatPrice(FOUNDER_PRICES.monthly, currency, lang)}</p>
+            </> : <p className="text-xl font-bold text-white mb-1">{proMo}</p>}
             <p className="text-[13px] text-gray-500 mb-3">{t('/mes · 200 gen', '/mo · 200 gen')}</p>
             <ul className="space-y-1 text-[13px]">
               <li className="text-gray-300 flex items-center gap-1.5"><BoltIcon size={12} className="shrink-0" /> {t('200 gen/mes', '200 gen/mo')}</li>
@@ -195,7 +201,10 @@ export default function LimitReachedModal({ onClose, reason = 'limit', lang = 'e
 
         {/* Price summary */}
         <div className="text-center mb-4">
-          {selectedPlan === 'yearly' && <p className="text-[13px]" style={{ color: '#7CFF00' }}>{t(`${proYr}/año = ${proMoEquiv}/mes`, `${proYr}/yr = ${proMoEquiv}/mo`)}</p>}
+          {selectedPlan === 'yearly' && <p className="text-[13px]" style={{ color: '#7CFF00' }}>
+            {founderActive && <del className="mr-2 text-gray-400">{proYr}</del>}
+            {t(`${founderActive ? founderYear : proYr}/año = ${proMoEquiv}/mes`, `${founderActive ? founderYear : proYr}/yr = ${proMoEquiv}/mo`)}
+          </p>}
           {selectedPlan === 'business_yearly' && <p className="text-[13px]" style={{ color: '#7CFF00' }}>{t(`${bizYr}/año = ${bizMoEquiv}/mes`, `${bizYr}/yr = ${bizMoEquiv}/mo`)}</p>}
         </div>
 
@@ -219,7 +228,9 @@ export default function LimitReachedModal({ onClose, reason = 'limit', lang = 'e
           ) : isPro ? (
             <span className="inline-flex items-center justify-center gap-2">
               <RocketIcon size={16} />
-              {t('Probar Pro gratis 7 días', 'Try Pro free for 7 days')} — {selectedPlan === 'yearly' ? t(`${proYr}/año`, `${proYr}/yr`) : t(`${proMo}/mes`, `${proMo}/mo`)}
+              {t('Probar Pro gratis 7 días', 'Try Pro free for 7 days')} — {founderActive
+                ? founderPriceLabel(selectedPlan, currency, lang)
+                : selectedPlan === 'yearly' ? t(`${proYr}/año`, `${proYr}/yr`) : t(`${proMo}/mes`, `${proMo}/mo`)}
             </span>
           ) : (
             <span className="inline-flex items-center justify-center gap-2">

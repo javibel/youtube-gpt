@@ -6,9 +6,11 @@ import type { CSSProperties } from 'react';
 import type { PlanType } from '@/lib/plans';
 import { signupForPlan, type CheckoutPlan } from '@/lib/checkout-contract';
 import PricingCheckout from '@/components/PricingCheckout';
-import { PRICES } from '@/lib/pricing';
+import { FOUNDER_PRICES, FOUNDER_SEAT_LIMIT, PRICES } from '@/lib/pricing';
 
-export default function PricingSection({ lang, accountPlan, checkout }: { lang: Lang; accountPlan?: PlanType; checkout?: CheckoutPlan | null }) {
+export default function PricingSection({ lang, accountPlan, checkout, founderSeats = 0 }: {
+  lang: Lang; accountPlan?: PlanType; checkout?: CheckoutPlan | null; founderSeats?: number;
+}) {
   const t = (es: string, en: string) => lang === 'en' ? en : es;
   const Check = ({ color = 'text-zinc-500' }: { color?: string }) => (
     <svg className={`shrink-0 mt-0.5 ${color}`} width={16} height={16} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.4}><path d="M5 13l4 4L19 7" /></svg>
@@ -97,10 +99,19 @@ export default function PricingSection({ lang, accountPlan, checkout }: { lang: 
 
           {/* Pro */}
           <div className="yv-glass yv-glass--brand p-8 relative">
-            <div className="absolute -top-3 left-8 red-tape inline-flex items-center gap-1"><StarIcon size={12} /> {t('MÁS ELEGIDO', 'MOST POPULAR')}</div>
+            {founderSeats > 0 ? (
+              <p className="mb-4 rounded-lg px-3 py-2 text-sm font-semibold" style={{ background: 'rgba(232,77,91,0.12)', color: 'var(--yv-brand-lift)' }}>
+                {t('Precio Fundador:', 'Founder price:')} <PriceTag amount={FOUNDER_PRICES.monthly} lang={lang} />
+                {t(`/mes para siempre · quedan ${founderSeats} de ${FOUNDER_SEAT_LIMIT} plazas`,
+                  `/mo forever · ${founderSeats} of ${FOUNDER_SEAT_LIMIT} spots left`)}
+              </p>
+            ) : (
+              <div className="absolute -top-3 left-8 red-tape inline-flex items-center gap-1"><StarIcon size={12} /> {t('MÁS ELEGIDO', 'MOST POPULAR')}</div>
+            )}
             <p className="font-mono-jb text-[13px] tracking-wider uppercase mb-4" style={{ color: 'var(--yv-brand-lift)' }}>B · Pro</p>
             <div className="flex items-baseline gap-1 mb-1">
-              <span className="font-display font-bold stat-num" style={{ fontSize: '48px' }}><PriceTag amount={PRICES.pro.monthly.eur} lang={lang} /></span>
+              {founderSeats > 0 ? <del className="text-zinc-400"><PriceTag amount={PRICES.pro.monthly.eur} lang={lang} /></del>
+                : <span className="font-display font-bold stat-num" style={{ fontSize: '48px' }}><PriceTag amount={PRICES.pro.monthly.eur} lang={lang} /></span>}
               <span className="text-zinc-500 font-mono-jb text-sm">/{t('mes', 'mo')}</span>
             </div>
             <div className="flex items-center gap-2 mb-6 mt-2 p-2.5" style={{ borderRadius: 'var(--yv-radius)', background: 'rgba(124,255,0,0.06)', boxShadow: 'inset 0 1px 0 rgba(124,255,0,.18)' }}>
@@ -109,7 +120,11 @@ export default function PricingSection({ lang, accountPlan, checkout }: { lang: 
                   <StarIcon size={11} /> {t('ANUAL — AHORRA 17%', 'ANNUAL — SAVE 17%')}
                 </p>
                 <p className="font-display font-bold text-white text-base mt-0.5">
-                  <PriceTag amount={PRICES.pro.yearly.eur} lang={lang} /><span className="text-zinc-400 font-mono-jb text-[13px] ml-1">/{t('año', 'yr')}</span>
+                  {founderSeats > 0 ? <>
+                    <del className="mr-2 font-normal text-zinc-400"><PriceTag amount={PRICES.pro.yearly.eur} lang={lang} /></del>
+                    <PriceTag amount={FOUNDER_PRICES.yearly} lang={lang} />
+                  </> : <PriceTag amount={PRICES.pro.yearly.eur} lang={lang} />}
+                  <span className="text-zinc-400 font-mono-jb text-[13px] ml-1">/{t('año', 'yr')}</span>
                 </p>
               </div>
             </div>

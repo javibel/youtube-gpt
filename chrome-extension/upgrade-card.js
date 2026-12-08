@@ -21,7 +21,7 @@ const extensionUpgradeCard = (() => {
         : 'Días Free de resultados nuevos que quedan este mes: ' + quota.remainingDays + '. Se renueva el ' + date + '.';
     }
     card.append(title, description);
-    if (quota.blocked) {
+    function addUpgradeButton() {
       const button = doc.createElement('button');
       button.type = 'button';
       button.className = 'btn btn-outline btn-sm ytv-btn ytv-btn-red ytv-btn-sm';
@@ -41,8 +41,17 @@ const extensionUpgradeCard = (() => {
         } finally { button.disabled = false; }
       });
       card.append(button, error);
+      return button;
     }
+    let button = quota.blocked ? addUpgradeButton() : null;
     container.append(card);
+    void Promise.resolve().then(() => send({ type: 'GET_FOUNDER_OFFER', lang: en ? 'en' : 'es' })).then(offer => {
+      if (!card.isConnected || offer?.active !== true || !offer.monthlyLabel) return;
+      button ??= addUpgradeButton();
+      const founder = doc.createElement('p');
+      founder.textContent = offer.monthlyLabel;
+      card.insertBefore(founder, button);
+    }).catch(() => {});
     return card;
   }
 

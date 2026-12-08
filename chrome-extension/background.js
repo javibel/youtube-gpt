@@ -375,6 +375,20 @@ async function openQuotaCheckout(msg, sender) {
  await chrome.tabs.create({url:url.href});
  return {opened:true};
 }
+
+async function getFounderOffer(msg, sender) {
+  if (!dailyIdeasCaller(sender) || !['es', 'en'].includes(msg.lang)) return { active: false };
+  try {
+    const { res, data } = await apiFetch(API_BASE + '/api/founder-offer?lang=' + msg.lang, {
+      maxResponseBytes: 2048, credentials: 'omit', cache: 'no-store',
+    });
+    if (res.ok && data?.active === true && typeof data.monthlyLabel === 'string'
+        && data.monthlyLabel.length > 0 && data.monthlyLabel.length <= 120) {
+      return { active: true, monthlyLabel: data.monthlyLabel };
+    }
+  } catch { /* Leave the regular upgrade available if the offer lookup fails. */ }
+  return { active: false };
+}
 function validVideoBatchResult(data,key,ids,startedAt,token) {
  if(!data||(data.extensionQuota!==undefined&&(!token||!validExtensionQuota(data.extensionQuota)))||data.operationKey!==key||JSON.stringify(data.requestedVideoIds)!==JSON.stringify(ids)||data.mode!==(token?'authenticated':'public')
   ||!Number.isSafeInteger(data.expiresAt)||data.expiresAt<=Date.now()||typeof data.observedAt!=='string'||!Number.isFinite(Date.parse(data.observedAt))||Date.parse(data.observedAt)<startedAt||Date.parse(data.observedAt)>Date.now()||data.expiresAt>Date.parse(data.observedAt)+55_000
@@ -1113,6 +1127,7 @@ async function handleMessage(msg,sender) {
   if (msg.type === 'SEO_QUICK') return runSeoQuick(msg);
   if (msg.type === 'COMMENTS') return runComments(msg);
   if (msg.type === 'QUOTA_CHECKOUT') return openQuotaCheckout(msg,sender);
+  if (msg.type === 'GET_FOUNDER_OFFER') return getFounderOffer(msg, sender);
   if (msg.type === 'VIDEO_BATCH') return runVideoBatch(msg);
   if (msg.type === 'SCORECARD') return runScorecard(msg);
   if (msg.type === 'GET_USER') return getExtensionIdentity();

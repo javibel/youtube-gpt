@@ -6,7 +6,8 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useState, Suspense, lazy, useCallback } from 'react';
 import { useLang } from '@/components/LangProvider';
 import { useCurrency } from '@/components/CurrencyProvider';
-import { PRICES, formatPrice } from '@/lib/pricing';
+import { FOUNDER_PRICES, PRICES, formatPrice, founderPriceLabel } from '@/lib/pricing';
+import { useFounderOffer } from '@/lib/use-founder-offer';
 import ReferralCard from '@/components/ReferralCard';
 import NextActionCard from '@/components/NextActionCard';
 import { takeSignupCheckout } from '@/lib/signup-checkout-intent';
@@ -79,10 +80,15 @@ export default function DashboardPage() {
   const [existingReview, setExistingReview] = useState<{ rating: number; text: string; status: string } | null>(null);
   const lang = useLang();
   const currency = useCurrency();
-  const proMoPrice = formatPrice(PRICES.pro.monthly.eur, currency, lang);
-  const proYrPrice = formatPrice(PRICES.pro.yearly.eur, currency, lang);
-  const proYrSavings = formatPrice(PRICES.pro.monthly.eur * 12 - PRICES.pro.yearly.eur, currency, lang);
-  const proYrMoEquiv = formatPrice(PRICES.pro.yearly.eur / 12, currency, lang);
+  const founderActive = useFounderOffer(status === 'authenticated' && !!data?.stats && !data.stats.isPro);
+  const proPlan = billingPlan === 'yearly' ? 'yearly' : 'monthly';
+  const founderLabel = founderActive ? founderPriceLabel(proPlan, currency, lang) : null;
+  const proMonthly = founderActive ? FOUNDER_PRICES.monthly : PRICES.pro.monthly.eur;
+  const proYearly = founderActive ? FOUNDER_PRICES.yearly : PRICES.pro.yearly.eur;
+  const proMoPrice = formatPrice(proMonthly, currency, lang);
+  const proYrPrice = formatPrice(proYearly, currency, lang);
+  const proYrSavings = formatPrice(proMonthly * 12 - proYearly, currency, lang);
+  const proYrMoEquiv = formatPrice(proYearly / 12, currency, lang);
   const bizMoPrice = formatPrice(PRICES.business.monthly.eur, currency, lang);
   const bizYrPrice = formatPrice(PRICES.business.yearly.eur, currency, lang);
   const bizYrSavings = formatPrice(PRICES.business.monthly.eur * 12 - PRICES.business.yearly.eur, currency, lang);
@@ -487,10 +493,10 @@ function handleCopy(id: string, out: string) {
           </div>
           <div className="yv-page-header__actions">
             {!isPro && (
-              <button onClick={() => handleUpgrade(billingPlan)} disabled={billingBusy || checkoutBlocked}
+              <button onClick={() => handleUpgrade(founderActive ? proPlan : billingPlan)} disabled={billingBusy || checkoutBlocked}
                 className="btn-offset btn-offset-ghost px-4 py-2.5 text-[13px] font-display gap-2 disabled:opacity-50">
                 <svg width={14} height={14} viewBox="0 0 24 24" fill="currentColor"><path d="M3 18h18M4 8l4 4 4-6 4 6 4-4-1 10H5z" /></svg>
-                {upgrading ? t('Redirigiendo...', 'Redirecting...') : 'Upgrade to Pro'}
+                {upgrading ? t('Redirigiendo...', 'Redirecting...') : founderLabel ?? t('Pásate a Pro', 'Upgrade to Pro')}
               </button>
             )}
             <a href="/generate" className="btn-offset px-5 py-2.5 text-[13px] font-display">
@@ -1337,12 +1343,14 @@ function handleCopy(id: string, out: string) {
                   </div>
                   {billingPlan === 'monthly' && (
                     <div className="mb-2">
+                      {founderActive && <del className="mr-2 text-sm text-zinc-400">{formatPrice(PRICES.pro.monthly.eur, currency, lang)}</del>}
                       <span className="font-display font-bold text-2xl">{proMoPrice}</span>
                       <span className="font-mono-jb text-[13px] ml-1" style={{ color: 'var(--yv-text-2)' }}>/{t('mes', 'mo')}</span>
                     </div>
                   )}
                   {billingPlan === 'yearly' && (
                     <div className="mb-2">
+                      {founderActive && <del className="mr-2 text-sm text-zinc-400">{formatPrice(PRICES.pro.yearly.eur, currency, lang)}</del>}
                       <span className="font-display font-bold text-2xl">{proYrPrice}</span>
                       <span className="font-mono-jb text-[13px] ml-1" style={{ color: 'var(--yv-text-2)' }}>/{t('año', 'yr')}</span>
                       <p className="font-mono-jb text-[13px] mt-1" style={{ color: '#7CFF00' }}>
@@ -1352,7 +1360,8 @@ function handleCopy(id: string, out: string) {
                   )}
                   {(billingPlan === 'monthly' || billingPlan === 'yearly') && (
                     <button onClick={() => handleUpgrade(billingPlan)} disabled={billingBusy || checkoutBlocked} className="btn-offset w-full px-4 py-2.5 text-[13px] font-display disabled:opacity-50">
-                      {upgrading ? t('Redirigiendo...', 'Redirecting...') : billingPlan === 'yearly' ? t('Empezar Pro anual →', 'Start Pro yearly →') : t('Empezar con Pro →', 'Start with Pro →')}
+                      {upgrading ? t('Redirigiendo...', 'Redirecting...') : founderLabel
+                        ?? (billingPlan === 'yearly' ? t('Empezar Pro anual →', 'Start Pro yearly →') : t('Empezar con Pro →', 'Start with Pro →'))}
                     </button>
                   )}
                 </div>
@@ -1479,9 +1488,9 @@ function handleCopy(id: string, out: string) {
                 </p>
                 <div className="rounded-xl p-3 text-center" style={{ background: 'rgba(232,77,91,0.06)', border: '1px solid rgba(232,77,91,0.2)' }}>
                   <p className="font-mono-jb text-[13px] mb-2" style={{ color: 'var(--yv-text-3)' }}>{t('Función exclusiva Pro', 'Pro exclusive feature')}</p>
-                  <button onClick={() => handleUpgrade(billingPlan)} disabled={billingBusy || checkoutBlocked}
+                  <button onClick={() => handleUpgrade(founderActive ? proPlan : billingPlan)} disabled={billingBusy || checkoutBlocked}
                     className="btn-offset px-4 py-1.5 text-[13px] font-display">
-                    {t('Activar Pro →', 'Activate Pro →')}
+                    {upgrading ? t('Redirigiendo...', 'Redirecting...') : founderLabel ?? t('Activar Pro →', 'Activate Pro →')}
                   </button>
                 </div>
               </div>

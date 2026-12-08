@@ -4,6 +4,7 @@ import { redirect } from 'next/navigation';
 import { auth } from '@/auth';
 import { getUserPlan } from '@/lib/plans';
 import { parseCheckoutPlan, signupForPlan } from '@/lib/checkout-contract';
+import { founderSeatsLeft } from '@/lib/founder-offer';
 import PricingSection from '@/components/PricingSection';
 import PricingComparisonTable from '@/components/PricingComparisonTable';
 import PricingFAQ from '@/components/PricingFAQ';
@@ -30,7 +31,10 @@ export default async function PricingPage({ searchParams }: { searchParams: Prom
   const lang = query.lang === 'es' || query.lang === 'en' ? query.lang : getServerLang();
   const user = session?.user as { id?: string; requiresVerification?: boolean } | undefined;
   if (checkout && !user?.id) redirect(signupForPlan(checkout, lang));
-  const accountPlan = user?.id ? await getUserPlan(user.id) : undefined;
+  const [accountPlan, founderSeats] = await Promise.all([
+    user?.id ? getUserPlan(user.id) : undefined,
+    founderSeatsLeft(),
+  ]);
   const autoCheckout = user?.requiresVerification ? null : checkout;
 
   return (
@@ -64,7 +68,8 @@ export default async function PricingPage({ searchParams }: { searchParams: Prom
           ← {lang === 'en' ? 'Back to home' : 'Volver al inicio'}
         </Link>
       </div>
-      <PricingSection lang={lang} accountPlan={accountPlan} checkout={autoCheckout} />
+      <PricingSection lang={lang} accountPlan={accountPlan} checkout={autoCheckout}
+        founderSeats={!accountPlan || accountPlan === 'free' ? founderSeats : 0} />
 
       {/* Trust badges */}
       <div style={{ background: 'var(--yv-bg-0)' }}>
