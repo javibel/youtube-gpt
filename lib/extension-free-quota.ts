@@ -4,7 +4,9 @@ import { hasPaidAccess } from '@/lib/plans';
 import type { readBatchYoutube, BatchVideo } from '@/lib/extension-video-batch-youtube';
 
 export function extensionQuotaEnabled() {
-  return process.env.EXTENSION_FREE_QUOTA_ENABLED === '1' || process.env.EXTENSION_FREE_QUOTA_ENABLED === 'true';
+  // On by default since extension 2.13.0 is live (09/12); set '0' or 'false' to switch it off.
+  const v = process.env.EXTENSION_FREE_QUOTA_ENABLED?.trim().toLowerCase();
+  return v !== '0' && v !== 'false';
 }
 
 const quotaDays = 6;

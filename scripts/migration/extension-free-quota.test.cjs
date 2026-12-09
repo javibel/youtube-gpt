@@ -61,6 +61,8 @@ const run = (day, owner=accountId, basicExpected=false, empty=false) => quota.wi
   await run('2026-12-07T00:00Z',null,true);
   assert.equal(lockCalls,locks);
   flag=undefined; plan='free';
+  assert.notEqual(await quota.dailyIdeasExtensionQuota(accountId,'2026-12-07'),undefined);
+  flag='0';
   await run('2026-12-07T00:00Z',null);
   assert.equal((await run('2026-12-07T00:00Z')).extensionQuota,undefined);
   assert.equal(await quota.dailyIdeasExtensionQuota(accountId,'2026-12-07'),undefined);

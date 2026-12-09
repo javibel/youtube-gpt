@@ -31,6 +31,7 @@ export default function PricingSection({ lang, accountPlan, checkout, founderSea
     t('5 tipos de contenido', '5 content types'),
     t('Historial 30 días', '30-day history'),
     t('1 competidor monitorizado', '1 tracked competitor'),
+    t('Extensión: métricas avanzadas e ideas 6 días/mes', 'Extension: advanced metrics and ideas 6 days/month'),
     t('Sin tarjeta de crédito', 'No credit card'),
   ];
   const proFeatures = [
@@ -43,7 +44,7 @@ export default function PricingSection({ lang, accountPlan, checkout, founderSea
     t('Estimador de ingresos', 'Revenue Estimator'),
     t('Calendario IA · Preview miniaturas', 'AI Calendar · Thumbnail Preview'),
     t('Retención · Suscriptores · Predictor', 'Retention · Subscribers · Predictor'),
-    t('Extensión de Chrome', 'Chrome Extension'),
+    t('Extensión de Chrome sin límite de días', 'Chrome Extension with no day limit'),
     t('Soporte prioritario 24h', '24h priority support'),
   ];
   const businessFeatures = [
