@@ -14,6 +14,7 @@ const db = {
     return [{id}];
   },
   subscription: { findUnique: async () => ({plan,status:'active',stripePriceId:null}) },
+  user: { findUnique: async () => ({referralCode:null,referralRewardedAt:null,emailVerified:null}) },
   dailyIdea: { count: async ({where}) => [...ideas].filter(day => day >= where.date.gte && day < where.date.lt).length },
   extensionVideoQuotaDay: {
     findMany: async ({where}) => [...days].filter(day => day >= where.day.gte && day < where.day.lt).map(day => ({day})),
@@ -27,6 +28,9 @@ const db = {
 const env = { get EXTENSION_FREE_QUOTA_ENABLED() { return flag; } };
 const deps = { '@/lib/prisma': {prisma:db}, '@/lib/plans': {hasPaidAccess:()=>true} };
 const quota = load('lib/extension-free-quota.ts',deps,{process:{env}});
+const earned = { remainingDays: 11, blocked: false, trialEligible: true, resetsAt: '2027-01-01T00:00:00.000Z' };
+assert.equal(quota.projectExtensionQuota(earned, '1').remainingDays, 6);
+assert.equal(quota.projectExtensionQuota(earned, '2').remainingDays, 11);
 const run = (day, owner=accountId, basicExpected=false, empty=false) => quota.withExtensionVideoQuota(owner, [video], Date.parse(day), () => {}, async basic => {
   started++;
   assert.equal(basic,basicExpected);

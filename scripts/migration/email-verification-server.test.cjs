@@ -26,9 +26,9 @@ function domain(options={}){
 async function run(options={}){
  const results=[];const test=async(name,fn)=>{if(options.onlySdk&&!name.startsWith('native transport'))return;if(options.onlyTransport&&!/^(domain|absent domain transport|native transport)/.test(name))return;try{await fn();results.push({name,status:'PASS'});}catch(e){results.push({name,status:'FAIL',error:e.stack});}};
  await test('own exact SQL receipt acknowledges verification without cookies or waiting for welcome',async()=>{
-  const h=fixture(),r=await h.post();assert.equal(r.status,200);assert.deepEqual(await r.json(),{verified:true});assert.equal(r.headers.get('set-cookie'),null);assert.equal(h.calls.sql.length,1);assert.deepEqual(h.calls.sql[0].args,[email,code]);assert.equal(h.calls.after.length,1);assert.equal(h.calls.mail.length,0);assert.equal(h.calls.limits[0][4],true);
+  const h=fixture(),r=await h.post();assert.equal(r.status,200);assert.deepEqual(await r.json(),{verified:true});assert.equal(r.headers.get('set-cookie'),null);assert.equal(h.calls.sql.length,1);assert.deepEqual(h.calls.sql[0].args.slice(0,2),[email,code]);assert(h.calls.sql[0].args[2].includes('mailinator.com'));assert.equal(h.calls.after.length,1);assert.equal(h.calls.mail.length,0);assert.equal(h.calls.limits[0][4],true);
  });
- await test('canonical email is bound to the native SQL receipt',async()=>{const h=fixture(),r=await h.post({email:' Synthetic-Email@Example.Invalid ',code});assert.equal(r.status,200);assert.deepEqual(h.calls.sql[0].args,[email,code]);});
+ await test('canonical email is bound to the native SQL receipt',async()=>{const h=fixture(),r=await h.post({email:' Synthetic-Email@Example.Invalid ',code});assert.equal(r.status,200);assert.deepEqual(h.calls.sql[0].args.slice(0,2),[email,code]);assert(h.calls.sql[0].args[2].includes('mailinator.com'));});
  for(const outcome of ['invalid','expired'])await test('exact native '+outcome+' acknowledgment remains a known negative',async()=>{
   const h=fixture({sql:async()=>[negative(outcome)]}),r=await h.post();assert.equal(r.status,400);assert.deepEqual(await r.json(),{error:outcome+'_code'});assert.equal(h.calls.after.length,0);
  });

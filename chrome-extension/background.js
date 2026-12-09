@@ -381,12 +381,14 @@ async function openQuotaCheckout(msg, sender) {
 async function getFounderOffer(msg, sender) {
   if (!dailyIdeasCaller(sender) || !['es', 'en'].includes(msg.lang)) return { active: false };
   try {
-    const { res, data } = await apiFetch(API_BASE + '/api/founder-offer?lang=' + msg.lang, {
+    const { res, data } = await apiFetch(API_BASE + '/api/founder-offer?lang=' + msg.lang + '&creator_referrals=1', {
       maxResponseBytes: 2048, credentials: 'omit', cache: 'no-store',
     });
-    if (res.ok && data?.active === true && typeof data.monthlyLabel === 'string'
-        && data.monthlyLabel.length > 0 && data.monthlyLabel.length <= 120) {
-      return { active: true, monthlyLabel: data.monthlyLabel };
+    if (res.ok) {
+      const active = data?.active === true && typeof data.monthlyLabel === 'string'
+        && data.monthlyLabel.length > 0 && data.monthlyLabel.length <= 120;
+      return { active, ...(active ? { monthlyLabel: data.monthlyLabel } : {}),
+        creatorReferralsEnabled: data?.creatorReferralsEnabled === true };
     }
   } catch { /* Leave the regular upgrade available if the offer lookup fails. */ }
   return { active: false };

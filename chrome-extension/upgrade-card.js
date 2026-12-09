@@ -44,10 +44,11 @@ const extensionUpgradeCard = (() => {
       card.append(button, error);
       return button;
     }
-    let button = quota.blocked ? addUpgradeButton() : null;
-    if (quota.blocked) {
+    const exhausted = quota.remainingDays === 0;
+    let button = exhausted ? addUpgradeButton() : null;
+    function addInviteLink() {
       const invite = doc.createElement('a');
-      invite.href = 'https://ytubviral.com/dashboard#invite-creator';
+      invite.href = 'https://ytubviral.com/dashboard?invite=1#invite-creator';
       invite.target = '_blank';
       invite.rel = 'noopener noreferrer';
       invite.className = 'btn btn-outline btn-sm ytv-btn ytv-btn-sm';
@@ -63,7 +64,9 @@ const extensionUpgradeCard = (() => {
     }
     container.append(card);
     void Promise.resolve().then(() => send({ type: 'GET_FOUNDER_OFFER', lang: en ? 'en' : 'es' })).then(offer => {
-      if (!card.isConnected || offer?.active !== true || !offer.monthlyLabel) return;
+      if (!card.isConnected) return;
+      if (exhausted && offer?.creatorReferralsEnabled === true) addInviteLink();
+      if (offer?.active !== true || !offer.monthlyLabel) return;
       button ??= addUpgradeButton();
       const founder = doc.createElement('p');
       founder.textContent = offer.monthlyLabel;

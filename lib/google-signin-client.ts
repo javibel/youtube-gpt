@@ -44,7 +44,7 @@ export function googleSigninBlocked() { const prior = retained && originals.get(
 export function retireGoogleSigninProgress(attempt: GoogleSigninAttempt) { const original = originals.get(attempt); if (original) original.allowPost = false; }
 
 function callbackTarget(value: string) {
-  if (value === '/dashboard') return value;
+  if (value === '/dashboard' || value === '/dashboard#invite-creator') return value;
   // Captured referral routing is optional and restricts this request only. It
   // cannot establish account identity, attribution consent or OAuth authority.
   if (!/^\/dashboard\?ref=[a-zA-Z0-9_-]{1,20}$/.test(value)) return;

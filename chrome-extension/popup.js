@@ -1,6 +1,7 @@
 'use strict';
 let popupUpgradeCard = null;
 let popupIdeasRevision=0;
+let inviteView = 0;
 const popupIdeasSessionObserved=typeof chrome.storage?.onChanged?.addListener==='function';
 if(popupIdeasSessionObserved)chrome.storage.onChanged.addListener((changes,area)=>{if(area==='local'&&(Object.hasOwn(changes,'ytv_token')||Object.hasOwn(changes,'ytv_lang'))){popupIdeasRevision++;popupIdeasOwn?.retire();if(typeof popupStatsOwn!=='undefined')popupStatsOwn?.retire();popupUpgradeCard?.remove();popupUpgradeCard=null;}});
 
@@ -32,6 +33,15 @@ const btnVideoBannerClose = document.getElementById('btn-video-banner-close');
 const VIDEO1_DISMISS_KEY = 'ytv_video1_hint_dismissed';
 
 let lang = 'es';
+
+function hideInviteLink() {
+  inviteView++;
+  inviteLink?.classList.add('hidden');
+}
+
+if (popupIdeasSessionObserved) chrome.storage.onChanged.addListener((changes, area) => {
+  if (area === 'local' && Object.hasOwn(changes, 'ytv_token')) hideInviteLink();
+});
 
 function t(es, en) { return lang === 'en' ? en : es; }
 
@@ -105,7 +115,13 @@ function showUserView(user) {
   viewUser.classList.remove('hidden');
 
   const name = user.name || user.email || t('Usuario', 'User');
-  inviteLink?.classList.toggle('hidden', !!user.isPro);
+  hideInviteLink();
+  const currentInviteView = inviteView;
+  if (inviteLink && !user.isPro) {
+    void sendMsg({ type: 'GET_FOUNDER_OFFER', lang }).then(offer => {
+      if (inviteView === currentInviteView && offer?.creatorReferralsEnabled === true) inviteLink.classList.remove('hidden');
+    }).catch(() => {});
+  }
   userName.textContent = name;
   userInit.textContent = name.charAt(0).toUpperCase();
 
@@ -126,6 +142,7 @@ function showUserView(user) {
 }
 
 function showLoginView() {
+  hideInviteLink();
   document.getElementById('pop-review')?.replaceChildren();
   popupUpgradeCard?.remove();
   popupUpgradeCard = null;

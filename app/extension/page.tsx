@@ -111,6 +111,7 @@ export default async function ExtensionPage({ searchParams }: {
   const signupParams = new URLSearchParams();
   if (referral) signupParams.set('ref', referral);
   if (welcome) signupParams.set('utm_source', 'cws_install');
+  if (referral || welcome) signupParams.set('lang', lang);
   const signupHref = signupParams.size ? '/signup?' + signupParams.toString() : '/signup';
   const t = COPY[lang];
 

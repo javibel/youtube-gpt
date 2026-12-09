@@ -46,7 +46,7 @@ export default function SignupForm() {
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [error, setError] = useState('');
-  const [lang, setLang] = useState<'es'|'en'>('es');
+  const [lang, setLang] = useState<'es'|'en'>(checkoutLang === 'en' ? 'en' : 'es');
   const challenge = useSignupChallenge(TURNSTILE_SITE_KEY, lang);
 
   useEffect(() => {

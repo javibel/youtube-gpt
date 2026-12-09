@@ -44,7 +44,9 @@ export default auth(function middleware(req: AuthRequest) {
   if (!isProtected) return NextResponse.next();
 
   if (!req.auth?.user) {
-    return NextResponse.redirect(new URL("/login", req.nextUrl));
+    const login = new URL("/login", req.nextUrl);
+    if (path === '/dashboard' && req.nextUrl.searchParams.get('invite') === '1') login.searchParams.set('invite', '1');
+    return NextResponse.redirect(login);
   }
 
   const requiresVerification =

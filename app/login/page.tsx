@@ -8,6 +8,8 @@ export const metadata: Metadata = {
   alternates: { canonical: 'https://ytubviral.com/login' },
 };
 
-export default function LoginPage() {
-  return <LoginForm />;
+export default async function LoginPage({ searchParams }: {
+  searchParams: Promise<{ invite?: string | string[] }>;
+}) {
+  return <LoginForm inviteCreator={(await searchParams).invite === '1'} />;
 }

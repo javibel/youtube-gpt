@@ -64,6 +64,24 @@ test('active offer opens Pro even before quota runs out', async () => {
   assert(!inactive.children.some(child => child.tag === 'button'));
 });
 
+test('exhausted Free users get the invitation only when enabled, even without founder seats', async () => {
+  const root = dom();
+  const events = [];
+  const upgrade = vm.runInNewContext(source('upgrade-card.js') + '\nextensionUpgradeCard', {
+    extensionUpgradeTracking: { record: (...args) => events.push(args) },
+  });
+  const quota = { remainingDays: 0, blocked: true, trialEligible: false, resetsAt: '2027-01-01T00:00:00.000Z' };
+  const enabled = upgrade.mount(root, quota, 'video-batch', 'en', async () => ({ active: false, creatorReferralsEnabled: true }));
+  const disabled = upgrade.mount(root, quota, 'video-batch', 'es', async () => ({ active: false, creatorReferralsEnabled: false }));
+  await flush();
+  const invite = enabled.children.find(child => child.tag === 'a');
+  assert.equal(invite.href, 'https://ytubviral.com/dashboard?invite=1#invite-creator');
+  assert.equal(invite.textContent, 'Or invite a creator and earn 6 extra days');
+  invite.events.click();
+  assert.deepEqual(events, [['invite_clicked', 'video-batch']]);
+  assert(!disabled.children.some(child => child.tag === 'a'));
+});
+
 function reviewHarness({ enabled = true, legacy = false } = {}) {
   const id = 'a'.repeat(32);
   const sender = { id, url: 'chrome-extension://' + id + '/popup.html', documentId: 'popup_test' };

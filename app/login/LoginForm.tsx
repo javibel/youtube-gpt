@@ -7,7 +7,7 @@ import { sessionCookieWriterBusy, subscribeSessionCookieWriter } from '@/lib/ses
 import { beginCredentials, claimCredentialsNavigation, observeCredentialsOriginal, retireCredentialsProgress, type CredentialsAttempt, type CredentialsOutcome } from '@/lib/credentials-client';
 import PasswordInput from '@/components/PasswordInput';
 
-export default function LoginForm() {
+export default function LoginForm({ inviteCreator = false }: { inviteCreator?: boolean }) {
   const { status } = useSession();
   const context = useRef({});
   const command = useRef<{ attempt: CredentialsAttempt; frame: object } | undefined>(undefined);
@@ -27,7 +27,8 @@ export default function LoginForm() {
   const [showTotp, setShowTotp] = useState(false);
   if (selection.current.email !== email || selection.current.password !== password || selection.current.totp !== totp || selection.current.lang !== lang) selection.current = { email, password, totp, lang };
   const rendered = selection.current;
-  const google = useGoogleSignin(rendered, '/dashboard', !loading && status !== 'loading', () => mounted.current && selection.current === rendered && !loading);
+  const dashboard = inviteCreator ? '/dashboard#invite-creator' : '/dashboard';
+  const google = useGoogleSignin(rendered, dashboard, !loading && status !== 'loading', () => mounted.current && selection.current === rendered && !loading);
   useEffect(() => { mounted.current = true; const unsubscribe = subscribeSessionCookieWriter(() => setCookieBusy(sessionCookieWriterBusy())); return () => { mounted.current = false; unsubscribe(); observer.current?.retire(); if (command.current) retireCredentialsProgress(command.current.attempt); }; }, []);
 
   useEffect(() => {
@@ -42,7 +43,7 @@ export default function LoginForm() {
 
   const applyOutcome = (attempt: CredentialsAttempt, outcome: CredentialsOutcome) => {
     const target = claimCredentialsNavigation(attempt, context.current, outcome);
-    if (target === '/dashboard') window.location.href = target;
+    if (target === '/dashboard') window.location.href = dashboard;
     else if (target) {
       setDenied(true); setPending(false); setShowTotp(true);
       setError(t('Email, contraseña o código incorrectos. Vuelve a abrir el formulario para intentarlo de nuevo.', 'Incorrect email, password, or code. Reopen the form to try again.'));
