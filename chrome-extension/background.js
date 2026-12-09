@@ -1117,9 +1117,18 @@ async function acknowledgeCoach(msg,sender){
  own.acknowledging=(async()=>{const token=await chrome.storage.local.get('ytv_token');check();if(token.ytv_token!==own.identityReceipt.token)throw Error('coach_unconfirmed');const row=await chrome.storage.local.get(COACH_PENDING);check();if(!own.markerMatches(row[COACH_PENDING]))throw Error('coach_unconfirmed');await chrome.storage.local.remove(COACH_PENDING);check();const finalToken=await chrome.storage.local.get('ytv_token');check();if(finalToken.ytv_token!==own.identityReceipt.token)throw Error('coach_unconfirmed');if(own.http)await Promise.allSettled([own.http]);check();if(coachConversation!==own.previous)throw Error('coach_unconfirmed');coachConversation=Object.freeze({scope:own.scope,threadRef:own.threadRef,revision:own.revision,token:own.identityReceipt.token,ownerId:own.identity.id,lang:own.input.lang,history:own.data.outcome==='replied'?Object.freeze([...own.input.context,{role:'user',content:own.input.message},{role:'assistant',content:own.data.reply.slice(0,2000)}].slice(-10).map(m=>Object.freeze({...m}))):own.input.context});clearTimeout(own.timer);coachOriginal=null;return Object.freeze({key:own.key,readRef:own.readRef,viewRef:own.viewRef,threadRef:own.threadRef,closed:true});})().catch(error=>{own.retire();clearTimeout(own.timer);throw error;});return own.acknowledging;
 }
 
+chrome.runtime.onInstalled?.addListener(({ reason }) => {
+  if (reason !== 'install') return;
+  const url = new URL(API_BASE + '/extension');
+  url.searchParams.set('utm_source', 'cws_install');
+  url.searchParams.set('install_ref', crypto.randomUUID());
+  void chrome.tabs.create({ url: url.href }).catch(() => {});
+});
+
 async function handleMessage(msg,sender) {
   if (msg.type === 'TRACK_UPGRADE') {
     try {
+      if (!dailyIdeasCaller(sender)) return { ok: true };
       const token = await getToken();
       if (typeof token !== 'string' || !/^[a-f0-9]{64}$/.test(token)) return { ok: true };
       await apiFetch(API_BASE + '/api/track', {

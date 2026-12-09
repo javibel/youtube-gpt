@@ -33,6 +33,7 @@ const extensionUpgradeCard = (() => {
         if (button.disabled) return;
         button.disabled = true;
         error.textContent = '';
+        if (typeof extensionUpgradeTracking !== 'undefined') extensionUpgradeTracking.record('upgrade_clicked', feature);
         try {
           const reply = await send({ type: 'QUOTA_CHECKOUT', lang: en ? 'en' : 'es' });
           if (reply?.opened !== true) throw Error('Checkout unavailable');
@@ -51,6 +52,11 @@ const extensionUpgradeCard = (() => {
       invite.rel = 'noopener noreferrer';
       invite.className = 'btn btn-outline btn-sm ytv-btn ytv-btn-sm';
       invite.textContent = en ? 'Or invite a creator and earn 6 extra days' : 'O invita a un creador y gana 6 días más';
+      const recordInvite = () => {
+        if (typeof extensionUpgradeTracking !== 'undefined') extensionUpgradeTracking.record('invite_clicked', feature);
+      };
+      invite.addEventListener('click', recordInvite);
+      invite.addEventListener('auxclick', event => { if (event.button === 1) recordInvite(); });
       const terms = doc.createElement('p');
       terms.textContent = en ? 'Per verified invite, up to 30 extra days per month.' : 'Por invitación verificada, hasta 30 días extra al mes.';
       card.append(invite, terms);

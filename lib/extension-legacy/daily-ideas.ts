@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { getExtensionUser } from './auth';
 import { dailyIdeasExtensionQuota } from '@/lib/extension-free-quota';
 import { prisma } from '@/lib/prisma';
+import { trackExtensionQuotaUse } from '@/lib/monetization-funnel';
 
 function todayUTC(): string {
   return new Date().toISOString().slice(0, 10);
@@ -28,9 +29,11 @@ export async function GET(request: Request) {
     const saved = extensionQuota.blocked
       ? await prisma.dailyIdea.findFirst({ where: { userId: ext.user.id, date: { lt: day } }, orderBy: { date: 'desc' } })
       : null;
+    trackExtensionQuotaUse(ext.user.id, 'daily-ideas', extensionQuota, false);
     return NextResponse.json({ ideas: saved?.ideas ?? null, date: saved?.date ?? null, channelConnected: true, extensionQuota });
   }
 
   const extensionQuota = await dailyIdeasExtensionQuota(ext.user.id, idea.date, true);
+  trackExtensionQuotaUse(ext.user.id, 'daily-ideas', extensionQuota, Array.isArray(idea.ideas) && idea.ideas.length > 0);
   return NextResponse.json({ ideas: idea.ideas, date: idea.date, channelConnected: true, ...(extensionQuota ? {extensionQuota} : {}) });
 }

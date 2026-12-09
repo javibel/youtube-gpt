@@ -4,7 +4,7 @@ import { getUserPlan } from '@/lib/plans';
 import { prisma } from '@/lib/prisma';
 
 type Surface = 'web' | 'extension';
-const features = ['generate', 'video-tips', 'ab-test', 'video-batch', 'daily-ideas', 'checkout'] as const;
+const features = ['generate', 'video-tips', 'ab-test', 'video-batch', 'daily-ideas', 'checkout', 'invite'] as const;
 type Feature = typeof features[number];
 const isFeature = (value: unknown): value is Feature => features.some(feature => feature === value);
 const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/;
@@ -17,11 +17,18 @@ export function funnelEnabled() {
 export function readUpgradeEvent(value: unknown) {
   if (!value || typeof value !== 'object') return null;
   const { event, source, feature, ref } = value as Record<string, unknown>;
-  if ((event !== 'upgrade_shown' && event !== 'upgrade_clicked' && event !== 'checkout_requested')
+  if ((event !== 'upgrade_shown' && event !== 'upgrade_clicked' && event !== 'checkout_requested' && event !== 'invite_clicked')
     || (source !== 'web' && source !== 'extension') || !isFeature(feature)
     || (ref !== undefined && !isRef(ref))) return null;
   if (event === 'checkout_requested' && (source !== 'web' || ref !== undefined)) return null;
+  if (event === 'invite_clicked' && !['invite', 'daily-ideas', 'video-batch'].includes(feature)) return null;
   return { event, source, feature, ref } as const;
+}
+
+export function extensionInstallAttribution(value: unknown) {
+  if (!value || typeof value !== 'object') return undefined;
+  const { source, ref } = value as Record<string, unknown>;
+  return source === 'cws_install' && isRef(ref) ? { source, ref } : undefined;
 }
 
 export function pricingAttribution(value: unknown, referrer: unknown) {
@@ -54,6 +61,40 @@ export async function recordUpgradeEvent(userId: string, event: NonNullable<Retu
     userId, action: `funnel:${stage}:${source}:${feature}`,
     ...(ref ? { id: `funnel:${stage}:${ref}` } : {}),
   } });
+}
+
+type QuotaFeature = 'daily-ideas' | 'video-batch';
+type Milestone = { id: string; userId: string; action: string; createdAt: Date };
+
+function trackMilestones(events: Milestone[]) {
+  if (events.length === 0) return;
+  try {
+    after(async () => {
+      try { await prisma.extensionEvent.createMany({ data: events, skipDuplicates: true }); } catch {}
+    });
+  } catch { /* Analytics leaves the original response intact. */ }
+}
+
+export function trackExtensionQuotaUse(userId: string, feature: QuotaFeature,
+  quota: { remainingDays: number; resetsAt: string } | undefined, usedToday: boolean) {
+  if (!funnelEnabled() || !quota) return;
+  const createdAt = new Date();
+  const events: Milestone[] = [];
+  if (usedToday) events.push({
+    id: `funnel:first_quota_day:${userId}`, userId, createdAt, action: `funnel:first_quota_day:extension:${feature}`,
+  });
+  if (quota.remainingDays === 0) events.push({
+    id: `funnel:quota_exhausted:${userId}:${feature}:${quota.resetsAt}`,
+    userId, createdAt, action: `funnel:quota_exhausted:extension:${feature}`,
+  });
+  trackMilestones(events);
+}
+
+export function trackCheckoutStarted(userId: string, key: string, source: Surface) {
+  if (!funnelEnabled()) return;
+  trackMilestones([{
+    id: `funnel:checkout_started:${userId}:${key}`, userId, createdAt: new Date(), action: `funnel:checkout_started:${source}:checkout`,
+  }]);
 }
 
 export function trackQuotaResponse(response: Response, owner: { id: string; email?: string | null },

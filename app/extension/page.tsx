@@ -100,14 +100,18 @@ const featureIcons = [
 ];
 
 export default async function ExtensionPage({ searchParams }: {
-  searchParams: Promise<{ ref?: string | string[] }>;
+  searchParams: Promise<{ ref?: string | string[]; utm_source?: string | string[] }>;
 }) {
   const [params, cookieStore, requestHeaders] = await Promise.all([searchParams, cookies(), headers()]);
   const preferred = cookieStore.get('ytubviral_lang')?.value;
   const browserEnglish = /^en\b/i.test(requestHeaders.get('accept-language') ?? '');
   const lang = preferred === 'en' || (preferred !== 'es' && browserEnglish) ? 'en' : 'es';
   const referral = creatorReferralCode(params.ref) ?? creatorReferralCode(cookieStore.get(CREATOR_REFERRAL_COOKIE)?.value);
-  const signupHref = referral ? `/signup?ref=${referral}` : '/signup';
+  const welcome = params.utm_source === 'cws_install';
+  const signupParams = new URLSearchParams();
+  if (referral) signupParams.set('ref', referral);
+  if (welcome) signupParams.set('utm_source', 'cws_install');
+  const signupHref = signupParams.size ? '/signup?' + signupParams.toString() : '/signup';
   const t = COPY[lang];
 
   return (
@@ -149,11 +153,14 @@ export default async function ExtensionPage({ searchParams }: {
           installLabel={t.installLabel}
           installedLabel={t.installedLabel}
         />
-        {referral && (
+        {(referral || welcome) && (
           <div className="mt-6">
-            <p className="text-sm mb-3">{lang === 'en'
+            {referral ? <p className="text-sm mb-3">{lang === 'en'
               ? 'Install from the Chrome Web Store and sign up with your invitation. Verify your email to get 12 Free days in the extension this month.'
               : 'Instala desde Chrome Web Store y regístrate con tu invitación. Verifica tu correo para tener 12 días Free en la extensión este mes.'}</p>
+              : <p className="text-sm mb-3">{lang === 'en'
+                ? 'Welcome. Create an account and open YouTube to get started.'
+                : 'Te damos la bienvenida. Crea una cuenta y abre YouTube para empezar.'}</p>}
             <a href={signupHref} className="underline">{t.signup}</a>
           </div>
         )}

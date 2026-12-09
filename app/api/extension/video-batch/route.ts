@@ -3,6 +3,7 @@ import { extensionQuotaEnabled, projectExtensionQuota, withExtensionVideoQuota }
 import { NextResponse } from 'next/server';
 import { authorizeExtensionBatch, checkExtensionBatch, runExtensionBatch, validBatchKey, extensionBatchMeta } from '@/lib/extension-video-batch-native-authorization';
 import { readBatchYoutube, readBatchInputBody } from '@/lib/extension-video-batch-youtube';
+import { trackExtensionQuotaUse } from '@/lib/monetization-funnel';
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
 async function nativePOST(request: Request) {
@@ -40,7 +41,11 @@ async function nativePOST(request: Request) {
     const videos = result && !quotaAware && result.extensionQuota?.blocked ? [] : result?.videos;
     const missing = result && !quotaAware && result.extensionQuota?.blocked ? ids : result?.missingVideoIds;
     const response = result===null ? json({code:'rate_limited',operationKey:key},429) : json({videos,missingVideoIds:missing,requestedVideoIds:ids,operationKey:key,expiresAt:Math.min(capturedAt+55_000,meta.expires),observedAt:new Date(capturedAt).toISOString(),mode:meta.mode,...(meta.mode==='public' && extensionQuotaEnabled() ? { basicOnly:true } : {}),...(quota ? { extensionQuota: quota } : {}),dataQuality:{source:'youtube-batch-response',freshness:'unconfirmed',velocity:'lifetime-average',subscriberEnrichment:result.subscriberEnrichment}});
-    check(); return response;
+    check();
+    if (meta.userId && result?.extensionQuota) {
+      trackExtensionQuotaUse(meta.userId, 'video-batch', result.extensionQuota, !result.extensionQuota.blocked && result.videos.length > 0);
+    }
+    return response;
   } catch { return json({ code: 'batch_unconfirmed', operationKey: key }, 503); }
   finally { clearTimeout(timer); request.signal.removeEventListener('abort', retire); }
 }

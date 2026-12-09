@@ -3,6 +3,7 @@ import { NextResponse } from 'next/server';
 import { randomUUID } from 'node:crypto';
 import { currencyForCountry } from '@/lib/pricing';
 import { checkoutOriginal, validCheckoutKey, validCheckoutInput } from '@/lib/checkout-session';
+import { trackCheckoutStarted } from '@/lib/monetization-funnel';
 
 export const maxDuration = 60;
 export async function POST(request: Request) {
@@ -43,6 +44,7 @@ export async function POST(request: Request) {
       check(); const result = await checkoutOriginal(owner, input, key, currency, checkOwner); check();
       if (!result.ok) return { body: { error: result.error }, status: result.status };
       const { ok: _ok, ...receipt } = result;
+      if (receipt.mode === 'stripe') trackCheckoutStarted(owner.userId, key, request.headers.has('authorization') ? 'extension' : 'web');
       // Keyed callers bind the Stripe URL to the submitted plan and request.
       if (suppliedKey === null) {
         const { key: _key, plan: _plan, lang: _lang, ...legacy } = receipt;

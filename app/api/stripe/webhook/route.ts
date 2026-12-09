@@ -4,6 +4,7 @@ import { prepareWebhookVerification, snapshotWebhookOriginal, WebhookSignatureFa
 import { reconcileStripeSubscription } from '@/lib/stripe-subscription-reconciliation';
 import { WebhookInputError } from '@/lib/stripe-webhook-contract';
 import { readWebhookBody, webhookWait, WebhookWaitRetired } from '@/lib/stripe-webhook-intake';
+import { recordPaidInvoice } from '@/lib/stripe-payment-funnel';
 
 export const runtime = 'nodejs';
 export const maxDuration = 60;
@@ -42,11 +43,14 @@ export async function POST(request: Request) {
         await wait.run(() => reconcileStripeSubscription(event, wait.check));
         break;
 
-      // Invoice, trial-notice and refund events are acknowledged without side
+      case 'invoice.payment_succeeded':
+        await wait.run(() => recordPaidInvoice(event, wait.check));
+        break;
+
+      // Failed invoice, trial-notice and refund events are acknowledged without side
       // effects: subscription status arrives through customer.subscription.*,
       // and a deferred 503 here made Stripe retry for days and wrote denial
       // rows that blocked later checkouts.
-      case 'invoice.payment_succeeded':
       case 'invoice.payment_failed':
       case 'customer.subscription.trial_will_end':
       case 'charge.refunded':

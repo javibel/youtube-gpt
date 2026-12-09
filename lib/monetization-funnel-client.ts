@@ -2,7 +2,8 @@ export function webFunnelEnabled() {
   return process.env.NEXT_PUBLIC_MONETIZATION_FUNNEL_ENABLED !== '0';
 }
 
-export function trackWebUpgrade(event: 'upgrade_shown' | 'upgrade_clicked' | 'checkout_requested', feature: 'video-tips' | 'checkout') {
+export function trackWebUpgrade(event: 'upgrade_shown' | 'upgrade_clicked' | 'checkout_requested' | 'invite_clicked',
+  feature: 'video-tips' | 'checkout' | 'invite') {
   try {
     if (!webFunnelEnabled()) return;
     void fetch('/api/track', {

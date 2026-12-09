@@ -19,6 +19,13 @@ const userInit  = document.getElementById('user-initials');
 const btnLang   = document.getElementById('btn-lang');
 const popMomentum = document.getElementById('pop-momentum');
 const popIdeas    = document.getElementById('pop-ideas');
+const inviteLink  = document.getElementById('invite-link');
+inviteLink?.addEventListener('click', () => {
+  if (typeof extensionUpgradeTracking !== 'undefined') extensionUpgradeTracking.record('invite_clicked', 'invite');
+});
+inviteLink?.addEventListener('auxclick', event => {
+  if (event.button === 1 && typeof extensionUpgradeTracking !== 'undefined') extensionUpgradeTracking.record('invite_clicked', 'invite');
+});
 const videoBanner      = document.getElementById('video-banner');
 const videoBannerText  = document.getElementById('video-banner-text');
 const btnVideoBannerClose = document.getElementById('btn-video-banner-close');
@@ -58,8 +65,7 @@ function applyLang() {
     "Don't have an account? Sign up free →"
   );
   document.getElementById('dashboard-link').textContent = t('Ir al dashboard →', 'Go to dashboard →');
-  const invite = document.getElementById('invite-link');
-  if (invite) invite.textContent = t('Invita a un creador', 'Invite a creator');
+  if (inviteLink) inviteLink.textContent = t('Invita a un creador', 'Invite a creator');
   btnLogout.textContent = t('Cerrar sesión', 'Sign out');
   videoBannerText.textContent = t(
     'Nuevo: los 5 factores del SEO de YouTube, en vídeo',
@@ -99,8 +105,7 @@ function showUserView(user) {
   viewUser.classList.remove('hidden');
 
   const name = user.name || user.email || t('Usuario', 'User');
-  const invite = document.getElementById('invite-link');
-  if (invite) invite.classList.toggle('hidden', !!user.isPro);
+  inviteLink?.classList.toggle('hidden', !!user.isPro);
   userName.textContent = name;
   userInit.textContent = name.charAt(0).toUpperCase();
 

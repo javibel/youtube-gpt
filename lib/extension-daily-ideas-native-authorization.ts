@@ -1,4 +1,5 @@
 import { dailyIdeasExtensionQuota } from '@/lib/extension-free-quota';
+import { trackExtensionQuotaUse } from '@/lib/monetization-funnel';
 import { prisma } from '@/lib/prisma';
 import { projectExtensionDailyIdeas } from '@/lib/extension-daily-ideas-projection';
 
@@ -68,5 +69,7 @@ export async function readExtensionDailyIdeas(original: ExtensionDailyIdeasSessi
     || current.userId !== own.owner.id || current.user.email !== own.owner.email
     || current.user.emailVerified?.getTime()!==own.verifiedAt || current.expiresAt.getTime() !== own.expires) throw Error('Extension identity unconfirmed');
   const result={...snapshot,...(quotaAware && extensionQuota ? {extensionQuota} : {}),readRef,expiresAt:own.horizon,...(binding?{dailyIdeas:Object.freeze({readRef,...binding,userId:own.owner.id,expiresAt:own.horizon})}:{})};
-  check(); return result;
+  check();
+  trackExtensionQuotaUse(own.owner.id, 'daily-ideas', extensionQuota, projected.date === own.day && !!projected.ideas?.length);
+  return result;
 }

@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useRef } from 'react';
 import { CheckIcon } from '@/components/icons';
+import { trackWebUpgrade } from '@/lib/monetization-funnel-client';
 
 export default function ReferralCard({ lang }: { lang: 'es' | 'en' }) {
   const t = (es: string, en: string) => lang === 'en' ? en : es;
@@ -24,6 +25,7 @@ export default function ReferralCard({ lang }: { lang: 'es' | 'en' }) {
   const handleCopy = async () => {
     if (!data) return;
     await navigator.clipboard.writeText(data.url);
+    trackWebUpgrade('invite_clicked', 'invite');
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   };

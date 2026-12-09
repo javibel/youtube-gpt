@@ -5,14 +5,14 @@ import { rateLimitRequest } from '@/lib/rate-limit-db';
 import { auth } from '@/auth';
 import { isInternalAccount } from '@/lib/internal-accounts';
 import { authorizeExtensionMe, readExtensionMe } from '@/lib/extension-me-native-authorization';
-import { funnelEnabled, pricingAttribution, readUpgradeEvent, recordUpgradeEvent } from '@/lib/monetization-funnel';
+import { extensionInstallAttribution, funnelEnabled, pricingAttribution, readUpgradeEvent, recordUpgradeEvent } from '@/lib/monetization-funnel';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 // Public pages that we track (no auth required)
 const PUBLIC_PATHS = [
-  '/', '/blog', '/gear', '/login', '/signup', '/pricing',
+  '/', '/blog', '/gear', '/login', '/signup', '/pricing', '/extension',
   '/features/seo-score', '/features/keyword-research', '/features/competitor-analysis',
   '/features/ab-testing', '/features/trend-explorer', '/features/ai-generator',
   '/features/revenue-estimator', '/features/learning-hub',
@@ -148,6 +148,8 @@ export async function POST(req: NextRequest) {
     // fila, y la visita no se guardaba. ~20h sin registrar una sola visita mientras
     // habia trafico real. Un INSERT tarda milisegundos: no hay nada que ahorrar aqui.
     try {
+      const install = funnelEnabled() && path === '/extension' ? extensionInstallAttribution(funnel) : undefined;
+      const context = funnelEnabled() && path === '/pricing' ? pricingAttribution(funnel, referrer) : install;
       await prisma.pageView.create({
         select: { id: true },
         data: {
@@ -158,7 +160,8 @@ export async function POST(req: NextRequest) {
           userId,
           sessionId,
           internal,
-          ...(path === '/pricing' && funnelEnabled() ? { funnelContext: pricingAttribution(funnel, referrer) } : {}),
+          ...(install ? { id: `funnel:cws_install:${install.ref}` } : {}),
+          ...(context ? { funnelContext: context } : {}),
         },
       });
     } catch {
