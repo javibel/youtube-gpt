@@ -14,8 +14,8 @@ const extensionUpgradeCard = (() => {
     const description = doc.createElement('p');
     const date = quota.resetsAt.slice(0, 10) + ' UTC';
     if (quota.blocked) {
-      description.textContent = en ? 'You used all six Free days for new results. Saved results are still available. Resets on ' + date + '.'
-        : 'Usaste los seis días Free de resultados nuevos. Puedes ver los resultados guardados. Se renueva el ' + date + '.';
+      description.textContent = en ? 'You used your Free days for new results. Saved results are still available. Resets on ' + date + '.'
+        : 'Usaste tus días Free de resultados nuevos. Puedes ver los resultados guardados. Se renueva el ' + date + '.';
     } else {
       description.textContent = en ? 'Free days left for new results this month: ' + quota.remainingDays + '. Resets on ' + date + '.'
         : 'Días Free de resultados nuevos que quedan este mes: ' + quota.remainingDays + '. Se renueva el ' + date + '.';
@@ -44,6 +44,17 @@ const extensionUpgradeCard = (() => {
       return button;
     }
     let button = quota.blocked ? addUpgradeButton() : null;
+    if (quota.blocked) {
+      const invite = doc.createElement('a');
+      invite.href = 'https://ytubviral.com/dashboard#invite-creator';
+      invite.target = '_blank';
+      invite.rel = 'noopener noreferrer';
+      invite.className = 'btn btn-outline btn-sm ytv-btn ytv-btn-sm';
+      invite.textContent = en ? 'Or invite a creator and earn 6 extra days' : 'O invita a un creador y gana 6 días más';
+      const terms = doc.createElement('p');
+      terms.textContent = en ? 'Per verified invite, up to 30 extra days per month.' : 'Por invitación verificada, hasta 30 días extra al mes.';
+      card.append(invite, terms);
+    }
     container.append(card);
     void Promise.resolve().then(() => send({ type: 'GET_FOUNDER_OFFER', lang: en ? 'en' : 'es' })).then(offer => {
       if (!card.isConnected || offer?.active !== true || !offer.monthlyLabel) return;

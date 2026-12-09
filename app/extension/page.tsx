@@ -1,7 +1,8 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { cookies, headers } from 'next/headers';
 import { ExtensionDetector } from './ExtensionDetector';
-import { getServerLang } from '@/lib/server-lang';
+import { CREATOR_REFERRAL_COOKIE, creatorReferralCode } from '@/lib/creator-referral-code';
 import manifest from '@/chrome-extension/manifest.json';
 
 // Read from the extension's own manifest so this badge can't go stale again
@@ -98,8 +99,15 @@ const featureIcons = [
   /* AI Titles */ <svg key="5" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z"/></svg>,
 ];
 
-export default async function ExtensionPage() {
-  const lang = getServerLang();
+export default async function ExtensionPage({ searchParams }: {
+  searchParams: Promise<{ ref?: string | string[] }>;
+}) {
+  const [params, cookieStore, requestHeaders] = await Promise.all([searchParams, cookies(), headers()]);
+  const preferred = cookieStore.get('ytubviral_lang')?.value;
+  const browserEnglish = /^en\b/i.test(requestHeaders.get('accept-language') ?? '');
+  const lang = preferred === 'en' || (preferred !== 'es' && browserEnglish) ? 'en' : 'es';
+  const referral = creatorReferralCode(params.ref) ?? creatorReferralCode(cookieStore.get(CREATOR_REFERRAL_COOKIE)?.value);
+  const signupHref = referral ? `/signup?ref=${referral}` : '/signup';
   const t = COPY[lang];
 
   return (
@@ -116,7 +124,7 @@ export default async function ExtensionPage() {
           </Link>
           <div className="flex items-center gap-3">
             <Link href="/login" className="font-mono-jb text-[13px] tracking-wider text-zinc-500 hover:text-white transition">{t.login}</Link>
-            <Link href="/signup" className="btn-offset px-4 py-1.5 text-[13px] font-display">{t.signup}</Link>
+            <a href={signupHref} className="btn-offset px-4 py-1.5 text-[13px] font-display">{t.signup}</a>
           </div>
         </div>
       </header>
@@ -141,6 +149,14 @@ export default async function ExtensionPage() {
           installLabel={t.installLabel}
           installedLabel={t.installedLabel}
         />
+        {referral && (
+          <div className="mt-6">
+            <p className="text-sm mb-3">{lang === 'en'
+              ? 'Install from the Chrome Web Store and sign up with your invitation. Verify your email to get 12 Free days in the extension this month.'
+              : 'Instala desde Chrome Web Store y regístrate con tu invitación. Verifica tu correo para tener 12 días Free en la extensión este mes.'}</p>
+            <a href={signupHref} className="underline">{t.signup}</a>
+          </div>
+        )}
       </section>
 
       {/* Features */}
@@ -185,9 +201,9 @@ export default async function ExtensionPage() {
             {t.ctaNote}
           </p>
           <div className="flex flex-col sm:flex-row gap-3 justify-center">
-            <Link href="/signup" className="btn-offset px-6 py-2.5 text-sm font-display">
+            <a href={signupHref} className="btn-offset px-6 py-2.5 text-sm font-display">
               {t.signup}
-            </Link>
+            </a>
             <Link href="/dashboard" className="btn-offset-ghost px-6 py-2.5 text-sm font-display" style={{ background: 'transparent', color: 'var(--text)' }}>
               {t.ctaDashboard}
             </Link>

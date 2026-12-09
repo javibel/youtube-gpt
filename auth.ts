@@ -12,6 +12,8 @@ import { consumeAdminTotp } from "@/lib/admin-totp-consumption";
 import { rateLimitDb } from "@/lib/rate-limit-db";
 import { expectedTotpAccountMatches } from "@/lib/totp-account";
 import { AFFILIATES_DORMANT } from "@/lib/features";
+import { CREATOR_REFERRAL_COOKIE, creatorReferralCode } from "@/lib/creator-referral-code";
+import { verifyGoogleCreatorAccount } from "@/lib/creator-referrals";
 import { fixtureAuthRedirect } from "./lib/migration/local-auth-redirect.cjs";
 
 const nativeAuthOptions: NextAuthConfig = {
@@ -90,24 +92,21 @@ const nativeAuthOptions: NextAuthConfig = {
       && (globalThis as typeof globalThis & { __ytvRuntimeGuard?: boolean }).__ytvRuntimeGuard === true
       ? { redirect: fixtureAuthRedirect }
       : {}),
-    async signIn({ user, account }) {
+    async signIn({ user, account, profile }) {
       // Google OAuth: create or link user in DB
       if (account?.provider === 'google' && user.email) {
+        if (profile?.email_verified !== true) return false;
         const normalizedEmail = user.email.toLowerCase().trim();
         user.email = normalizedEmail;
         const existing = await prisma.user.findUnique({ where: { email: normalizedEmail } });
         if (existing) {
           // Link Google to existing account — mark as verified
           if (!existing.emailVerified) {
-            await prisma.user.update({ where: { id: existing.id }, data: { emailVerified: new Date() } });
+            await verifyGoogleCreatorAccount(prisma, existing.id);
           }
           user.id = existing.id;
         } else {
-          // Create new user from Google — capture attribution from first-party cookies.
-          // Mismo patrón (y mismo gating de consentimiento) que el formulario de email:
-          // ytv_ref = código de referido (peer-to-peer); ytv_utm = campaña UTM de entrada;
-          // ytv_aff = código de AFILIADO (programa de creadores, namespace separado a
-          // propósito de ytv_ref — ver prisma/schema.prisma User.referredByCode).
+          // ytv_ref conserva la invitación. ytv_utm y ytv_aff son atribución de campaña.
           let referredBy: string | undefined;
           let referredByCode: string | undefined;
           let utmSource: string | undefined;
@@ -115,11 +114,7 @@ const nativeAuthOptions: NextAuthConfig = {
           let utmCampaign: string | undefined;
           try {
             const cookieStore = await cookies();
-            // Afiliados/referidos hibernados (docs/hibernacion-afiliados-referidos-2026-07-11.md):
-            // las cookies ya no se setean en origen, pero el gate explícito evita
-            // atribución muerta si alguna quedara viva de antes de hibernar.
-            const refCookie = AFFILIATES_DORMANT ? undefined : cookieStore.get('ytv_ref');
-            if (refCookie?.value) referredBy = refCookie.value.slice(0, 20);
+            referredBy = creatorReferralCode(cookieStore.get(CREATOR_REFERRAL_COOKIE)?.value);
             const affCookie = AFFILIATES_DORMANT ? undefined : cookieStore.get('ytv_aff');
             if (affCookie?.value) referredByCode = affCookie.value.trim().toLowerCase().slice(0, 40);
             const utmCookie = cookieStore.get('ytv_utm');
@@ -134,20 +129,24 @@ const nativeAuthOptions: NextAuthConfig = {
               } catch {}
             }
           } catch {}
-          const newUser = await prisma.user.create({
-            data: {
-              email: user.email,
-              name: user.name || null,
-              emailVerified: new Date(),
-              referredBy,
-              referredByCode,
-              referredAt: referredByCode ? new Date() : undefined,
-              utmSource,
-              utmMedium,
-              utmCampaign,
-            },
+          user.id = await prisma.$transaction(async tx => {
+            await tx.user.createMany({
+              data: {
+                email: normalizedEmail,
+                name: user.name || null,
+                referredBy,
+                referredByCode,
+                referredAt: referredByCode ? new Date() : undefined,
+                utmSource,
+                utmMedium,
+                utmCampaign,
+              },
+              skipDuplicates: true,
+            });
+            const { id } = await tx.user.findUniqueOrThrow({ where: { email: normalizedEmail }, select: { id: true } });
+            await verifyGoogleCreatorAccount(tx, id);
+            return id;
           });
-          user.id = newUser.id;
         }
       }
       return true;

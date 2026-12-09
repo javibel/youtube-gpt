@@ -58,6 +58,8 @@ function applyLang() {
     "Don't have an account? Sign up free →"
   );
   document.getElementById('dashboard-link').textContent = t('Ir al dashboard →', 'Go to dashboard →');
+  const invite = document.getElementById('invite-link');
+  if (invite) invite.textContent = t('Invita a un creador', 'Invite a creator');
   btnLogout.textContent = t('Cerrar sesión', 'Sign out');
   videoBannerText.textContent = t(
     'Nuevo: los 5 factores del SEO de YouTube, en vídeo',
@@ -97,6 +99,8 @@ function showUserView(user) {
   viewUser.classList.remove('hidden');
 
   const name = user.name || user.email || t('Usuario', 'User');
+  const invite = document.getElementById('invite-link');
+  if (invite) invite.classList.toggle('hidden', !!user.isPro);
   userName.textContent = name;
   userInit.textContent = name.charAt(0).toUpperCase();
 

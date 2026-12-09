@@ -3,6 +3,7 @@ import { authConfig } from "./auth.config";
 import { getDemoResponse } from "@/lib/demo-data";
 import { NextRequest, NextResponse } from "next/server";
 import type { Session } from "next-auth";
+import { CREATOR_REFERRAL_COOKIE, CREATOR_REFERRAL_MAX_AGE, creatorReferralCode } from "@/lib/creator-referral-code";
 
 // Keep this JWT-only boundary on Edge. Next16's proxy.ts always runs on Node,
 // where instrumentation also prepares the AI runtime before serving a page.
@@ -20,6 +21,18 @@ type AuthRequest = NextRequest & { auth: Session | null };
 
 export default auth(function middleware(req: AuthRequest) {
   const path = req.nextUrl.pathname;
+
+  const ref = path === '/extension' || path === '/signup'
+    ? creatorReferralCode(req.nextUrl.searchParams.get('ref')) : undefined;
+  if (ref) {
+    const response = NextResponse.next();
+    response.cookies.set(CREATOR_REFERRAL_COOKIE, ref, {
+      maxAge: CREATOR_REFERRAL_MAX_AGE, path: '/', httpOnly: true, sameSite: 'lax',
+      secure: req.nextUrl.protocol === 'https:',
+    });
+    response.headers.set('Cache-Control', 'private, no-store');
+    return response;
+  }
 
   // Demo mode: cookie ytv_demo=1 returns fake data for video recording
   if (path.startsWith('/api/') && req.cookies.get('ytv_demo')?.value === '1') {

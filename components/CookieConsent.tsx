@@ -5,7 +5,7 @@ import { useLang } from '@/components/LangProvider';
 
 // Consentimiento de cookies (RGPD/AEPD).
 // - ytv_consent=accepted|rejected. Aceptar: 365d. Rechazar: 180d (no re-preguntar enseguida).
-// - Gatea las cookies de atribución (ytv_utm, ytv_ref). Las esenciales (sesión) y de
+// - Gatea las cookies de atribución (ytv_utm, ytv_aff). Las esenciales (sesión e invitación) y de
 //   preferencia (ytubviral_lang, la pone el usuario al elegir idioma) están exentas.
 // - Si algún día se añade GA u otro tercero, DEBE cargarse solo si hasTrackingConsent().
 // - Evento 'ytv-consent' al decidir; 'ytv-consent-open' reabre el banner (retirar consentimiento).
@@ -26,7 +26,7 @@ export function consentDecided(): boolean {
 // 03/09/2026 rechazar desde el pie no borraba nada: _clck/_clsk de Clarity seguían
 // hasta un año y la grabación continuaba hasta recargar.
 // _clck / _clsk las pone Clarity en nuestro propio dominio, así que sí podemos borrarlas.
-const CONSENT_GATED_COOKIES = ['ytv_utm', 'ytv_ref', 'ytv_aff', '_clck', '_clsk'];
+const CONSENT_GATED_COOKIES = ['ytv_utm', 'ytv_aff', '_clck', '_clsk'];
 
 function deleteCookie(name: string) {
   const base = `${name}=;path=/;max-age=0;samesite=lax`;

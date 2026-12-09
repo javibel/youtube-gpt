@@ -1,4 +1,5 @@
 import { prisma } from '@/lib/prisma';
+import { referralDisposableDomains, verifiedCreatorReferralAssignments } from '@/lib/creator-referrals';
 
 type Receipt = { outcome: string; id: string | null; email: string | null; name: string | null };
 export type EmailVerificationResult =
@@ -21,7 +22,7 @@ export async function consumeEmailVerification(email: string, code: string): Pro
          WHERE t.email = a.email AND t.token = $2 AND a."emailVerified" IS NULL
          RETURNING t.expires
        ), verified AS (
-         UPDATE users AS u SET "emailVerified" = timezone('UTC', clock_timestamp())
+         UPDATE users AS u SET ${verifiedCreatorReferralAssignments('$3')}
          FROM account AS a
          WHERE u.id = a.id AND u.email = a.email AND u."emailVerified" IS NULL
            AND EXISTS (SELECT 1 FROM consumed WHERE expires > timezone('UTC', clock_timestamp()))
@@ -32,7 +33,7 @@ export async function consumeEmailVerification(email: string, code: string): Pro
          ELSE 'invalid' END AS outcome,
          (SELECT id FROM verified) AS id, (SELECT email FROM verified) AS email,
          (SELECT name FROM verified) AS name`,
-      email, code,
+      email, code, referralDisposableDomains,
     );
     if (!Array.isArray(rows) || rows.length !== 1) return { status: 'unconfirmed' };
     const row = rows[0];

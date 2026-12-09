@@ -3,6 +3,7 @@ import { parseSignupInput } from '@/lib/signup-input';
 import { verifySignupTurnstile } from '@/lib/signup-turnstile';
 import { createSignupAndNotice, dispatchVerificationResend } from '@/lib/email-verification-resend';
 import { rateLimitRequest } from '@/lib/rate-limit-db';
+import { CREATOR_REFERRAL_COOKIE, creatorReferralCode } from '@/lib/creator-referral-code';
 
 export async function POST(request: NextRequest) {
   let allowed = false;
@@ -10,7 +11,9 @@ export async function POST(request: NextRequest) {
   if (!allowed) return NextResponse.json({ error: 'Too many attempts. Try again later.' }, { status: 429 });
   let body: unknown;
   try { body = await request.json(); } catch { return NextResponse.json({ error: 'invalid_request' }, { status: 400 }); }
-  const input = parseSignupInput(body);
+  const cookieCode = creatorReferralCode(request.cookies?.get(CREATOR_REFERRAL_COOKIE)?.value);
+  const input = parseSignupInput(cookieCode && body && typeof body === 'object' && !Array.isArray(body)
+    ? { ...body, ref: cookieCode } : body);
   if (!input) return NextResponse.json({ error: 'invalid_request' }, { status: 400 });
   const captcha = await verifySignupTurnstile(input);
   if (captcha.status === 'invalid') return NextResponse.json({ error: 'bot_verification_failed' }, { status: 403 });

@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { extensionQuotaEnabled, withExtensionVideoQuota } from '@/lib/extension-free-quota';
+import { extensionQuotaEnabled, projectExtensionQuota, withExtensionVideoQuota } from '@/lib/extension-free-quota';
 import { NextResponse } from 'next/server';
 import { authorizeExtensionBatch, checkExtensionBatch, runExtensionBatch, validBatchKey, extensionBatchMeta } from '@/lib/extension-video-batch-native-authorization';
 import { readBatchYoutube, readBatchInputBody } from '@/lib/extension-video-batch-youtube';
@@ -34,10 +34,12 @@ async function nativePOST(request: Request) {
       ownCheck(); return result;
     })));
     check();
-    const quotaAware = request.headers.get('x-ytv-extension-quota') === '1';
+    const protocol = request.headers.get('x-ytv-extension-quota');
+    const quotaAware = protocol === '1' || protocol === '2';
+    const quota = quotaAware ? projectExtensionQuota(result?.extensionQuota, protocol) : undefined;
     const videos = result && !quotaAware && result.extensionQuota?.blocked ? [] : result?.videos;
     const missing = result && !quotaAware && result.extensionQuota?.blocked ? ids : result?.missingVideoIds;
-    const response = result===null ? json({code:'rate_limited',operationKey:key},429) : json({videos,missingVideoIds:missing,requestedVideoIds:ids,operationKey:key,expiresAt:Math.min(capturedAt+55_000,meta.expires),observedAt:new Date(capturedAt).toISOString(),mode:meta.mode,...(meta.mode==='public' && extensionQuotaEnabled() ? { basicOnly:true } : {}),...(quotaAware && result.extensionQuota ? { extensionQuota: result.extensionQuota } : {}),dataQuality:{source:'youtube-batch-response',freshness:'unconfirmed',velocity:'lifetime-average',subscriberEnrichment:result.subscriberEnrichment}});
+    const response = result===null ? json({code:'rate_limited',operationKey:key},429) : json({videos,missingVideoIds:missing,requestedVideoIds:ids,operationKey:key,expiresAt:Math.min(capturedAt+55_000,meta.expires),observedAt:new Date(capturedAt).toISOString(),mode:meta.mode,...(meta.mode==='public' && extensionQuotaEnabled() ? { basicOnly:true } : {}),...(quota ? { extensionQuota: quota } : {}),dataQuality:{source:'youtube-batch-response',freshness:'unconfirmed',velocity:'lifetime-average',subscriberEnrichment:result.subscriberEnrichment}});
     check(); return response;
   } catch { return json({ code: 'batch_unconfirmed', operationKey: key }, 503); }
   finally { clearTimeout(timer); request.signal.removeEventListener('abort', retire); }

@@ -32,12 +32,12 @@ model User {
   onboardingStep         Int       @default(0)
   referralCode           String?   @unique
   referredBy          String?
-  referralRewardedAt     DateTime? // set once this user's paid conversion has credited their referrer (scripts/referral-rewards.js)
+  referralRewardedAt     DateTime? // creator rewards share the emailVerified timestamp
 
   // Programa de AFILIADOS (creadores curados a mano, comisión 30% recurrente 12m —
   // ver docs/programa-afiliados-especificacion-2026-07-09.md). Deliberadamente
   // SEPARADO del sistema de referidos peer-to-peer de arriba (referredBy/referralCode,
-  // recompensa = 1 mes gratis): son dos programas distintos, con namespace distinto
+  // recompensa = días de cuota Free): son dos programas distintos, con namespace distinto
   // (?aff= / cookie ytv_aff, no ?ref= / ytv_ref) para no colisionar con el existente.
   referredByCode         String?   // Affiliate.code, first-touch, se congela en el signup
   referredAt             DateTime?

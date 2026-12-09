@@ -352,7 +352,7 @@ async function runComments(msg) {
 const VIDEO_BATCH_PENDING = 'ytv_video_batch_pending';
 let videoBatchOriginal = null;
 function validExtensionQuota(quota) {
- return quota && Number.isInteger(quota.remainingDays) && quota.remainingDays >= 0 && quota.remainingDays <= 6
+ return quota && Number.isInteger(quota.remainingDays) && quota.remainingDays >= 0 && quota.remainingDays <= 42
    && typeof quota.blocked === 'boolean' && (!quota.blocked || quota.remainingDays === 0)
    && typeof quota.trialEligible === 'boolean' && typeof quota.resetsAt === 'string'
    && /^\d{4}-\d{2}-01T00:00:00\.000Z$/.test(quota.resetsAt);
@@ -468,7 +468,7 @@ async function runVideoBatch(msg) {
     await chrome.storage.local.set({[VIDEO_BATCH_PENDING]:{key}}); check();
     const {res,data} = await apiFetch(API_BASE+'/api/extension/video-batch',{
       method:'POST',timeoutMs:55_000,maxResponseBytes:512*1024,cache:'no-store',credentials:'omit',observeOriginal:promise=>{original.http=promise;},
-      headers:{'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{}),'Idempotency-Key':key,'X-YTV-Extension-Quota':'1'},body:JSON.stringify({videoIds}),
+      headers:{'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{}),'Idempotency-Key':key,'X-YTV-Extension-Quota':'2'},body:JSON.stringify({videoIds}),
     }); check();
     if (data?.operationKey !== key) throw Error('No se pudo confirmar el análisis de vídeos.');
     const known = {invalid_video_input:400,not_logged_in:401,batch_configuration_unavailable:503,rate_limited:429};
@@ -811,7 +811,7 @@ async function readDailyIdeas(msg,sender){
  let rejectWait;const stopped=new Promise((_,reject)=>{rejectWait=reject;});void stopped.catch(()=>{});const release=()=>{if(own.retired&&own.drained&&dailyIdeasOriginal===own){dailyIdeasOriginal=null;clearTimeout(own.timer);}};own.retire=()=>{if(!own.retired){own.retired=true;own.controller.abort();rejectWait(Error('daily_ideas_unconfirmed'));}release();};own.timer=setTimeout(own.retire,Math.max(1,Math.min(30000,dayEnd-Date.now())));const check=()=>dailyIdeasCheck(own);
  const producer=(async()=>{
   await dailyIdeasIdentityMarkers(check);const identity=await getExtensionIdentity();check();const receipt=identity&&identityReadReceipts.get(identity);if(!receipt||receipt.revision!==own.revision)throw Error('not_logged_in');own.identity=identity;own.identityReceipt=receipt;own.expiresAt=Math.min(own.expiresAt,receipt.expiresAt);check();const token=await chrome.storage.local.get('ytv_token');check();if(token.ytv_token!==receipt.token)throw Error('daily_ideas_unconfirmed');
-  own.postStartedAt=Date.now();const{res,data}=await apiFetch(API_BASE+'/api/extension/daily-ideas',{method:'GET',signal:own.controller.signal,timeoutMs:Math.min(25000,Math.max(1,Math.floor(own.deadline-performance.now()))),maxResponseBytes:64*1024,credentials:'omit',cache:'no-store',observeOriginal:p=>{own.http=p;},headers:{Authorization:'Bearer '+receipt.token,'X-YTV-Read-Ref':own.readRef,'X-YTV-View-Ref':own.viewRef,'X-YTV-Language':own.lang,'X-YTV-Requested-Date':own.day,'X-YTV-Extension-Quota':'1'}});check();if(res.status!==200){if(data?.readRef===own.readRef&&res.status===401&&data.code==='not_logged_in')throw Error('not_logged_in');throw Error('daily_ideas_unconfirmed');}
+  own.postStartedAt=Date.now();const{res,data}=await apiFetch(API_BASE+'/api/extension/daily-ideas',{method:'GET',signal:own.controller.signal,timeoutMs:Math.min(25000,Math.max(1,Math.floor(own.deadline-performance.now()))),maxResponseBytes:64*1024,credentials:'omit',cache:'no-store',observeOriginal:p=>{own.http=p;},headers:{Authorization:'Bearer '+receipt.token,'X-YTV-Read-Ref':own.readRef,'X-YTV-View-Ref':own.viewRef,'X-YTV-Language':own.lang,'X-YTV-Requested-Date':own.day,'X-YTV-Extension-Quota':'2'}});check();if(res.status!==200){if(data?.readRef===own.readRef&&res.status===401&&data.code==='not_logged_in')throw Error('not_logged_in');throw Error('daily_ideas_unconfirmed');}
   await dailyIdeasIdentityMarkers(check);const projected=dailyIdeasProjection(data,own);own.expiresAt=Math.min(own.expiresAt,data.expiresAt);const current=await chrome.storage.local.get('ytv_token');check();if(current.ytv_token!==receipt.token)throw Error('daily_ideas_unconfirmed');own.data=Object.freeze({readRef:own.readRef,viewRef:own.viewRef,language:own.lang,surface:own.surface,expiresAt:own.expiresAt,...projected});own.ready=true;check();return own.data;
  })();
  // Read-only purpose: no persistent journal or dated cache is authority. Only

@@ -2,6 +2,7 @@ import bcrypt from 'bcryptjs';
 import type { SignupInput } from '@/lib/signup-input';
 import { takeSignupTurnstilePermit, type SignupTurnstilePermit } from '@/lib/signup-turnstile';
 import { AFFILIATES_DORMANT } from '@/lib/features';
+import { creatorReferralCode } from '@/lib/creator-referral-code';
 import { randomInt, randomUUID } from 'node:crypto';
 import { prisma } from '@/lib/prisma';
 import { verificationEmail } from '@/lib/emails';
@@ -150,7 +151,8 @@ export async function createSignupAndNotice(input: SignupInput, permit: SignupTu
       `WITH inserted_user AS (
          INSERT INTO users (id,email,password,name,lang,"utmSource","utmMedium","utmCampaign",
            "signupReferrer","signupLandingPage","referredBy","referredByCode","referredAt","createdAt","updatedAt")
-         SELECT $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,
+         SELECT $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,
+           (SELECT "referralCode" FROM users WHERE "referralCode" = $11 AND "emailVerified" IS NOT NULL),$12,
            CASE WHEN $12::text IS NULL THEN NULL ELSE timezone('UTC',clock_timestamp()) END,
            timezone('UTC',clock_timestamp()),timezone('UTC',clock_timestamp())
          WHERE NOT EXISTS (SELECT 1 FROM email_verification_resend_admissions WHERE email=$2)
@@ -177,7 +179,7 @@ export async function createSignupAndNotice(input: SignupInput, permit: SignupTu
       userId, input.email, passwordHash, input.name, input.lang,
       input.utmSource ?? null, input.utmMedium ?? null, input.utmCampaign ?? null,
       input.signupReferrer ?? null, input.signupLandingPage ?? null,
-      AFFILIATES_DORMANT ? null : (input.ref ?? null), aff, noticeId, tokenId, code,
+      creatorReferralCode(input.ref) ?? null, aff, noticeId, tokenId, code,
     );
     if (!Array.isArray(rows) || rows.length !== 1) return { status: 'unconfirmed' };
     const row = rows[0];

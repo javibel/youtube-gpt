@@ -20,7 +20,7 @@ import { useVideoPreviewHistory } from '@/lib/use-video-preview-history';
 import { useGeneratorScreenScope } from '@/lib/use-generator-screen-scope';
 import { useGeneratorMediaLaunch } from '@/lib/use-generator-media-launch';
 import LimitReachedModal from '@/components/LimitReachedModal';
-import { AFFILIATES_DORMANT } from '@/lib/features';
+import { CREATOR_REFERRALS_ENABLED } from '@/lib/features';
 import { toast } from '@/components/Toaster';
 import { CheckIcon, CrossIcon, VideoIcon, StarIcon } from '@/components/icons';
 
@@ -768,7 +768,7 @@ function handleCopy(id: string, out: string) {
           </div>
 
           {/* Referral card — hibernado, ver docs/hibernacion-afiliados-referidos-2026-07-11.md */}
-          {!AFFILIATES_DORMANT && <ReferralCard lang={lang} />}
+          {CREATOR_REFERRALS_ENABLED && <ReferralCard lang={lang} />}
 
           {/* My Previews — TV3 decorative + title list */}
           {(isPro || dbPreviews.length > 0 || previewListLoading || previewListError) && (

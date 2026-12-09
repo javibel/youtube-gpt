@@ -13,6 +13,7 @@ import PasswordInput from '@/components/PasswordInput';
 import { hasTrackingConsent } from '@/components/CookieConsent';
 import { WarningIcon } from '@/components/icons';
 import { AFFILIATES_DORMANT } from '@/lib/features';
+import { creatorReferralCode } from '@/lib/creator-referral-code';
 
 const TURNSTILE_SITE_KEY = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY;
 
@@ -24,19 +25,8 @@ export default function SignupForm() {
   const checkoutPlan = parseCheckoutPlan(searchParams.get('plan'));
   const checkoutLang = searchParams.get('lang');
   const route = usePathname() + '?' + searchParams.toString();
-  // Afiliados/referidos hibernados (ver docs/hibernacion-afiliados-referidos-2026-07-11.md):
-  // forzar vacío desactiva en cascada las cookies ytv_ref/ytv_aff, el callback
-  // de Google OAuth y el envío de ref/aff al signup, sin tocar cada punto por separado.
-  const refCode = AFFILIATES_DORMANT ? '' : (searchParams.get('ref') || '');
+  const refCode = creatorReferralCode(searchParams.get('ref')) || '';
   const affQueryCode = AFFILIATES_DORMANT ? '' : (searchParams.get('aff') || '');
-
-  // Store ref in cookie so Google OAuth signIn callback can read it
-  // RGPD: cookie de atribución — solo con consentimiento de tracking
-  useEffect(() => {
-    if (refCode && hasTrackingConsent()) {
-      document.cookie = `ytv_ref=${refCode};path=/;max-age=3600;samesite=lax`;
-    }
-  }, [refCode]);
 
   // Programa de afiliados — namespace separado del ?ref= de arriba (ver
   // components/AffiliateCapture.tsx, que ya pone ytv_aff globalmente en
@@ -65,7 +55,7 @@ export default function SignupForm() {
 
   if (selection.current.name !== name || selection.current.email !== email || selection.current.password !== password || selection.current.confirmPassword !== confirmPassword || selection.current.lang !== lang || selection.current.refCode !== refCode || selection.current.affTyped !== affTyped || selection.current.route !== route) selection.current = { name, email, password, confirmPassword, lang, refCode, affTyped, route };
   const rendered = selection.current;
-  const googleCallback = /^[a-zA-Z0-9_-]{1,20}$/.test(refCode) ? '/dashboard?ref='+refCode : '/dashboard';
+  const googleCallback = '/dashboard';
   const signup = useSignupCommand(rendered);
   const loading = signup.waiting;
   const google = useGoogleSignin(rendered, googleCallback, !signup.pending, () => mounted.current && selection.current === rendered && !signupPending());

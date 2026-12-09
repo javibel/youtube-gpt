@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { projectExtensionQuota } from '@/lib/extension-free-quota';
 import { authorizeExtensionDailyIdeas, checkExtensionDailyIdeas, readExtensionDailyIdeas, validExtensionReadRef } from '@/lib/extension-daily-ideas-native-authorization';
 export const dynamic = 'force-dynamic';
 export const maxDuration = 30;
@@ -27,8 +28,10 @@ async function nativeGET(request: Request) {
     if (!original) return json({ error:'not_logged_in',code:'not_logged_in', readRef }, 401);
     nativeCheck = () => checkExtensionDailyIdeas(original);
     check();
-    const result = await run(() => readExtensionDailyIdeas(original,readRef,check,viewRef?{viewRef,language:language as 'es'|'en',requestedDate:requestedDate!}:undefined,captured.headers.get('x-ytv-extension-quota')==='1'));
-    check(); const response = json(result); check(); return response;
+    const protocol = captured.headers.get('x-ytv-extension-quota');
+    const result = await run(() => readExtensionDailyIdeas(original,readRef,check,viewRef?{viewRef,language:language as 'es'|'en',requestedDate:requestedDate!}:undefined,protocol==='1'||protocol==='2'));
+    const quota = 'extensionQuota' in result ? projectExtensionQuota(result.extensionQuota, protocol) : undefined;
+    check(); const response = json(quota ? { ...result, extensionQuota: quota } : result); check(); return response;
   } catch { return json({ error:'daily_ideas_unconfirmed',code:'daily_ideas_unconfirmed', readRef }, 503); }
   finally { clearTimeout(timer); signal.removeEventListener('abort', retire); }
 }

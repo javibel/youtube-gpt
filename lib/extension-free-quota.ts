@@ -2,6 +2,7 @@ import type { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { hasPaidAccess } from '@/lib/plans';
 import type { readBatchYoutube, BatchVideo } from '@/lib/extension-video-batch-youtube';
+import { extensionFreeDays, extensionQuotaMonth, FREE_EXTENSION_DAYS } from '@/lib/creator-referrals';
 
 export function extensionQuotaEnabled() {
   // On by default since extension 2.13.0 is live (09/12); set '0' or 'false' to switch it off.
@@ -9,16 +10,14 @@ export function extensionQuotaEnabled() {
   return v !== '0' && v !== 'false';
 }
 
-const quotaDays = 6;
-function month(day: string) {
-  const utc = new Date(day + 'T00:00:00Z');
-  const next = new Date(Date.UTC(utc.getUTCFullYear(), utc.getUTCMonth() + 1, 1));
-  return { start: day.slice(0, 7) + '-01', next: next.toISOString().slice(0, 10) };
-}
-
-function status(used: number, foundToday: boolean, next: string, trialEligible: boolean) {
+function status(used: number, foundToday: boolean, next: string, trialEligible: boolean, quotaDays: number) {
   return { remainingDays: Math.max(0, quotaDays - used), blocked: used >= quotaDays && !foundToday,
     resetsAt: next + 'T00:00:00.000Z', trialEligible };
+}
+export function projectExtensionQuota(quota: ReturnType<typeof status> | undefined, protocol: string | null) {
+  if (!quota || protocol === '2' || quota.remainingDays <= FREE_EXTENSION_DAYS) return quota;
+  // The 2.13.0 validator rejects remainingDays > 6, even when access is allowed.
+  return { ...quota, remainingDays: FREE_EXTENSION_DAYS };
 }
 const planFor = (db: Prisma.TransactionClient, userId: string) =>
   db.subscription.findUnique({ where: { userId }, select: {
@@ -31,10 +30,13 @@ export async function dailyIdeasExtensionQuota(userId: string, day: string, hasT
   if (!extensionQuotaEnabled()) return undefined;
   const sub = await planFor(prisma, userId);
   if (unlimited(sub)) return undefined;
-  const { start, next } = month(day);
+  const { start, next } = extensionQuotaMonth(day);
   // DailyIdea already has a unique account/day key. Only saved results count.
-  const used = await prisma.dailyIdea.count({ where: { userId, date: { gte: start, lt: next } } });
-  return status(used, hasToday, next, !sub?.stripePriceId);
+  const [used, limit] = await Promise.all([
+    prisma.dailyIdea.count({ where: { userId, date: { gte: start, lt: next } } }),
+    extensionFreeDays(prisma, userId, start, next),
+  ]);
+  return status(used, hasToday, next, !sub?.stripePriceId, limit);
 }
 
 type VideoResult = Awaited<ReturnType<typeof readBatchYoutube>>;
@@ -45,7 +47,7 @@ export async function withExtensionVideoQuota(userId: string | undefined, ids: r
   check: () => void, load: (basic: boolean) => Promise<VideoResult>): Promise<VideoOutput> {
   if (!extensionQuotaEnabled()) return load(false);
   if (!userId) return load(true);
-  const day = new Date(capturedAt).toISOString().slice(0, 10), { start, next } = month(day);
+  const day = new Date(capturedAt).toISOString().slice(0, 10), { start, next } = extensionQuotaMonth(day);
   return prisma.$transaction(async tx => {
     check();
     const [owner] = await tx.$queryRawUnsafe<Array<{ id: string }>>('SELECT id FROM users WHERE id=$1 FOR UPDATE', userId);
@@ -55,12 +57,14 @@ export async function withExtensionVideoQuota(userId: string | undefined, ids: r
     check();
     if (unlimited(sub)) return load(false);
 
+    const limit = await extensionFreeDays(tx, userId, start, next);
+    check();
     const days = await tx.extensionVideoQuotaDay.findMany({
       where: { userId, day: { gte: start, lt: next } }, select: { day: true },
     });
     check();
     const today = days.some(row => row.day === day);
-    const quota = status(days.length, today, next, !sub?.stripePriceId);
+    const quota = status(days.length, today, next, !sub?.stripePriceId, limit);
     if (quota.blocked) {
       const snapshots = await tx.extensionVideoSnapshot.findMany({ where: { userId, videoId: { in: [...ids] } } });
       check();
@@ -92,6 +96,6 @@ export async function withExtensionVideoQuota(userId: string | undefined, ids: r
         create: { userId, videoId: video.videoId, ...values }, update: values });
     }
     check();
-    return { ...result, extensionQuota: status(days.length + (today ? 0 : 1), true, next, !sub?.stripePriceId) };
+    return { ...result, extensionQuota: status(days.length + (today ? 0 : 1), true, next, !sub?.stripePriceId, limit) };
   }, { maxWait: 5_000, timeout: 50_000 });
 }
