@@ -4,18 +4,24 @@
 // i18n
 // ============================================================
 
-let _lang = 'es';
+let _lang = 'en';
+let uiLanguage = 'en';
 
-function t(es, en) { return _lang === 'en' ? en : es; }
+function t(es, en) {
+  return typeof extensionLocale === 'undefined' ? (_lang === 'es' ? es : en) : extensionLocale.fromCopy(es, en);
+}
+function webHref(value) {
+  return typeof extensionLocale === 'undefined' ? value : extensionLocale.webUrl(value, uiLanguage);
+}
 
 async function initLang() {
   try {
     const res = await sendMsg({ type: 'GET_LANG' });
-    _lang = res?.lang || 'es';
+    uiLanguage = typeof extensionLocale === 'undefined' ? (res?.lang || 'en') : extensionLocale.activate(res);
   } catch {
-    // Detect from browser
-    _lang = navigator.language.startsWith('en') ? 'en' : 'es';
+    uiLanguage = typeof extensionLocale === 'undefined' ? 'en' : extensionLocale.activate();
   }
+  _lang = uiLanguage === 'es' ? 'es' : 'en';
 }
 
 // ============================================================
@@ -358,7 +364,7 @@ async function renderShellTab() {
 function shellLoggedOutCta(reasonEs, reasonEn) {
   return `<div class="ytv-shell-cta">
     <p>${reasonEs ? t(reasonEs, reasonEn) : t('Crea una cuenta gratis para desbloquear la IA, tu canal y el histórico.', 'Create a free account to unlock AI, your channel and history.')}</p>
-    <a href="https://ytubviral.com/signup?utm_source=extension&utm_medium=shell" target="_blank" class="ytv-btn ytv-btn-red ytv-btn-sm">${t('Crear cuenta gratis →', 'Create free account →')}</a>
+    <a href="${webHref(`https://ytubviral.com/signup?utm_source=extension&utm_medium=shell`)}" target="_blank" class="ytv-btn ytv-btn-red ytv-btn-sm">${t('Crear cuenta gratis →', 'Create free account →')}</a>
   </div>`;
 }
 
@@ -371,7 +377,7 @@ async function refreshShellFoot() {
     if (els.foot.querySelector('[data-ytv-review-prompt]')) return;
     els.foot.replaceChildren();
     if (user.reviewPrompt === true && shellState.open && typeof extensionReviewPrompt !== 'undefined') {
-      extensionReviewPrompt.mount(els.foot, _lang);
+      extensionReviewPrompt.mount(els.foot, uiLanguage);
       els.foot.style.display = '';
     } else {
       els.foot.style.display = 'none';
@@ -379,7 +385,7 @@ async function refreshShellFoot() {
     return;
   }
   els.foot.style.display = '';
-  els.foot.innerHTML = `<a href="https://ytubviral.com/signup?utm_source=extension&utm_medium=shellfoot" target="_blank">${t('Crear cuenta gratis — IA + tu canal + histórico', 'Create free account — AI + your channel + history')} →</a>`;
+  els.foot.innerHTML = `<a href="${webHref(`https://ytubviral.com/signup?utm_source=extension&utm_medium=shellfoot`)}" target="_blank">${t('Crear cuenta gratis — IA + tu canal + histórico', 'Create free account — AI + your channel + history')} →</a>`;
 }
 
 // ── "Esta página" tab ─────────────────────────────────────────────
@@ -467,7 +473,7 @@ async function renderStudioScorecardBadge(vid,badge,cell,row) {
   const outlier=data.outlierMultiplier>=2?`<span class="ytv-outlier-mini ${data.outlierMultiplier>=5?'ytv-outlier-green':'ytv-outlier-yellow'}" title="${escapeHtml(scorecardOutlierTooltip())}">×${data.outlierMultiplier}</span>`:'';
   badge.innerHTML=`<span class="ytv-studio-score" style="border-color:${color};color:${color}" role="button" tabindex="0" title="${escapeHtml(scorecardQualityNote())}">${data.score===null?'—':data.score}</span>${outlier}`;
   mountScorecardView(data,badge,[...badge.children]);observeScorecardScope(data,row);
-  badge.querySelector('.ytv-studio-score').addEventListener('click',e=>{e.preventDefault();e.stopPropagation();window.open(`https://ytubviral.com/optimize?v=${vid}&utm_source=extension&utm_medium=studio`,'_blank');});
+  badge.querySelector('.ytv-studio-score').addEventListener('click',e=>{e.preventDefault();e.stopPropagation();window.open(webHref(`https://ytubviral.com/optimize?v=${vid}&utm_source=extension&utm_medium=studio`),'_blank');});
  }catch{if(scorecardFailureCurrent(badge))badge.innerHTML='<span class="ytv-studio-score" style="border-color:#555;color:#777">?</span>';}
 }
 
@@ -618,7 +624,7 @@ async function renderShellChannelTab(body) {
   try { data=await requestChannelStatsForDisplay(body,'channel',()=>shellState.open&&shellState.tab==='channel'); }
   catch(e){if(channelStatsRenderAttempts.get(body)===attempt&&body.isConnected&&shellState.open&&shellState.tab==='channel'&&_lang===language&&location.href===href)body.innerHTML=e.message==='not_logged_in'?shellLoggedOutCta():renderError(t('No se pudieron confirmar las estadísticas.','Channel statistics could not be confirmed.'));return;}
   if(!channelStatsViewCurrent(data,body)||channelStatsRenderAttempts.get(body)!==attempt)return;
-  const html=data.outcome==='not-connected'?'<div class="ytv-shell-cta"><p>'+t('Conecta tu canal de YouTube para ver tus estadísticas guardadas.','Connect your YouTube channel to see your stored statistics.')+'</p><a href="https://ytubviral.com/dashboard?utm_source=extension&utm_medium=shell" target="_blank" class="ytv-btn ytv-btn-red ytv-btn-sm">'+t('Conectar canal →','Connect channel →')+'</a></div>':renderChannelStatsWidget(data);
+  const html=data.outcome==='not-connected'?'<div class="ytv-shell-cta"><p>'+t('Conecta tu canal de YouTube para ver tus estadísticas guardadas.','Connect your YouTube channel to see your stored statistics.')+'</p><a href="' + webHref('https://ytubviral.com/dashboard?utm_source=extension&utm_medium=shell') + '" target="_blank" class="ytv-btn ytv-btn-red ytv-btn-sm">'+t('Conectar canal →','Connect channel →')+'</a></div>':renderChannelStatsWidget(data);
   if(!paintChannelStatsForView(body,data,html))return;shellRendered.channel=true;
   if(data.outcome==='available')requestDailyIdeasForDisplay(body,'channel',()=>channelStatsViewCurrent(data,body)).then(ideas=>{if(ideas?.ideas?.length&&channelStatsViewCurrent(data,body))paintDailyIdeasForView(body,ideas,renderDailyIdeasMeta(ideas)+renderDailyIdeasMini(ideas),true);}).catch(()=>{});
 }
@@ -626,7 +632,7 @@ async function renderShellChannelTab(body) {
 // ── "Ideas" tab ──────────────────────────────────────────────────
 function mountDailyIdeasQuota(owner, data) {
   if (!data.extensionQuota || typeof extensionUpgradeCard === 'undefined' || !dailyIdeasViewCurrent(data, owner)) return;
-  const card = extensionUpgradeCard.mount(owner,data.extensionQuota,'daily-ideas',_lang,sendMsg);
+  const card = extensionUpgradeCard.mount(owner,data.extensionQuota,'daily-ideas',uiLanguage,sendMsg);
   if (card) dailyIdeasReceipts.get(data).nodes.push(card);
 }
 
@@ -649,11 +655,11 @@ async function renderShellIdeasTab(body) {
     const emptyHtml = data && data.channelConnected === false
       ? `<div class="ytv-shell-cta">
           <p>${t('Conecta tu canal en YTubViral y cada mañana tendrás aquí 5 ideas de vídeo personalizadas.', 'Connect your channel on YTubViral and every morning you\'ll get 5 personalized video ideas here.')}</p>
-          <a href="https://ytubviral.com/dashboard?utm_source=extension&utm_medium=shellideas" target="_blank" class="ytv-btn ytv-btn-red ytv-btn-sm">${t('Conectar canal →', 'Connect channel →')}</a>
+          <a href="${webHref(`https://ytubviral.com/dashboard?utm_source=extension&utm_medium=shellideas`)}" target="_blank" class="ytv-btn ytv-btn-red ytv-btn-sm">${t('Conectar canal →', 'Connect channel →')}</a>
         </div>`
       : `<div class="ytv-shell-cta">
           <p>${t('Tus ideas de hoy aún no están listas — se generan cada mañana (~06:00 UTC). Vuelve más tarde.', "Today's ideas aren't ready yet — they're generated every morning (~06:00 UTC). Check back later.")}</p>
-          <a href="https://ytubviral.com/generate?utm_source=extension&utm_medium=shellideas" target="_blank" class="ytv-btn ytv-btn-red ytv-btn-sm">${t('Ir al generador →', 'Open the generator →')}</a>
+          <a href="${webHref(`https://ytubviral.com/generate?utm_source=extension&utm_medium=shellideas`)}" target="_blank" class="ytv-btn ytv-btn-red ytv-btn-sm">${t('Ir al generador →', 'Open the generator →')}</a>
         </div>`;
     paintDailyIdeasForView(body,data,data.extensionQuota?.blocked ? '' : emptyHtml);
     mountDailyIdeasQuota(body,data);
@@ -668,7 +674,7 @@ async function renderShellIdeasTab(body) {
     return `<div class="ytv-idea-item">
       <p class="ytv-idea-title">${escapeHtml(title)}</p>
       <p class="ytv-idea-desc">${escapeHtml(desc)}</p>
-      <a href="https://ytubviral.com/generate?topic=${topic}&utm_source=extension&utm_medium=ideas" target="_blank">${t('Desarrollar →', 'Develop →')}</a>
+      <a href="${webHref(`https://ytubviral.com/generate?topic=${topic}&utm_source=extension&utm_medium=ideas`)}" target="_blank">${t('Desarrollar →', 'Develop →')}</a>
     </div>`;
   }).join('')}</div>`;
   paintDailyIdeasForView(body,data,html);
@@ -764,16 +770,16 @@ function renderError(msg) {
   }
   // Free monthly quota spent — THE conversion moment. Say what ran out and what they get.
   if (msg === 'quota_free') {
-    return `<div class="ytv-error ytv-upsell">${t('Has gastado tus 10 generaciones gratis de este mes.', "You've used your 10 free generations this month.")}<br><a href="https://ytubviral.com/pricing?utm_source=extension&utm_medium=quota" target="_blank" class="ytv-cta-link">${t('200 al mes con Pro — 9,99€/mes →', '200 a month with Pro — €9.99/mo →')}</a></div>`;
+    return `<div class="ytv-error ytv-upsell">${t('Has gastado tus 10 generaciones gratis de este mes.', "You've used your 10 free generations this month.")}<br><a href="${webHref(`https://ytubviral.com/pricing?utm_source=extension&utm_medium=quota`)}" target="_blank" class="ytv-cta-link">${t('Ver planes →', 'See plans →')}</a></div>`;
   }
   // Pro quota spent — they already pay, never show them an upgrade CTA.
   if (msg === 'quota_pro') {
     return `<div class="ytv-error">${t('Has alcanzado las 200 generaciones de tu plan Pro este mes. Se renueva el día 1.', "You've hit your Pro plan's 200 generations this month. It resets on the 1st.")}</div>`;
   }
   if (msg === 'pro_required' || msg.includes('Pro')) {
-    return `<div class="ytv-error ytv-upsell">🔒 ${t('Función Pro', 'Pro feature')}<br><a href="https://ytubviral.com/pricing?utm_source=extension&utm_medium=panel" target="_blank" class="ytv-cta-link">${t('Desbloquear por 9,99€/mes →', 'Unlock for €9.99/mo →')}</a></div>`;
+    return `<div class="ytv-error ytv-upsell">🔒 ${t('Función Pro', 'Pro feature')}<br><a href="${webHref(`https://ytubviral.com/pricing?utm_source=extension&utm_medium=panel`)}" target="_blank" class="ytv-cta-link">${t('Ver planes →', 'See plans →')}</a></div>`;
   }
-  return `<div class="ytv-error">⚠ ${escapeHtml(msg)}</div>`;
+  return `<div class="ytv-error">⚠ ${t('No se pudo confirmar el resultado.', 'The result could not be confirmed.')}</div>`;
 }
 
 // ── Title patterns (P4 of the vidIQ teardown, 2026-09) ──────────────────────────
@@ -859,7 +865,7 @@ function renderCompetitor(data) {
     ${kwTags ? `<div class="ytv-section-label">${t('Keywords del canal', 'Channel keywords')} <span class="ytv-hint">(${t('clic para buscar', 'click to search')})</span></div><div class="ytv-tags">${kwTags}</div>` : ''}
     <button class="ytv-btn ytv-btn-dark ytv-btn-full ytv-btn-sm" id="ytv-ch-insight-btn">🕵️ ${t('¿Por qué funciona? (IA)', 'Why does this work? (AI)')}</button>
     <div id="ytv-ch-insight-result"></div>
-    <a class="ytv-cta-link" href="https://ytubviral.com/competitors?utm_source=extension&utm_medium=panel" target="_blank">${t('Ver análisis completo en YTubViral →', 'View full analysis on YTubViral →')}</a>
+    <a class="ytv-cta-link" href="${webHref(`https://ytubviral.com/competitors?utm_source=extension&utm_medium=panel`)}" target="_blank">${t('Ver análisis completo en YTubViral →', 'View full analysis on YTubViral →')}</a>
   `;
 }
 
@@ -903,7 +909,7 @@ function renderKeywords(result) {
     ${data.trendingNow.map(v=>'<a class="ytv-topvid-row" href="https://www.youtube.com/watch?v='+encodeURIComponent(v.videoId)+'" target="_blank"><div class="ytv-topvid-meta"><div class="ytv-topvid-title">'+escapeHtml(v.title)+'</div><div class="ytv-topvid-stats">'+v.vph+' VPH · '+fmtNum(v.views)+' '+t('vistas','views')+' · '+escapeHtml(v.publishedAt)+'</div></div></a>').join('')}
 
     ${related ? `<div class="ytv-section-label">${t('Búsquedas relacionadas', 'Related searches')}</div><div class="ytv-tags">${related}</div>` : ''}
-    <a class="ytv-cta-link" href="https://ytubviral.com/research?utm_source=extension&utm_medium=panel" target="_blank">${t('Explorar más keywords →', 'Explore more keywords →')}</a>
+    <a class="ytv-cta-link" href="${webHref(`https://ytubviral.com/research?utm_source=extension&utm_medium=panel`)}" target="_blank">${t('Explorar más keywords →', 'Explore more keywords →')}</a>
   `;
 }
 
@@ -922,7 +928,7 @@ function renderTitles(content) {
   return `
     <div class="ytv-section-label">${t('Títulos generados', 'Generated titles')}</div>
     ${html}
-    <a class="ytv-cta-link" href="https://ytubviral.com/generate?utm_source=extension&utm_medium=panel" target="_blank">${t('Generar más contenido →', 'Generate more content →')}</a>
+    <a class="ytv-cta-link" href="${webHref(`https://ytubviral.com/generate?utm_source=extension&utm_medium=panel`)}" target="_blank">${t('Generar más contenido →', 'Generate more content →')}</a>
   `;
 }
 
@@ -1051,7 +1057,7 @@ function renderBestTimeActivity(d){
 function renderBestTime(d) {
   if(!bestTimeViewCurrent(d))return renderError(t('Lectura sin confirmar.','Read unconfirmed.'));
   const data=d.data;
-  const link=`<a href="https://ytubviral.com/best-time?utm_source=extension&utm_medium=panel" target="_blank" class="ytv-cta-link">${t('Consultar análisis →','View analysis →')}</a>`;
+  const link=`<a href="${webHref(`https://ytubviral.com/best-time?utm_source=extension&utm_medium=panel`)}" target="_blank" class="ytv-cta-link">${t('Consultar análisis →','View analysis →')}</a>`;
   if(data===null)return `<div class="ytv-besttime-empty">${t('No hay análisis guardado en esta lectura.','No stored analysis in this read.')}</div>${link}`;
   if(d.dataQuality.analysisState==='expired')return `<div class="ytv-besttime-empty">${t('Análisis caducado del','Expired analysis from')} ${bestTimeDate(d)}. ${t('No es una recomendación actual.','Not a current recommendation.')}</div>${link}`;
 
@@ -1117,12 +1123,12 @@ function renderScorecard(d) {
       <div class="ytv-sc-sep"></div>
       <div class="ytv-sc-metric">
         <span class="ytv-sc-val" style="color:${engColor}">${d.engagement===null?'—':d.engagement+'%'}</span>
-        <span class="ytv-sc-label">Eng</span>
+        <span class="ytv-sc-label">${t('Interacción', 'Engagement')}</span>
       </div>
       <div class="ytv-sc-sep"></div>
       <div class="ytv-sc-metric">
         <span class="ytv-sc-val">${d.likesRatio===null?'—':d.likesRatio+'%'}</span>
-        <span class="ytv-sc-label">Likes</span>
+        <span class="ytv-sc-label">${t('Me gusta', 'Likes')}</span>
       </div>
       <div class="ytv-sc-sep"></div>
       <div class="ytv-sc-metric">
@@ -1143,7 +1149,7 @@ function renderScorecardExpanded(d) {
   const statsHtml = `
     <div class="ytv-sc-stats">
       <div class="ytv-sc-stat-item"><b>${d.views===null?'—':fmtNum(d.views)}</b><span>${t('Vistas', 'Views')}</span></div>
-      <div class="ytv-sc-stat-item"><b>${d.likes===null?'—':fmtNum(d.likes)}</b><span>Likes</span></div>
+      <div class="ytv-sc-stat-item"><b>${d.likes===null?'—':fmtNum(d.likes)}</b><span>${t('Me gusta', 'Likes')}</span></div>
       <div class="ytv-sc-stat-item"><b>${d.comments===null?'—':fmtNum(d.comments)}</b><span>${t('Comentarios', 'Comments')}</span></div>
       <div class="ytv-sc-stat-item"><b>${d.durationSec===null?'—':fmtDuration(d.durationSec)}</b><span>${t('Duración', 'Duration')}</span></div>
       <div class="ytv-sc-stat-item"><b>${d.channelAvgViews===null?'—':fmtNum(d.channelAvgViews)}</b><span>${t('Media total del canal', 'Lifetime channel average')}</span></div>
@@ -1198,7 +1204,7 @@ function renderScorecardExpanded(d) {
 
       <div class="ytv-sc-tabpanel" data-scpanel="resumen">
         <div class="ytv-sc-section">
-          <div class="ytv-sc-section-title">SEO Score <span style="color:${color};font-weight:800">${d.score===null?'—':d.score}/100</span></div>
+          <div class="ytv-sc-section-title">${t('Puntuación SEO', 'SEO Score')} <span style="color:${color};font-weight:800">${d.score===null?'—':d.score}/100</span></div>
           <div class="ytv-hint">${scorecardQualityNote()}</div>
           <div class="ytv-sc-checks-grid">${checksHtml}</div>
         </div>
@@ -1208,7 +1214,7 @@ function renderScorecardExpanded(d) {
       <div class="ytv-sc-tabpanel ytv-sc-tabpanel-hidden" data-scpanel="tags">
         ${d.tags?.length ? `
           <div class="ytv-sc-section">
-            <div class="ytv-sc-section-title">Tags <span class="ytv-hint">(${d.tags.length})</span> <button class="ytv-btn ytv-btn-sm ytv-btn-dark ytv-copy-tags-btn" style="margin-left:auto">📋 ${t('Copiar todo', 'Copy all')}</button></div>
+            <div class="ytv-sc-section-title">${t('Etiquetas', 'Tags')} <span class="ytv-hint">(${d.tags.length})</span> <button class="ytv-btn ytv-btn-sm ytv-btn-dark ytv-copy-tags-btn" style="margin-left:auto">📋 ${t('Copiar todo', 'Copy all')}</button></div>
             <div class="ytv-tags">${tagsHtml}</div>
           </div>
         ` : `<div class="ytv-hint" style="padding:4px 0">${d.dataQuality.tags==='unconfirmed'?t('Tags sin confirmar.','Tags unconfirmed.'):t('Sin tags.', 'No tags.')}</div>`}
@@ -1226,7 +1232,7 @@ function renderScorecardExpanded(d) {
       <div class="ytv-sc-actions">
         <button class="ytv-btn ytv-btn-dark ytv-btn-sm" id="ytv-sc-btn-competitor">${t('🔍 Analizar canal', '🔍 Analyze channel')} <span class="ytv-pro-badge">PRO</span></button>
         <button class="ytv-btn ytv-btn-dark ytv-btn-sm" id="ytv-sc-btn-titles">${t('✨ Generar títulos', '✨ Generate titles')}</button>
-        <a href="https://ytubviral.com/optimize?v=${d.videoId}&utm_source=extension&utm_medium=panel" target="_blank" class="ytv-btn ytv-btn-red ytv-btn-sm">${t('⚡ Optimizar', '⚡ Optimize')}</a>
+        <a href="${webHref(`https://ytubviral.com/optimize?v=${d.videoId}&utm_source=extension&utm_medium=panel`)}" target="_blank" class="ytv-btn ytv-btn-red ytv-btn-sm">${t('⚡ Optimizar', '⚡ Optimize')}</a>
       </div>
       <div id="ytv-sc-action-results"></div>
       <div style="margin-top:8px;font-size:10px;color:#777;line-height:1.4">
@@ -1506,7 +1512,7 @@ function renderChannelStatsWidget(d) {
         ${ch.subs >= 1000 ? `✅ ${t('Umbral orientativo de subs alcanzado', 'Indicative subscriber threshold reached')}` : `⏳ ETA ${t('subs', 'subs')}: <b>${etaText}</b>`}
       </div>
     </div>
-    <a class="ytv-cta-link" href="https://ytubviral.com/dashboard?utm_source=extension&utm_medium=studio" target="_blank">${t('Ver dashboard completo →', 'View full dashboard →')}</a>
+    <a class="ytv-cta-link" href="${webHref(`https://ytubviral.com/dashboard?utm_source=extension&utm_medium=studio`)}" target="_blank">${t('Ver dashboard completo →', 'View full dashboard →')}</a>
   `;
 }
 
@@ -1521,7 +1527,7 @@ function renderDailyIdeasMini(data) {
         const topic = encodeURIComponent(title);
         return `<div class="ytv-cs-idea-item">
           <span>${escapeHtml(title)}</span>
-          <a href="https://ytubviral.com/generate?topic=${topic}&utm_source=extension&utm_medium=ideas" target="_blank">${t('Desarrollar →', 'Develop →')}</a>
+          <a href="${webHref(`https://ytubviral.com/generate?topic=${topic}&utm_source=extension&utm_medium=ideas`)}" target="_blank">${t('Desarrollar →', 'Develop →')}</a>
         </div>`;
       }).join('')}
     </div>
@@ -1661,7 +1667,7 @@ function renderStudioScore(score, checks, titleLen) {
         <span class="ytv-seo-num">${score===null?'—':score}</span>
       </div>
       <div class="ytv-seo-info">
-        <div class="ytv-seo-title">SEO Score</div>
+        <div class="ytv-seo-title">${t('Puntuación SEO', 'SEO Score')}</div>
         <div class="ytv-seo-sub">${score===null?t('Sin confirmar','Unconfirmed'):score >= 70 ? t('Buen SEO', 'Good SEO') : score >= 40 ? t('SEO mejorable', 'Needs work') : t('SEO débil', 'Weak SEO')}</div>
       </div>
       <span class="ytv-studio-char-count" style="color:${titleLenColor}">${titleLen} ${t('caracteres', 'chars')}</span>
@@ -1686,21 +1692,21 @@ function renderAbTestOutcome(err, limit) {
     return `<div class="ytv-ab-upsell">
       <strong>${t('La rotación automática A/B es Pro', 'Automatic A/B rotation is Pro')}</strong>
       <p>${t('Ni vidIQ la tiene — YTubViral rota tus dos títulos y te dice cuál gana con datos reales.', "Not even vidIQ has this — YTubViral rotates your two titles and tells you which one wins with real data.")}</p>
-      <a href="https://ytubviral.com/pricing?utm_source=extension&utm_medium=abtest" target="_blank" class="ytv-btn ytv-btn-sm ytv-btn-red">${t('Ver planes →', 'See plans →')}</a>
+      <a href="${webHref(`https://ytubviral.com/pricing?utm_source=extension&utm_medium=abtest`)}" target="_blank" class="ytv-btn ytv-btn-sm ytv-btn-red">${t('Ver planes →', 'See plans →')}</a>
     </div>`;
   }
   // renderError() escapa el mensaje (por diseño, para no inyectar HTML de
   // fuentes externas) — estos 3 casos necesitan un link real, así que se
   // construyen aparte con la misma clase visual .ytv-error.
   if (code === 'active_test_exists') {
-    return `<div class="ytv-error">⚠ ${t('Este vídeo ya tiene un test activo. ', 'This video already has an active test. ')}<a href="https://ytubviral.com/ab-test?utm_source=extension&utm_medium=abtest" target="_blank">${t('Verlo →', 'View it →')}</a></div>`;
+    return `<div class="ytv-error">⚠ ${t('Este vídeo ya tiene un test activo. ', 'This video already has an active test. ')}<a href="${webHref(`https://ytubviral.com/ab-test?utm_source=extension&utm_medium=abtest`)}" target="_blank">${t('Verlo →', 'View it →')}</a></div>`;
   }
   if (code === 'max_active_tests') {
     const limitTxt = limit ? t(`(límite de tu plan: ${limit})`, `(your plan's limit: ${limit})`) : '';
-    return `<div class="ytv-error">⚠ ${t(`Has alcanzado el límite de tests activos ${limitTxt}. `, `You've reached your active test limit ${limitTxt}. `)}<a href="https://ytubviral.com/ab-test?utm_source=extension&utm_medium=abtest" target="_blank">${t('Gestionar →', 'Manage →')}</a></div>`;
+    return `<div class="ytv-error">⚠ ${t(`Has alcanzado el límite de tests activos ${limitTxt}. `, `You've reached your active test limit ${limitTxt}. `)}<a href="${webHref(`https://ytubviral.com/ab-test?utm_source=extension&utm_medium=abtest`)}" target="_blank">${t('Gestionar →', 'Manage →')}</a></div>`;
   }
   if (code === 'youtube_not_connected' || code === 'youtube_reconnect_required') {
-    return `<div class="ytv-error">⚠ ${t('Conecta (o reconecta) tu canal de YouTube en YTubViral. ', 'Connect (or reconnect) your YouTube channel on YTubViral. ')}<a href="https://ytubviral.com/dashboard?utm_source=extension&utm_medium=abtest" target="_blank">${t('Ir al dashboard →', 'Go to dashboard →')}</a></div>`;
+    return `<div class="ytv-error">⚠ ${t('Conecta (o reconecta) tu canal de YouTube en YTubViral. ', 'Connect (or reconnect) your YouTube channel on YTubViral. ')}<a href="${webHref(`https://ytubviral.com/dashboard?utm_source=extension&utm_medium=abtest`)}" target="_blank">${t('Ir al dashboard →', 'Go to dashboard →')}</a></div>`;
   }
   return renderError(code || t('Error al crear el test', 'Error creating the test'));
 }
@@ -1712,7 +1718,7 @@ document.addEventListener('yt-navigate-finish',retireAbCreateViews);
 function abCreateViewCurrent(result){const own=result&&abCreateViewReceipts.get(result);if(!own||own.data!==result)return false;try{own.check();return true;}catch{return false;}}
 function renderAbCreated(result){
  if(!abCreateViewCurrent(result)||result.outcome!=='created')return '';
- return `<div class="ytv-ab-success">✓ ${t('Test creado. ','Test created. ')}<a href="https://ytubviral.com/ab-test?utm_source=extension&utm_medium=abtest" target="_blank">${t('Verlo →','View it →')}</a></div>`;
+ return `<div class="ytv-ab-success">✓ ${t('Test creado. ','Test created. ')}<a href="${webHref(`https://ytubviral.com/ab-test?utm_source=extension&utm_medium=abtest`)}" target="_blank">${t('Verlo →','View it →')}</a></div>`;
 }
 async function createAbView(button,owner,input,extraCheck=()=>true){
  if(!button||!owner)return;
@@ -1883,7 +1889,7 @@ async function injectStudioEditor() {
       </div>
       <div class="ytv-sc-actions" style="margin-top:8px">
         <button class="ytv-btn ytv-btn-dark ytv-btn-sm" id="ytv-studio-ab-btn">🆚 ${t('Crear test A/B', 'Create A/B test')}</button>
-        <a href="https://ytubviral.com/optimize?v=${videoId}&utm_source=extension&utm_medium=studio" target="_blank" class="ytv-btn ytv-btn-red ytv-btn-sm">⚡ ${t('Optimizar en YTubViral', 'Optimize on YTubViral')}</a>
+        <a href="${webHref(`https://ytubviral.com/optimize?v=${videoId}&utm_source=extension&utm_medium=studio`)}" target="_blank" class="ytv-btn ytv-btn-red ytv-btn-sm">⚡ ${t('Optimizar en YTubViral', 'Optimize on YTubViral')}</a>
       </div>
       <div id="ytv-studio-ab-form"></div>
     `;
@@ -1963,7 +1969,7 @@ async function injectStudioEditor() {
     const btnThumb = panel.querySelector('#ytv-studio-gen-thumb');
     btnThumb.addEventListener('click', () => {
       const tema = getStudioTitle() || '';
-      const url = `https://ytubviral.com/generate?template=thumbnail&topic=${encodeURIComponent(tema)}&utm_source=extension&utm_medium=studio`;
+      const url = webHref(`https://ytubviral.com/generate?template=thumbnail&topic=${encodeURIComponent(tema)}&utm_source=extension&utm_medium=studio`);
       window.open(url, '_blank');
     });
 
@@ -2190,7 +2196,7 @@ async function readBadgeBatches(videoIds) {
     const panel=document.querySelector('ytd-search #contents, ytd-browse #contents, #secondary-inner, ytd-app');
     if(panel){
       panel.querySelector('[data-extension-quota="video-batch"]')?.remove();
-      extensionUpgradeCard.mount(panel,data.extensionQuota,'video-batch',_lang,sendMsg);
+      extensionUpgradeCard.mount(panel,data.extensionQuota,'video-batch',uiLanguage,sendMsg);
     }
    }
    for(const value of data.videos){
@@ -2290,9 +2296,9 @@ function renderHoverCard(d) {
     <div class="ytv-hover-title">${escapeHtml(d.title || '')}</div>
     <div class="ytv-hover-grid">
       <div><b>${d.views===null?'—':fmtNum(d.views)}</b><span>${t('Vistas', 'Views')}</span></div>
-      <div><b>${d.likes===null?'—':fmtNum(d.likes)}</b><span>Likes</span></div>
+      <div><b>${d.likes===null?'—':fmtNum(d.likes)}</b><span>${t('Me gusta', 'Likes')}</span></div>
       <div><b>${d.comments===null?'—':fmtNum(d.comments)}</b><span>${t('Coment.', 'Comments')}</span></div>
-      <div><b style="color:${engColor}">${d.engagement===null?'—':d.engagement+'%'}</b><span>Eng</span></div>
+      <div><b style="color:${engColor}">${d.engagement===null?'—':d.engagement+'%'}</b><span>${t('Interacción', 'Engagement')}</span></div>
       <div><b>${d.subscribers != null ? fmtNum(d.subscribers) : '—'}</b><span>${t('Subs canal', 'Ch. subs')}</span></div>
       <div><b>${fmtAge(d.ageDays, d.ageHours || d.ageDays * 24)}</b><span>${t('Edad', 'Age')}</span></div>
     </div>
@@ -2543,6 +2549,20 @@ function scheduleInit() {
     }
   }, 500);
 }
+
+chrome.storage.onChanged.addListener((changes, area) => {
+  const accountLocaleChanged = changes.ytv_user?.oldValue?.lang !== changes.ytv_user?.newValue?.lang;
+  if (area !== 'local' || (!changes.ytv_lang && !accountLocaleChanged)) return;
+  const previous = uiLanguage;
+  void initLang().then(() => {
+    if (uiLanguage === previous) return;
+    for (const tab of SHELL_TABS) {
+      const button = shellEls()?.tabs?.querySelector(`[data-tab="${tab.id}"]`);
+      if (button) button.textContent = t(tab.es, tab.en);
+    }
+    refreshShell();
+  });
+});
 
 document.addEventListener('yt-navigate-finish', () => {
   lastUrl = ''; // force re-check

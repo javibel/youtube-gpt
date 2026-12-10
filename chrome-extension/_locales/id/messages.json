@@ -1,0 +1,218 @@
+{
+  "appName": {
+    "message": "SEO YouTube, Tag & Judul AI | YTubViral"
+  },
+  "appDesc": {
+    "message": "Analisis SEO video di YouTube Studio, riset kata kunci, dan buat judul, deskripsi, serta tag dengan AI."
+  },
+  "language": {
+    "message": "Bahasa"
+  },
+  "extDescription": {
+    "message": "Cek SEO video, temukan video yang performanya menonjol, serta lihat statistik channel, kata kunci, dan judul AI langsung di YouTube."
+  },
+  "login": {
+    "message": "Masuk"
+  },
+  "password": {
+    "message": "Kata sandi"
+  },
+  "logout": {
+    "message": "Keluar"
+  },
+  "signup": {
+    "message": "Buat akun gratis"
+  },
+  "dashboard": {
+    "message": "Dasbor"
+  },
+  "seoAction": {
+    "message": "Cek skor SEO video saya"
+  },
+  "generate": {
+    "message": "Buat"
+  },
+  "analytics": {
+    "message": "Analitik"
+  },
+  "subscribers": {
+    "message": "Subscriber"
+  },
+  "trends": {
+    "message": "Tren"
+  },
+  "keywords": {
+    "message": "Kata kunci"
+  },
+  "channel": {
+    "message": "Analitik channel"
+  },
+  "outliers": {
+    "message": "Video yang menonjol"
+  },
+  "aiTitles": {
+    "message": "Judul AI"
+  },
+  "videoSeo": {
+    "message": "SEO video"
+  },
+  "tryPro": {
+    "message": "Coba Pro gratis 7 hari"
+  },
+  "optimize": {
+    "message": "Optimalkan"
+  },
+  "extInstalled": {
+    "message": "Ekstensi terinstal"
+  },
+  "authInvalid": {
+    "message": "Email, kata sandi, atau kode salah."
+  },
+  "generateNow": {
+    "message": "Buat sekarang"
+  },
+  "founderPrice": {
+    "message": "Harga Pendiri"
+  },
+  "monthly": {
+    "message": "bulan"
+  },
+  "welcome": {
+    "message": "Selamat datang"
+  },
+  "tagline": {
+    "message": "AI untuk kreator YouTube"
+  },
+  "googleHelp": {
+    "message": "Daftar dengan Google? Buka YTubViral untuk menghubungkan ekstensi."
+  },
+  "totp": {
+    "message": "Kode autentikasi"
+  },
+  "totpHint": {
+    "message": "Kode 6 digit (jika diperlukan)"
+  },
+  "dailyIdeas": {
+    "message": "Ide harian"
+  },
+  "advancedMetrics": {
+    "message": "Metrik video lanjutan"
+  },
+  "quotaBlocked": {
+    "message": "Hari gratis untuk hasil baru sudah habis. Hasil tersimpan masih tersedia. Kuota diperbarui pada {date}."
+  },
+  "quotaLeft": {
+    "message": "Sisa hari gratis untuk hasil baru bulan ini: {days}. Kuota diperbarui pada {date}."
+  },
+  "upgradePro": {
+    "message": "Upgrade ke Pro"
+  },
+  "checkoutError": {
+    "message": "Stripe tidak dapat dibuka. Coba lagi dalam beberapa menit."
+  },
+  "inviteCreator": {
+    "message": "Undang kreator"
+  },
+  "inviteBonus": {
+    "message": "Atau undang kreator dan dapatkan 6 hari tambahan"
+  },
+  "inviteTerms": {
+    "message": "Untuk tiap undangan terverifikasi, hingga 30 hari ekstra per bulan."
+  },
+  "reviewRequest": {
+    "message": "YTubViral membantu Anda? Ulasan di Chrome Web Store sangat berarti bagi kami."
+  },
+  "leaveReview": {
+    "message": "Tulis ulasan"
+  },
+  "dismiss": {
+    "message": "Tutup"
+  },
+  "ideasAccess": {
+    "message": "Hubungkan channel untuk melihat statistik tersimpan →"
+  },
+  "dashboardLink": {
+    "message": "Buka dasbor →"
+  },
+  "signupLink": {
+    "message": "Belum punya akun? Daftar gratis →"
+  },
+  "signIn": {
+    "message": "Masuk"
+  },
+  "signingInProgress": {
+    "message": "Sedang masuk…"
+  },
+  "ourVideo": {
+    "message": "5 faktor SEO YouTube, dalam video"
+  },
+  "connectChannelLink": {
+    "message": "Hubungkan channel →"
+  },
+  "viewPlansLink": {
+    "message": "Lihat paket →"
+  },
+  "openGenerator": {
+    "message": "Buka generator →"
+  },
+  "createAccountLink": {
+    "message": "Buat akun gratis →"
+  },
+  "views": {
+    "message": "Penayangan"
+  },
+  "likes": {
+    "message": "Suka"
+  },
+  "comments": {
+    "message": "Komentar"
+  },
+  "loading": {
+    "message": "Memuat…"
+  },
+  "retry": {
+    "message": "Coba lagi"
+  },
+  "newResults": {
+    "message": "Hasil baru"
+  },
+  "yourChannel": {
+    "message": "Channel Anda"
+  },
+  "allGood": {
+    "message": "Siap"
+  },
+  "copy": {
+    "message": "Salin"
+  },
+  "copied": {
+    "message": "Disalin"
+  },
+  "proFeature": {
+    "message": "Fitur Pro"
+  },
+  "video": {
+    "message": "Video"
+  },
+  "search": {
+    "message": "Cari"
+  },
+  "score": {
+    "message": "Skor SEO"
+  },
+  "notConfirmed": {
+    "message": "Hasil tidak dapat dikonfirmasi."
+  },
+  "free": {
+    "message": "Gratis"
+  },
+  "tags": {
+    "message": "Tag"
+  },
+  "engagement": {
+    "message": "Interaksi"
+  },
+  "close": {
+    "message": "Tutup"
+  }
+}

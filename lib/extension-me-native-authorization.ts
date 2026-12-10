@@ -8,7 +8,7 @@ const originals = new WeakMap<object, { owner: Owner; token: string; tokenId: st
 const emailPattern = /^[^\s@,;<>"\x00-\x1f\x7f]+@[^\s@,;<>"\x00-\x1f\x7f]+\.[^\s@,;<>"\x00-\x1f\x7f]+$/;
 export const validExtensionReadRef = (value: unknown): value is string => typeof value === 'string'
   && /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(value);
-const selectUser = { id: true, email: true, name: true, emailVerified: true } as const;
+const selectUser = { id: true, email: true, name: true, lang: true, emailVerified: true } as const;
 function eligible(row: Awaited<ReturnType<typeof lookup>>, token: string) {
   const now = Date.now();
   return !!row && row.token === token && typeof row.id === 'string' && !!row.id
@@ -55,6 +55,6 @@ export async function readExtensionMe(original: ExtensionMeSession, readRef: str
     || current.userId !== own.owner.id || current.user.email !== own.owner.email
     || current.expiresAt.getTime() !== own.expires) throw Error('Extension identity unconfirmed');
   const result = { readRef, userId: own.owner.id, name: own.owner.name, email: own.owner.email,
-    isPro: hasPaidAccess(subscription), expiresAt: own.expires };
+    isPro: hasPaidAccess(subscription), ...(current.user.lang ? { lang: current.user.lang } : {}), expiresAt: own.expires };
   check(); return result;
 }

@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="es">
+<html lang="en">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -11,8 +11,16 @@
   <!-- Header -->
   <div class="header">
     <div class="logo">YTubViral</div>
-    <div class="tagline" id="tagline">IA para YouTubers</div>
-    <button id="btn-lang" class="btn-lang" title="ES / EN">ES</button>
+    <div class="tagline" id="tagline"></div>
+    <select id="btn-lang" class="btn-lang" aria-label="Language">
+      <option value="en" lang="en">English</option>
+      <option value="es" lang="es">Español</option>
+      <option value="pt" lang="pt-BR">Português (Brasil)</option>
+      <option value="hi" lang="hi">हिन्दी</option>
+      <option value="id" lang="id">Bahasa Indonesia</option>
+      <option value="fr" lang="fr">Français</option>
+      <option value="de" lang="de">Deutsch</option>
+    </select>
   </div>
 
   <!-- Video 1 banner -->
@@ -21,12 +29,12 @@
       <span class="video-banner-icon">▶️</span>
       <span id="video-banner-text" class="video-banner-text"></span>
     </a>
-    <button class="video-banner-close" id="btn-video-banner-close" aria-label="Cerrar" title="Cerrar">✕</button>
+    <button class="video-banner-close" id="btn-video-banner-close" aria-label="Dismiss" title="Dismiss">✕</button>
   </div>
 
   <!-- Login view -->
   <div id="view-login" class="view">
-    <p class="intro" id="intro-text">Inicia sesión con tu cuenta de <strong>ytubviral.com</strong> para activar el análisis de canales y keywords directamente en YouTube.</p>
+    <p class="intro" id="intro-text"></p>
     <form id="login-form" autocomplete="on">
       <input
         id="inp-email"
@@ -42,14 +50,14 @@
         autocomplete="current-password"
         required
       >
-      <input id="inp-totp" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" aria-label="Código de autenticación" placeholder="Código de 6 dígitos (si tu cuenta lo requiere)">
+      <input id="inp-totp" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" aria-label="Authentication code">
       <div id="login-error" class="error-msg hidden"></div>
       <button type="submit" id="btn-login" class="btn btn-red">
-        Iniciar sesión
+        Sign in
       </button>
     </form>
     <a class="link-small" id="signup-link" href="https://ytubviral.com/signup?utm_source=extension&utm_medium=popup" target="_blank">
-      ¿No tienes cuenta? Regístrate gratis →
+      Sign up free →
     </a>
     <p class="intro" id="connect-hint" style="margin-top:10px;font-size:11px;opacity:.7"></p>
   </div>
@@ -72,11 +80,12 @@
     <a class="btn btn-outline btn-sm hidden" id="invite-link" href="https://ytubviral.com/dashboard?invite=1#invite-creator" target="_blank" rel="noopener noreferrer">Invite a creator</a>
 
     <a class="btn btn-outline" id="dashboard-link" href="https://ytubviral.com/dashboard" target="_blank">
-      Ir al dashboard →
+      Go to dashboard →
     </a>
-    <button class="btn btn-ghost" id="btn-logout">Cerrar sesión</button>
+    <button class="btn btn-ghost" id="btn-logout">Sign out</button>
   </div>
 
+  <script src="localization.js"></script>
   <script src="upgrade-tracking.js"></script>
   <script src="upgrade-card.js"></script>
   <script src="review-prompt.js"></script>

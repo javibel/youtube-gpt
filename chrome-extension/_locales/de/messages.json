@@ -1,0 +1,218 @@
+{
+  "appName": {
+    "message": "YouTube-SEO, Tags und KI-Titel | YTubViral"
+  },
+  "appDesc": {
+    "message": "Analysiere Video-SEO in YouTube Studio, finde Keywords und erstelle Titel, Beschreibungen und Tags mit KI."
+  },
+  "language": {
+    "message": "Sprache"
+  },
+  "extDescription": {
+    "message": "Prüfe Video-SEO, entdecke besonders erfolgreiche Videos und sieh Kanalstatistiken, Keywords und KI-Titel direkt in YouTube."
+  },
+  "login": {
+    "message": "Anmelden"
+  },
+  "password": {
+    "message": "Passwort"
+  },
+  "logout": {
+    "message": "Abmelden"
+  },
+  "signup": {
+    "message": "Kostenloses Konto erstellen"
+  },
+  "dashboard": {
+    "message": "Übersicht"
+  },
+  "seoAction": {
+    "message": "Meinen SEO-Score prüfen"
+  },
+  "generate": {
+    "message": "Generieren"
+  },
+  "analytics": {
+    "message": "Analysen"
+  },
+  "subscribers": {
+    "message": "Abonnenten"
+  },
+  "trends": {
+    "message": "Trends"
+  },
+  "keywords": {
+    "message": "Keywords"
+  },
+  "channel": {
+    "message": "Kanalstatistiken"
+  },
+  "outliers": {
+    "message": "Besonders erfolgreiche Videos"
+  },
+  "aiTitles": {
+    "message": "KI-Titel"
+  },
+  "videoSeo": {
+    "message": "Video-SEO"
+  },
+  "tryPro": {
+    "message": "Pro 7 Tage kostenlos testen"
+  },
+  "optimize": {
+    "message": "Optimieren"
+  },
+  "extInstalled": {
+    "message": "Erweiterung installiert"
+  },
+  "authInvalid": {
+    "message": "E-Mail-Adresse, Passwort oder Code falsch."
+  },
+  "generateNow": {
+    "message": "Jetzt generieren"
+  },
+  "founderPrice": {
+    "message": "Gründerpreis"
+  },
+  "monthly": {
+    "message": "Monat"
+  },
+  "welcome": {
+    "message": "Willkommen"
+  },
+  "tagline": {
+    "message": "KI für YouTube-Creator"
+  },
+  "googleHelp": {
+    "message": "Mit Google registriert? Öffne YTubViral, um die Erweiterung zu verbinden."
+  },
+  "totp": {
+    "message": "Authentifizierungscode"
+  },
+  "totpHint": {
+    "message": "6-stelliger Code (falls erforderlich)"
+  },
+  "dailyIdeas": {
+    "message": "Tägliche Ideen"
+  },
+  "advancedMetrics": {
+    "message": "Erweiterte Videostatistiken"
+  },
+  "quotaBlocked": {
+    "message": "Deine kostenlosen Tage für neue Ergebnisse sind aufgebraucht. Gespeicherte Ergebnisse bleiben verfügbar. Das Kontingent wird am {date} erneuert."
+  },
+  "quotaLeft": {
+    "message": "Diesen Monat bleiben {days} kostenlose Tage für neue Ergebnisse. Das Kontingent wird am {date} erneuert."
+  },
+  "upgradePro": {
+    "message": "Auf Pro upgraden"
+  },
+  "checkoutError": {
+    "message": "Stripe konnte nicht geöffnet werden. Versuch es in ein paar Minuten erneut."
+  },
+  "inviteCreator": {
+    "message": "Einen Creator einladen"
+  },
+  "inviteBonus": {
+    "message": "Oder lade einen Creator ein und erhalte 6 zusätzliche Tage"
+  },
+  "inviteTerms": {
+    "message": "Pro bestätigter Einladung, bis zu 30 zusätzliche Tage pro Monat."
+  },
+  "reviewRequest": {
+    "message": "Hilft dir YTubViral? Eine Bewertung im Chrome Web Store hilft uns sehr."
+  },
+  "leaveReview": {
+    "message": "Bewertung schreiben"
+  },
+  "dismiss": {
+    "message": "Schließen"
+  },
+  "ideasAccess": {
+    "message": "Verbinde ihn, um gespeicherte Statistiken zu sehen →"
+  },
+  "dashboardLink": {
+    "message": "Zur Übersicht →"
+  },
+  "signupLink": {
+    "message": "Noch kein Konto? Kostenlos registrieren →"
+  },
+  "signIn": {
+    "message": "Anmelden"
+  },
+  "signingInProgress": {
+    "message": "Anmeldung läuft…"
+  },
+  "ourVideo": {
+    "message": "Die 5 Faktoren für YouTube-SEO im Video"
+  },
+  "connectChannelLink": {
+    "message": "Kanal verbinden →"
+  },
+  "viewPlansLink": {
+    "message": "Tarife ansehen →"
+  },
+  "openGenerator": {
+    "message": "Generator öffnen →"
+  },
+  "createAccountLink": {
+    "message": "Kostenloses Konto erstellen →"
+  },
+  "views": {
+    "message": "Aufrufe"
+  },
+  "likes": {
+    "message": "Likes"
+  },
+  "comments": {
+    "message": "Kommentare"
+  },
+  "loading": {
+    "message": "Wird geladen…"
+  },
+  "retry": {
+    "message": "Erneut versuchen"
+  },
+  "newResults": {
+    "message": "Neue Ergebnisse"
+  },
+  "yourChannel": {
+    "message": "Dein Kanal"
+  },
+  "allGood": {
+    "message": "Bereit"
+  },
+  "copy": {
+    "message": "Kopieren"
+  },
+  "copied": {
+    "message": "Kopiert"
+  },
+  "proFeature": {
+    "message": "Pro-Funktion"
+  },
+  "video": {
+    "message": "Video"
+  },
+  "search": {
+    "message": "Suchen"
+  },
+  "score": {
+    "message": "SEO-Score"
+  },
+  "notConfirmed": {
+    "message": "Das Ergebnis konnte nicht bestätigt werden."
+  },
+  "free": {
+    "message": "Kostenlos"
+  },
+  "tags": {
+    "message": "Tags"
+  },
+  "engagement": {
+    "message": "Interaktionen"
+  },
+  "close": {
+    "message": "Schließen"
+  }
+}

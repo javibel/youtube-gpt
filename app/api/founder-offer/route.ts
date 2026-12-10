@@ -1,5 +1,7 @@
 import { founderSeatsLeft } from '@/lib/founder-offer';
-import { currencyForCountry, founderPriceLabel } from '@/lib/pricing';
+import { currencyForCountry, founderPriceLabel, formatPrice, FOUNDER_PRICES } from '@/lib/pricing';
+import { isLang } from '@/lib/language';
+import { t } from '@/lib/i18n';
 import { CREATOR_REFERRALS_ENABLED } from '@/lib/features';
 
 export async function GET(request: Request) {
@@ -8,8 +10,9 @@ export async function GET(request: Request) {
   const params = new URL(request.url).searchParams;
   const lang = params.get('lang');
   const currency = currencyForCountry(request.headers.get('x-vercel-ip-country'));
-  const display = active && (lang === 'es' || lang === 'en')
-    ? { monthlyLabel: founderPriceLabel('monthly', currency, lang) }
+  const display = active && isLang(lang)
+    ? { monthlyLabel: lang === 'en' || lang === 'es' ? founderPriceLabel('monthly', currency, lang)
+      : `${t(lang, 'founderPrice')} · ${t(lang, 'founderRate', { price: formatPrice(FOUNDER_PRICES.monthly, currency, 'en') })}` }
     : {};
   // The Stripe count is cached server-side. The optional label varies by country.
   const referrals = params.get('creator_referrals') === '1' ? { creatorReferralsEnabled: CREATOR_REFERRALS_ENABLED } : {};

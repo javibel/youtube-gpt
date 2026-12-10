@@ -1,10 +1,218 @@
 {
   "appName": {
-    "message": "YTubViral: YouTube SEO, Analytics & AI Tools",
-    "description": "Extension name shown in the Chrome Web Store and chrome://extensions"
+    "message": "YouTube SEO, Tags & AI Titles | YTubViral"
   },
   "appDesc": {
-    "message": "Free YouTube SEO tools: SEO Score on every video, keyword research, competitor analytics & AI titles — inside YouTube & Studio.",
-    "description": "Short description (max 132 chars) shown in the Chrome Web Store"
+    "message": "Analyze YouTube video SEO in Studio, find keywords and outlier videos, and generate AI titles, descriptions and tags."
+  },
+  "language": {
+    "message": "Language"
+  },
+  "extDescription": {
+    "message": "Check video SEO, spot outliers and explore channel stats, keywords and AI titles inside YouTube."
+  },
+  "login": {
+    "message": "Log in"
+  },
+  "password": {
+    "message": "Password"
+  },
+  "logout": {
+    "message": "Sign out"
+  },
+  "signup": {
+    "message": "Create free account"
+  },
+  "dashboard": {
+    "message": "Dashboard"
+  },
+  "seoAction": {
+    "message": "Check my SEO score"
+  },
+  "generate": {
+    "message": "Generate"
+  },
+  "analytics": {
+    "message": "Analytics"
+  },
+  "subscribers": {
+    "message": "Subscribers"
+  },
+  "trends": {
+    "message": "Trends"
+  },
+  "keywords": {
+    "message": "Keywords"
+  },
+  "channel": {
+    "message": "Channel analytics"
+  },
+  "outliers": {
+    "message": "Outlier videos"
+  },
+  "aiTitles": {
+    "message": "AI titles"
+  },
+  "videoSeo": {
+    "message": "Video SEO"
+  },
+  "tryPro": {
+    "message": "Try Pro free for 7 days"
+  },
+  "optimize": {
+    "message": "Optimize"
+  },
+  "extInstalled": {
+    "message": "Extension installed"
+  },
+  "authInvalid": {
+    "message": "Incorrect email, password, or code."
+  },
+  "generateNow": {
+    "message": "Generate now"
+  },
+  "founderPrice": {
+    "message": "Founder price"
+  },
+  "monthly": {
+    "message": "month"
+  },
+  "welcome": {
+    "message": "Welcome"
+  },
+  "tagline": {
+    "message": "AI for YouTubers"
+  },
+  "googleHelp": {
+    "message": "Signed up with Google? Open YTubViral to connect the extension."
+  },
+  "totp": {
+    "message": "Authentication code"
+  },
+  "totpHint": {
+    "message": "6-digit code (if required by your account)"
+  },
+  "dailyIdeas": {
+    "message": "Daily ideas"
+  },
+  "advancedMetrics": {
+    "message": "Advanced video metrics"
+  },
+  "quotaBlocked": {
+    "message": "You used your Free days for new results. Saved results are still available. Resets on {date}."
+  },
+  "quotaLeft": {
+    "message": "Free days left for new results this month: {days}. Resets on {date}."
+  },
+  "upgradePro": {
+    "message": "Upgrade to Pro"
+  },
+  "checkoutError": {
+    "message": "Could not open Stripe. Try again in a few minutes."
+  },
+  "inviteCreator": {
+    "message": "Invite a creator"
+  },
+  "inviteBonus": {
+    "message": "Or invite a creator and earn 6 extra days"
+  },
+  "inviteTerms": {
+    "message": "Per verified invite, up to 30 extra days per month."
+  },
+  "reviewRequest": {
+    "message": "Finding YTubViral useful? A review on the Chrome Web Store helps us a lot."
+  },
+  "leaveReview": {
+    "message": "Leave a review"
+  },
+  "dismiss": {
+    "message": "Dismiss"
+  },
+  "ideasAccess": {
+    "message": "Connect it to see your stored statistics →"
+  },
+  "dashboardLink": {
+    "message": "Go to dashboard →"
+  },
+  "signupLink": {
+    "message": "Don't have an account? Sign up free →"
+  },
+  "signIn": {
+    "message": "Sign in"
+  },
+  "signingInProgress": {
+    "message": "Signing in..."
+  },
+  "ourVideo": {
+    "message": "The 5 factors of YouTube SEO, on video"
+  },
+  "connectChannelLink": {
+    "message": "Connect channel →"
+  },
+  "viewPlansLink": {
+    "message": "See plans →"
+  },
+  "openGenerator": {
+    "message": "Open the generator →"
+  },
+  "createAccountLink": {
+    "message": "Create free account →"
+  },
+  "views": {
+    "message": "Views"
+  },
+  "likes": {
+    "message": "Likes"
+  },
+  "comments": {
+    "message": "Comments"
+  },
+  "loading": {
+    "message": "Loading…"
+  },
+  "retry": {
+    "message": "Try again"
+  },
+  "newResults": {
+    "message": "New results"
+  },
+  "yourChannel": {
+    "message": "Your channel"
+  },
+  "allGood": {
+    "message": "Ready"
+  },
+  "copy": {
+    "message": "Copy"
+  },
+  "copied": {
+    "message": "Copied"
+  },
+  "proFeature": {
+    "message": "Pro feature"
+  },
+  "video": {
+    "message": "Video"
+  },
+  "search": {
+    "message": "Search"
+  },
+  "score": {
+    "message": "SEO Score"
+  },
+  "notConfirmed": {
+    "message": "The result could not be confirmed."
+  },
+  "free": {
+    "message": "Free"
+  },
+  "tags": {
+    "message": "Tags"
+  },
+  "engagement": {
+    "message": "Engagement"
+  },
+  "close": {
+    "message": "Close"
   }
 }

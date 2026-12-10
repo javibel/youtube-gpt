@@ -32,7 +32,8 @@ const videoBannerText  = document.getElementById('video-banner-text');
 const btnVideoBannerClose = document.getElementById('btn-video-banner-close');
 const VIDEO1_DISMISS_KEY = 'ytv_video1_hint_dismissed';
 
-let lang = 'es';
+let lang = 'en';
+let uiLanguage = 'en';
 
 function hideInviteLink() {
   inviteView++;
@@ -43,7 +44,15 @@ if (popupIdeasSessionObserved) chrome.storage.onChanged.addListener((changes, ar
   if (area === 'local' && Object.hasOwn(changes, 'ytv_token')) hideInviteLink();
 });
 
-function t(es, en) { return lang === 'en' ? en : es; }
+function t(es, en) {
+  return typeof extensionLocale === 'undefined' ? (lang === 'es' ? es : en) : extensionLocale.fromCopy(es, en);
+}
+function text(key, es, en) {
+  return typeof extensionLocale === 'undefined' ? t(es, en) : extensionLocale.text(key, en);
+}
+function webHref(value) {
+  return typeof extensionLocale === 'undefined' ? value : extensionLocale.webUrl(value, uiLanguage);
+}
 
 function fmtNum(n) {
   n = Number(n) || 0;
@@ -55,32 +64,44 @@ function fmtNum(n) {
 }
 
 function applyLang() {
-  btnLang.textContent = lang.toUpperCase();
-  document.getElementById('tagline').textContent = t('IA para YouTubers', 'AI for YouTubers');
-  document.getElementById('intro-text').innerHTML = t(
-    'Puntuación SEO instantánea en cualquier vídeo de YouTube — más generador con IA, keywords y análisis de canales. Inicia sesión con tu cuenta de <strong>ytubviral.com</strong>.',
-    'Instant SEO score on any YouTube video — plus AI generator, keywords and channel analysis. Sign in with your <strong>ytubviral.com</strong> account.'
-  );
+  btnLang.value = uiLanguage;
+  btnLang.setAttribute('aria-label', text('language', 'Idioma', 'Language'));
+  if (document.documentElement) document.documentElement.lang = uiLanguage === 'pt' ? 'pt-BR' : uiLanguage;
+  document.getElementById('tagline').textContent = text('tagline', 'IA para YouTubers', 'AI for YouTubers');
+  document.getElementById('intro-text').textContent = text('extDescription',
+    'Analiza vídeos y genera títulos con IA en YouTube.', 'Analyze videos and generate AI titles inside YouTube.');
   const connectHint = document.getElementById('connect-hint');
-  if (connectHint) connectHint.innerHTML = t(
-    '¿Cuenta con Google? <a href="https://ytubviral.com/dashboard?utm_source=extension&utm_medium=popup" target="_blank">Abre ytubviral.com</a> y te conectamos solo (sin contraseña).',
-    'Signed up with Google? <a href="https://ytubviral.com/dashboard?utm_source=extension&utm_medium=popup" target="_blank">Open ytubviral.com</a> and we connect you automatically (no password).'
-  );
-  inpPass.placeholder = t('Contraseña', 'Password');
-  inpTotp.placeholder = t('Código de 6 dígitos (si tu cuenta lo requiere)', '6-digit code (if required by your account)');
-  inpTotp.setAttribute('aria-label', t('Código de autenticación', 'Authentication code'));
-  btnLogin.textContent = t('Iniciar sesión', 'Sign in');
-  document.getElementById('signup-link').textContent = t(
-    '¿No tienes cuenta? Regístrate gratis →',
-    "Don't have an account? Sign up free →"
-  );
-  document.getElementById('dashboard-link').textContent = t('Ir al dashboard →', 'Go to dashboard →');
-  if (inviteLink) inviteLink.textContent = t('Invita a un creador', 'Invite a creator');
-  btnLogout.textContent = t('Cerrar sesión', 'Sign out');
-  videoBannerText.textContent = t(
-    'Nuevo: los 5 factores del SEO de YouTube, en vídeo',
-    'New: the 5 factors of YouTube SEO, on video'
-  );
+  if (connectHint) connectHint.innerHTML = `<a href="${webHref('https://ytubviral.com/dashboard?utm_source=extension&utm_medium=popup')}" target="_blank" rel="noopener noreferrer">${text('googleHelp', 'Abre YTubViral para conectar tu cuenta de Google.', 'Open YTubViral to connect your Google account.')}</a>`;
+  inpPass.placeholder = text('password', 'Contraseña', 'Password');
+  inpTotp.placeholder = text('totpHint', 'Código de 6 dígitos (si tu cuenta lo requiere)', '6-digit code (if required by your account)');
+  inpTotp.setAttribute('aria-label', text('totp', 'Código de autenticación', 'Authentication code'));
+  btnLogin.textContent = text('signIn', 'Iniciar sesión', 'Sign in');
+  const signup = document.getElementById('signup-link');
+  signup.textContent = text('signupLink', '¿No tienes cuenta? Regístrate gratis →', "Don't have an account? Sign up free →");
+  signup.href = webHref('https://ytubviral.com/signup?utm_source=extension&utm_medium=popup');
+  const dashboard = document.getElementById('dashboard-link');
+  dashboard.textContent = text('dashboardLink', 'Ir al dashboard →', 'Go to dashboard →');
+  dashboard.href = webHref('https://ytubviral.com/dashboard?utm_source=extension&utm_medium=popup');
+  if (inviteLink) {
+    inviteLink.textContent = text('inviteCreator', 'Invita a un creador', 'Invite a creator');
+    inviteLink.href = webHref('https://ytubviral.com/dashboard?invite=1#invite-creator');
+  }
+  btnLogout.textContent = text('logout', 'Cerrar sesión', 'Sign out');
+  const dismiss = text('dismiss', 'Cerrar', 'Dismiss');
+  btnVideoBannerClose.setAttribute('aria-label', dismiss);
+  btnVideoBannerClose.title = dismiss;
+  videoBannerText.textContent = text('ourVideo', 'Los 5 factores del SEO de YouTube, en vídeo', 'The 5 factors of YouTube SEO, on video');
+}
+
+async function refreshLanguage() {
+  try {
+    const selection = await sendMsg({ type: 'GET_LANG' });
+    uiLanguage = typeof extensionLocale === 'undefined' ? (selection?.lang || 'en') : extensionLocale.activate(selection);
+  } catch {
+    uiLanguage = typeof extensionLocale === 'undefined' ? 'en' : extensionLocale.activate();
+  }
+  lang = uiLanguage === 'es' ? 'es' : 'en';
+  applyLang();
 }
 
 function sendMsg(msg) {
@@ -104,7 +125,7 @@ const LOGIN_ERROR_MAP = {
 function loginErrorMessage(raw) {
   if (!raw) return t('Error al iniciar sesión', 'Login failed');
   const known = LOGIN_ERROR_MAP[raw];
-  return known ? known() : raw;
+  return known ? known() : t('No se pudo confirmar el acceso. No se repetirá automáticamente.', 'Sign-in could not be confirmed. It will not be repeated automatically.');
 }
 
 function showError(msg) { loginErr.textContent = msg; loginErr.classList.remove('hidden'); }
@@ -118,7 +139,7 @@ function showUserView(user) {
   hideInviteLink();
   const currentInviteView = inviteView;
   if (inviteLink && !user.isPro) {
-    void sendMsg({ type: 'GET_FOUNDER_OFFER', lang }).then(offer => {
+    void sendMsg({ type: 'GET_FOUNDER_OFFER', lang: uiLanguage }).then(offer => {
       if (inviteView === currentInviteView && offer?.creatorReferralsEnabled === true) inviteLink.classList.remove('hidden');
     }).catch(() => {});
   }
@@ -129,14 +150,14 @@ function showUserView(user) {
     userPlan.textContent = '⭐ Plan Pro';
     userPlan.classList.add('pro');
   } else {
-    userPlan.textContent = t('Plan Gratuito', 'Free Plan');
+    userPlan.textContent = text('free', 'Gratis', 'Free');
     userPlan.classList.remove('pro');
   }
 
   popupUpgradeCard?.remove();
   popupUpgradeCard = null;
   if (user.reviewPrompt === true && typeof extensionReviewPrompt !== 'undefined') {
-    extensionReviewPrompt.mount(document.getElementById('pop-review'), lang);
+    extensionReviewPrompt.mount(document.getElementById('pop-review'), uiLanguage);
   }
   loadDashboard();
 }
@@ -169,7 +190,7 @@ window.addEventListener('pagehide',()=>popupStatsOwn?.retire());
 
 function renderPopupChannelStats(data){
  if(!popupChannelStatsCurrent(data))return '';
- if(data.outcome==='not-connected')return '<div class="pop-block-title">'+t('Tu canal','Your channel')+'</div><a href="https://ytubviral.com/dashboard?utm_source=extension&utm_medium=popupdash" target="_blank" class="pop-link">'+t('Conéctalo para ver tus estadísticas guardadas →','Connect it to see your stored statistics →')+'</a>';
+ if(data.outcome==='not-connected')return '<div class="pop-block-title">'+t('Tu canal','Your channel')+'</div><a href="' + webHref('https://ytubviral.com/dashboard?utm_source=extension&utm_medium=popupdash') + '" target="_blank" class="pop-link">'+t('Conéctalo para ver tus estadísticas guardadas →','Connect it to see your stored statistics →')+'</a>';
  const g=data.growth,q=data.dataQuality;
  return '<div class="pop-block-title">'+t('Semana histórica','Historical week')+'</div><div class="pop-momentum-row"><span>'+(q.growth7dAvailable?fmtNum(g.subs7d):'—')+' subs</span><span>'+(q.growth7dAvailable?fmtNum(g.views7d):'—')+' '+t('vistas','views')+'</span><span class="pop-dim">'+q.metricsAsOf.slice(0,10)+' · '+t('actualidad sin confirmar','freshness unconfirmed')+'</span></div>';
 }
@@ -186,7 +207,7 @@ async function loadPopupDailyIdeas(){
  own.timer=setTimeout(own.retire,Math.max(1,Math.min(30000,own.expiresAt-Date.now())));
  try{own.check();const data=await Promise.race([sendMsg({type:'DAILY_IDEAS',viewRef:own.viewRef,surface:'popup',lang:language,day}),stopped]);own.check();if(!data||data.error||data.viewRef!==own.viewRef||!data.readRef||data.surface!=='popup'||data.language!==language||data.requestedDate!==day||!Number.isSafeInteger(data.expiresAt)||data.expiresAt<=Date.now()||data.expiresAt>own.startedAt+30000)throw Error('daily_ideas_unconfirmed');own.expiresAt=Math.min(own.expiresAt,data.expiresAt);Object.freeze(data);const ack=await Promise.race([sendMsg({type:'DAILY_IDEAS_ACK',readRef:data.readRef,viewRef:own.viewRef,surface:'popup'}),stopped]);own.check();if(!ack||ack.closed!==true||ack.readRef!==data.readRef||ack.viewRef!==own.viewRef||ack.surface!=='popup')throw Error('daily_ideas_unconfirmed');own.closed=true;popupIdeasReceipts.set(data,own);clearTimeout(own.timer);own.timer=setTimeout(own.retire,Math.max(1,Math.min(own.deadline-performance.now(),own.expiresAt-Date.now())));if(!popupDailyIdeasCurrent(data))throw Error('daily_ideas_unconfirmed');const n=data.ideas?.length??0;
  if(data.extensionQuota&&typeof extensionUpgradeCard!=='undefined'){
-   popupUpgradeCard=extensionUpgradeCard.mount(popIdeas.parentElement,data.extensionQuota,'daily-ideas',language,sendMsg);
+   popupUpgradeCard=extensionUpgradeCard.mount(popIdeas.parentElement,data.extensionQuota,'daily-ideas',uiLanguage,sendMsg);
    if(popupUpgradeCard)own.nodes.push(popupUpgradeCard);
  }
  if(!n)return data;
@@ -219,28 +240,23 @@ btnVideoBannerClose.addEventListener('click', async () => {
 
 // Init
 (async () => {
-  try {
-    const res = await sendMsg({ type: 'GET_LANG' });
-    lang = res?.lang || 'es';
-  } catch {
-    lang = navigator.language.startsWith('en') ? 'en' : 'es';
-  }
-  applyLang();
+  await refreshLanguage();
   checkVideoBanner();
 
   try {
     const user = await sendMsg({ type: 'GET_USER', reviewPrompt: true });
-    if (user) showUserView(user);
-    else showLoginView();
+    if (user) {
+      if (user.lang && user.lang !== uiLanguage) await refreshLanguage();
+      showUserView(user);
+    } else showLoginView();
   } catch {
     showLoginView();
   }
 })();
 
-btnLang.addEventListener('click', async () => {
-  lang = lang === 'es' ? 'en' : 'es';
-  applyLang();
-  await sendMsg({ type: 'SET_LANG', lang }).catch(() => {});
+btnLang.addEventListener('change', async () => {
+  await sendMsg({ type: 'SET_LANG', lang: btnLang.value }).catch(() => {});
+  await refreshLanguage();
   try {
     const user = await sendMsg({ type: 'GET_USER' });
     if (user) showUserView(user);
@@ -260,6 +276,7 @@ loginForm.addEventListener('submit', async e => {
     const user = await sendMsg({ type: 'LOGIN', email, password, totp: inpTotp.value.trim() });
     inpPass.value = '';
     inpTotp.value = '';
+    if (user.lang && user.lang !== uiLanguage) await refreshLanguage();
     showUserView(user);
   } catch (err) {
     showError(loginErrorMessage(err.message));
@@ -271,5 +288,6 @@ loginForm.addEventListener('submit', async e => {
 
 btnLogout.addEventListener('click', async () => {
   await sendMsg({ type: 'LOGOUT' }).catch(() => {});
+  await refreshLanguage();
   showLoginView();
 });

@@ -1,0 +1,218 @@
+{
+  "appName": {
+    "message": "SEO YouTube, tags et titres IA | YTubViral"
+  },
+  "appDesc": {
+    "message": "Analysez le SEO dans YouTube Studio, trouvez des mots-clés et générez des titres, des descriptions et des tags avec l’IA."
+  },
+  "language": {
+    "message": "Langue"
+  },
+  "extDescription": {
+    "message": "Analysez le SEO des vidéos, repérez celles qui se démarquent et explorez les statistiques, les mots-clés et les titres IA dans YouTube."
+  },
+  "login": {
+    "message": "Se connecter"
+  },
+  "password": {
+    "message": "Mot de passe"
+  },
+  "logout": {
+    "message": "Se déconnecter"
+  },
+  "signup": {
+    "message": "Créer un compte gratuit"
+  },
+  "dashboard": {
+    "message": "Tableau de bord"
+  },
+  "seoAction": {
+    "message": "Voir le score SEO de ma vidéo"
+  },
+  "generate": {
+    "message": "Générer"
+  },
+  "analytics": {
+    "message": "Statistiques"
+  },
+  "subscribers": {
+    "message": "Abonnés"
+  },
+  "trends": {
+    "message": "Tendances"
+  },
+  "keywords": {
+    "message": "Mots-clés"
+  },
+  "channel": {
+    "message": "Statistiques de la chaîne"
+  },
+  "outliers": {
+    "message": "Vidéos qui se démarquent"
+  },
+  "aiTitles": {
+    "message": "Titres IA"
+  },
+  "videoSeo": {
+    "message": "SEO vidéo"
+  },
+  "tryPro": {
+    "message": "Essayer Pro gratuitement pendant 7 jours"
+  },
+  "optimize": {
+    "message": "Optimiser"
+  },
+  "extInstalled": {
+    "message": "Extension installée"
+  },
+  "authInvalid": {
+    "message": "Adresse e-mail, mot de passe ou code incorrect."
+  },
+  "generateNow": {
+    "message": "Générer maintenant"
+  },
+  "founderPrice": {
+    "message": "Tarif Fondateur"
+  },
+  "monthly": {
+    "message": "mois"
+  },
+  "welcome": {
+    "message": "Bienvenue"
+  },
+  "tagline": {
+    "message": "L’IA des créateurs YouTube"
+  },
+  "googleHelp": {
+    "message": "Inscrit via Google ? Ouvrez YTubViral pour connecter l’extension."
+  },
+  "totp": {
+    "message": "Code d’authentification"
+  },
+  "totpHint": {
+    "message": "Code à 6 chiffres (si requis)"
+  },
+  "dailyIdeas": {
+    "message": "Idées du jour"
+  },
+  "advancedMetrics": {
+    "message": "Statistiques vidéo avancées"
+  },
+  "quotaBlocked": {
+    "message": "Vous avez utilisé vos jours gratuits pour obtenir de nouveaux résultats. Les résultats enregistrés restent accessibles. Renouvellement le {date}."
+  },
+  "quotaLeft": {
+    "message": "Jours gratuits restants ce mois-ci pour de nouveaux résultats : {days}. Renouvellement le {date}."
+  },
+  "upgradePro": {
+    "message": "Passer à Pro"
+  },
+  "checkoutError": {
+    "message": "Stripe n’a pas pu s’ouvrir. Réessayez dans quelques minutes."
+  },
+  "inviteCreator": {
+    "message": "Inviter un créateur"
+  },
+  "inviteBonus": {
+    "message": "Ou invitez un créateur et gagnez 6 jours de plus"
+  },
+  "inviteTerms": {
+    "message": "Par invitation vérifiée, dans la limite de 30 jours supplémentaires par mois."
+  },
+  "reviewRequest": {
+    "message": "YTubViral vous est utile ? Un avis sur le Chrome Web Store nous aide beaucoup."
+  },
+  "leaveReview": {
+    "message": "Laisser un avis"
+  },
+  "dismiss": {
+    "message": "Fermer"
+  },
+  "ideasAccess": {
+    "message": "Connectez-la pour voir vos statistiques enregistrées →"
+  },
+  "dashboardLink": {
+    "message": "Ouvrir le tableau de bord →"
+  },
+  "signupLink": {
+    "message": "Pas de compte ? Inscrivez-vous gratuitement →"
+  },
+  "signIn": {
+    "message": "Se connecter"
+  },
+  "signingInProgress": {
+    "message": "Connexion en cours…"
+  },
+  "ourVideo": {
+    "message": "Les 5 facteurs du SEO YouTube, en vidéo"
+  },
+  "connectChannelLink": {
+    "message": "Connecter la chaîne →"
+  },
+  "viewPlansLink": {
+    "message": "Voir les offres →"
+  },
+  "openGenerator": {
+    "message": "Ouvrir le générateur →"
+  },
+  "createAccountLink": {
+    "message": "Créer un compte gratuit →"
+  },
+  "views": {
+    "message": "Vues"
+  },
+  "likes": {
+    "message": "J’aime"
+  },
+  "comments": {
+    "message": "Commentaires"
+  },
+  "loading": {
+    "message": "Chargement…"
+  },
+  "retry": {
+    "message": "Réessayer"
+  },
+  "newResults": {
+    "message": "Nouveaux résultats"
+  },
+  "yourChannel": {
+    "message": "Votre chaîne"
+  },
+  "allGood": {
+    "message": "Prêt"
+  },
+  "copy": {
+    "message": "Copier"
+  },
+  "copied": {
+    "message": "Copié"
+  },
+  "proFeature": {
+    "message": "Fonctionnalité Pro"
+  },
+  "video": {
+    "message": "Vidéo"
+  },
+  "search": {
+    "message": "Rechercher"
+  },
+  "score": {
+    "message": "Score SEO"
+  },
+  "notConfirmed": {
+    "message": "Le résultat n’a pas pu être confirmé."
+  },
+  "free": {
+    "message": "Gratuit"
+  },
+  "tags": {
+    "message": "Tags"
+  },
+  "engagement": {
+    "message": "Engagement"
+  },
+  "close": {
+    "message": "Fermer"
+  }
+}

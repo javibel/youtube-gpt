@@ -83,9 +83,9 @@ export async function mintNativeExtensionToken(original: NativeExtensionToken, k
   const prior = () => ({ userId: own.id, OR: [{ key }, { state: { not: 'complete' } }] });
   const lock = async (tx: Prisma.TransactionClient) => {
     check();
-    const rows = await tx.$queryRawUnsafe<Array<{ id: string; email: string; name: string | null; emailVerified: Date | null; password?: string }>>(
-      own.passwordHash === undefined ? 'SELECT id,email,name,"emailVerified" FROM users WHERE id=$1 FOR UPDATE'
-        : 'SELECT id,email,name,"emailVerified",password FROM users WHERE id=$1 FOR UPDATE', own.id);
+    const rows = await tx.$queryRawUnsafe<Array<{ id: string; email: string; name: string | null; lang: string; emailVerified: Date | null; password?: string }>>(
+      own.passwordHash === undefined ? 'SELECT id,email,name,"emailVerified",lang FROM users WHERE id=$1 FOR UPDATE'
+        : 'SELECT id,email,name,"emailVerified",password,lang FROM users WHERE id=$1 FOR UPDATE', own.id);
     check();
     if (rows.length !== 1 || rows[0].id !== own.id || rows[0].email !== own.email
       || !(rows[0].emailVerified instanceof Date) || !Number.isFinite(rows[0].emailVerified.getTime())
@@ -116,11 +116,11 @@ export async function mintNativeExtensionToken(original: NativeExtensionToken, k
       || !(created.expiresAt instanceof Date) || created.expiresAt.getTime() !== expiresAt.getTime()) throw Error('Extension token write unconfirmed');
     const marked = await tx.extensionTokenIssuance.updateMany({ where: { ...captured, state: 'pending' }, data: { state: 'complete' } });
     if (marked.count !== 1) throw Error('Extension token completion unconfirmed');
-    return { name: user.name, token };
+    return { name: user.name, lang: user.lang, token };
   }, { maxWait: 10_000, timeout: 15_000 });
   check();
   const subscription = await prisma.subscription.findUnique({ where: { userId: own.id },
     select: { status: true, stripeCustomerId: true, currentPeriodEnd: true } });
   check();
-  return { key, userId: own.id, token: result.token, name: result.name, email: own.email, isPro: hasPaidAccess(subscription) };
+  return { key, userId: own.id, token: result.token, name: result.name, ...(result.lang ? { lang: result.lang } : {}), email: own.email, isPro: hasPaidAccess(subscription) };
 }

@@ -1,5 +1,7 @@
 'use strict';
 
+if (typeof importScripts === 'function') importScripts('localization.js');
+
 const API_BASE = 'https://ytubviral.com';
 const FETCH_TIMEOUT_MS = 15000;
 const REVIEW_PROMPT_ENABLED = true;
@@ -64,10 +66,25 @@ async function getToken() {
   });
 }
 
-async function getLang() {
+const uiLocale = value => typeof extensionLocale === 'undefined'
+  ? (['en', 'es', 'pt', 'hi', 'id', 'fr', 'de'].includes(value) ? value : undefined)
+  : extensionLocale.normalize(value);
+const browserLocale = () => typeof extensionLocale === 'undefined'
+  ? uiLocale(chrome.i18n?.getUILanguage?.()?.split(/[-_]/)[0]) || 'en'
+  : extensionLocale.browser();
+
+async function getUiLocale() {
   return new Promise(resolve => {
-    chrome.storage.local.get('ytv_lang', data => resolve(data.ytv_lang || 'es'));
+    chrome.storage.local.get('ytv_lang', preference => {
+      const chosen = uiLocale(preference.ytv_lang);
+      if (chosen) { resolve(chosen); return; }
+      chrome.storage.local.get('ytv_user', data => resolve(uiLocale(data.ytv_user?.lang) ?? browserLocale()));
+    });
   });
+}
+
+async function getLang() {
+  return await getUiLocale() === 'es' ? 'es' : 'en';
 }
 
 // Translates the two connection-level errors apiFetch can throw into the same bilingual
@@ -135,7 +152,7 @@ async function passwordLogin(msg) {
       || data.email !== email || typeof data.token !== 'string' || !/^[a-f0-9]{64}$/.test(data.token)
       || typeof data.isPro !== 'boolean' || !(data.name === null || typeof data.name === 'string')) throw Error(uncertain);
     check();
-    const user = { name: data.name, email, isPro: data.isPro };
+    const user = { name: data.name, email, isPro: data.isPro, ...(uiLocale(data.lang) ? { lang: uiLocale(data.lang) } : {}) };
     // The already-dispatched native storage producer keeps its own ACK even if
     // the popup wait retires; it never starts a second store or HTTP attempt.
     await chrome.storage.local.set({ ytv_token: data.token, ytv_user: user });
@@ -220,7 +237,8 @@ async function getExtensionIdentity() {
       await chrome.storage.local.set({ [IDENTITY_WRITE_PENDING]: { key } });
       check();
       if (denied) { await chrome.storage.local.remove(['ytv_token', 'ytv_user']); await close(); return null; }
-      const user = Object.freeze({ id: data.userId, name: data.name, email: data.email, isPro: data.isPro });
+      const user = Object.freeze({ id: data.userId, name: data.name, email: data.email, isPro: data.isPro,
+        ...(uiLocale(data.lang) ? { lang: uiLocale(data.lang) } : {}) });
       await chrome.storage.local.set({ ytv_user: user });
       await close(); check();
       if (data.expiresAt <= Date.now()) throw Error('No se pudo confirmar la cuenta.');
@@ -379,7 +397,7 @@ async function openQuotaCheckout(msg, sender) {
 }
 
 async function getFounderOffer(msg, sender) {
-  if (!dailyIdeasCaller(sender) || !['es', 'en'].includes(msg.lang)) return { active: false };
+  if (!dailyIdeasCaller(sender) || uiLocale(msg.lang) !== msg.lang || !msg.lang) return { active: false };
   try {
     const { res, data } = await apiFetch(API_BASE + '/api/founder-offer?lang=' + msg.lang + '&creator_referrals=1', {
       maxResponseBytes: 2048, credentials: 'omit', cache: 'no-store',
@@ -1124,6 +1142,7 @@ chrome.runtime.onInstalled?.addListener(({ reason }) => {
   const url = new URL(API_BASE + '/extension');
   url.searchParams.set('utm_source', 'cws_install');
   url.searchParams.set('install_ref', crypto.randomUUID());
+  url.searchParams.set('lang', browserLocale());
   void chrome.tabs.create({ url: url.href }).catch(() => {});
 });
 
@@ -1177,7 +1196,6 @@ async function handleMessage(msg,sender) {
   if (msg.type === 'GET_USER') return getUserForView(msg, sender);
   if (msg.type === 'STORE_TOKEN' || msg.type === 'LOGOUT') return mutateExtensionToken(msg);
   if (msg.type === 'LOGIN') return passwordLogin(msg);
-  const lang = await getLang();
 
   switch (msg.type) {
 
@@ -1187,12 +1205,16 @@ async function handleMessage(msg,sender) {
     }
 
     case 'SET_LANG': {
-      await chrome.storage.local.set({ ytv_lang: msg.lang });
+      const locale = uiLocale(msg.lang);
+      if (!locale) return { ok: false };
+      await chrome.storage.local.set({ ytv_lang: locale });
       return { ok: true };
     }
 
     case 'GET_LANG': {
-      return { lang };
+      const locale = await getUiLocale();
+      const catalogs = typeof extensionLocale === 'undefined' ? { locale } : await extensionLocale.catalogs(locale);
+      return { lang: locale === 'es' ? 'es' : 'en', ...catalogs };
     }
 
     // Reading a stored batch does not authorize badge/seen activity.

@@ -1,0 +1,218 @@
+{
+  "appName": {
+    "message": "YouTube SEO, टैग और AI शीर्षक | YTubViral"
+  },
+  "appDesc": {
+    "message": "YouTube Studio में वीडियो का SEO देखें, कीवर्ड खोजें और AI से शीर्षक, विवरण और टैग बनाएँ।"
+  },
+  "language": {
+    "message": "भाषा"
+  },
+  "extDescription": {
+    "message": "YouTube में ही वीडियो का SEO देखें, बेहतरीन प्रदर्शन वाले वीडियो खोजें और चैनल के आँकड़े, कीवर्ड और AI शीर्षक पाएँ।"
+  },
+  "login": {
+    "message": "लॉग इन करें"
+  },
+  "password": {
+    "message": "पासवर्ड"
+  },
+  "logout": {
+    "message": "लॉग आउट करें"
+  },
+  "signup": {
+    "message": "मुफ़्त खाता बनाएँ"
+  },
+  "dashboard": {
+    "message": "डैशबोर्ड"
+  },
+  "seoAction": {
+    "message": "मेरा SEO स्कोर देखें"
+  },
+  "generate": {
+    "message": "बनाएँ"
+  },
+  "analytics": {
+    "message": "Analytics"
+  },
+  "subscribers": {
+    "message": "Subscribers"
+  },
+  "trends": {
+    "message": "ट्रेंड"
+  },
+  "keywords": {
+    "message": "कीवर्ड"
+  },
+  "channel": {
+    "message": "चैनल के आँकड़े"
+  },
+  "outliers": {
+    "message": "बेहतरीन प्रदर्शन वाले वीडियो"
+  },
+  "aiTitles": {
+    "message": "AI शीर्षक"
+  },
+  "videoSeo": {
+    "message": "वीडियो SEO"
+  },
+  "tryPro": {
+    "message": "Pro को 7 दिन मुफ़्त आज़माएँ"
+  },
+  "optimize": {
+    "message": "ऑप्टिमाइज़ करें"
+  },
+  "extInstalled": {
+    "message": "एक्सटेंशन इंस्टॉल हो गया"
+  },
+  "authInvalid": {
+    "message": "ईमेल, पासवर्ड या कोड गलत है।"
+  },
+  "generateNow": {
+    "message": "अभी बनाएँ"
+  },
+  "founderPrice": {
+    "message": "फ़ाउंडर कीमत"
+  },
+  "monthly": {
+    "message": "माह"
+  },
+  "welcome": {
+    "message": "स्वागत है"
+  },
+  "tagline": {
+    "message": "YouTube क्रिएटर्स के लिए AI"
+  },
+  "googleHelp": {
+    "message": "Google से खाता बनाया है? एक्सटेंशन कनेक्ट करने के लिए YTubViral खोलें।"
+  },
+  "totp": {
+    "message": "प्रमाणीकरण कोड"
+  },
+  "totpHint": {
+    "message": "छह अंकों का कोड (अगर आपके खाते को इसकी ज़रूरत है)"
+  },
+  "dailyIdeas": {
+    "message": "रोज़ के आइडिया"
+  },
+  "advancedMetrics": {
+    "message": "वीडियो के उन्नत आँकड़े"
+  },
+  "quotaBlocked": {
+    "message": "नए नतीजों के लिए मुफ़्त दिन खत्म हो गए हैं। सहेजे गए नतीजे देख सकते हैं। कोटा {date} को रीसेट होगा।"
+  },
+  "quotaLeft": {
+    "message": "इस महीने नए नतीजों के लिए {days} मुफ़्त दिन बचे हैं। कोटा {date} को रीसेट होगा।"
+  },
+  "upgradePro": {
+    "message": "Pro में अपग्रेड करें"
+  },
+  "checkoutError": {
+    "message": "Stripe नहीं खुल सका। कुछ मिनट बाद फिर कोशिश करें।"
+  },
+  "inviteCreator": {
+    "message": "किसी क्रिएटर को आमंत्रित करें"
+  },
+  "inviteBonus": {
+    "message": "या किसी क्रिएटर को आमंत्रित करें और 6 दिन और पाएँ"
+  },
+  "inviteTerms": {
+    "message": "हर सत्यापित आमंत्रण पर, महीने में कुल 30 अतिरिक्त दिनों तक।"
+  },
+  "reviewRequest": {
+    "message": "क्या YTubViral आपके काम आ रहा है? Chrome Web Store पर आपकी समीक्षा से हमें मदद मिलती है।"
+  },
+  "leaveReview": {
+    "message": "समीक्षा लिखें"
+  },
+  "dismiss": {
+    "message": "बंद करें"
+  },
+  "ideasAccess": {
+    "message": "सहेजे गए आँकड़े देखने के लिए चैनल कनेक्ट करें →"
+  },
+  "dashboardLink": {
+    "message": "डैशबोर्ड खोलें →"
+  },
+  "signupLink": {
+    "message": "खाता नहीं है? मुफ़्त खाता बनाएँ →"
+  },
+  "signIn": {
+    "message": "लॉग इन करें"
+  },
+  "signingInProgress": {
+    "message": "लॉग इन हो रहा है…"
+  },
+  "ourVideo": {
+    "message": "YouTube SEO के 5 कारक, वीडियो में"
+  },
+  "connectChannelLink": {
+    "message": "चैनल कनेक्ट करें →"
+  },
+  "viewPlansLink": {
+    "message": "प्लान देखें →"
+  },
+  "openGenerator": {
+    "message": "जनरेटर खोलें →"
+  },
+  "createAccountLink": {
+    "message": "मुफ़्त खाता बनाएँ →"
+  },
+  "views": {
+    "message": "व्यू"
+  },
+  "likes": {
+    "message": "लाइक"
+  },
+  "comments": {
+    "message": "कमेंट"
+  },
+  "loading": {
+    "message": "लोड हो रहा है…"
+  },
+  "retry": {
+    "message": "फिर कोशिश करें"
+  },
+  "newResults": {
+    "message": "नए नतीजे"
+  },
+  "yourChannel": {
+    "message": "आपका चैनल"
+  },
+  "allGood": {
+    "message": "तैयार है"
+  },
+  "copy": {
+    "message": "कॉपी करें"
+  },
+  "copied": {
+    "message": "कॉपी हो गया"
+  },
+  "proFeature": {
+    "message": "Pro फ़ीचर"
+  },
+  "video": {
+    "message": "वीडियो"
+  },
+  "search": {
+    "message": "खोजें"
+  },
+  "score": {
+    "message": "SEO स्कोर"
+  },
+  "notConfirmed": {
+    "message": "नतीजे की पुष्टि नहीं हो सकी।"
+  },
+  "free": {
+    "message": "मुफ़्त"
+  },
+  "tags": {
+    "message": "टैग"
+  },
+  "engagement": {
+    "message": "एंगेजमेंट"
+  },
+  "close": {
+    "message": "बंद करें"
+  }
+}

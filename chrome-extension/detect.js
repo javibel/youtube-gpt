@@ -27,7 +27,8 @@ document.documentElement.setAttribute('data-ytv-ext', '1');
           || data.email !== data.email.trim().toLowerCase() || typeof data.isPro !== 'boolean'
           || data.name !== null && typeof data.name !== 'string') return;
         const stored = await chrome.runtime.sendMessage({ type: 'STORE_TOKEN', token: data.token,
-          user: { name: data.name, email: data.email, isPro: data.isPro } });
+          user: { name: data.name, email: data.email, isPro: data.isPro,
+            ...(['en', 'es', 'pt', 'hi', 'id', 'fr', 'de'].includes(data.lang) ? { lang: data.lang } : {}) } });
         if (stored?.ok === true) removeOwn();
       })();
       await Promise.race([work, ended]);
