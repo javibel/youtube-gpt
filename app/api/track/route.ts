@@ -1,3 +1,4 @@
+import { LANG_COOKIE, requestLanguage } from '@/lib/language';
 import { NextRequest, NextResponse } from 'next/server';
 import crypto from 'crypto';
 import { prisma } from '@/lib/prisma';
@@ -109,6 +110,7 @@ export async function POST(req: NextRequest) {
 
     const userAgent = req.headers.get('user-agent') || undefined;
     const country = req.headers.get('x-vercel-ip-country') || undefined;
+    const lang = requestLanguage(req.headers, req.cookies.get(LANG_COOKIE)?.value);
 
     // 13/07: asociar la vista al usuario logueado (si lo hay) para poder
     // reconstruir journeys de retención. Nunca bloquea el tracking anónimo.
@@ -161,7 +163,7 @@ export async function POST(req: NextRequest) {
           sessionId,
           internal,
           ...(install ? { id: `funnel:cws_install:${install.ref}` } : {}),
-          ...(context ? { funnelContext: context } : {}),
+          ...(context ? { funnelContext: { ...context, lang } } : {}),
         },
       });
     } catch {

@@ -13,6 +13,7 @@ test('only a new install opens the tagged extension welcome tab', async () => {
   vm.runInNewContext(readFileSync('chrome-extension/background.js', 'utf8'), {
     URL, crypto: { randomUUID },
     chrome: {
+      i18n: { getUILanguage: () => 'pt-BR' },
       runtime: { onInstalled: { addListener: fn => { onInstall = fn; } }, onMessage: { addListener() {} } },
       storage: { onChanged: { addListener() {} } },
       tabs: { async create({ url }) { tabs.push(new URL(url)); } },
@@ -24,6 +25,7 @@ test('only a new install opens the tagged extension welcome tab', async () => {
   assert.equal(tabs.length, 1);
   assert.equal(tabs[0].origin + tabs[0].pathname, 'https://ytubviral.com/extension');
   assert.equal(tabs[0].searchParams.get('utm_source'), 'cws_install');
+  assert.equal(tabs[0].searchParams.get('lang'), 'pt');
   assert.match(tabs[0].searchParams.get('install_ref'), /^[a-f0-9-]{36}$/);
 });
 
@@ -45,7 +47,7 @@ test('the tracking route writes a deduplicated install, upgrade and invite event
     },
   });
   const post = (body, bearer) => route.POST(new NextRequest('https://synthetic.invalid/api/track', {
-    method: 'POST', headers: { host: 'synthetic.invalid', ...(bearer ? { authorization: 'Bearer fixture' } : {}) },
+    method: 'POST', headers: { host: 'synthetic.invalid', cookie: 'ytubviral_lang=pt', ...(bearer ? { authorization: 'Bearer fixture' } : {}) },
     body: JSON.stringify(body),
   }));
   const ref = randomUUID();
@@ -53,6 +55,7 @@ test('the tracking route writes a deduplicated install, upgrade and invite event
   await post({ path: '/extension', funnel: { source: 'cws_install', ref } });
   assert.equal(pages.size, 1);
   assert.equal(pages.get('funnel:cws_install:' + ref).funnelContext.ref, ref);
+  assert.equal(pages.get('funnel:cws_install:' + ref).funnelContext.lang, 'pt');
   for (const event of ['upgrade_clicked', 'invite_clicked']) {
     await post({ event, source: 'extension', feature: 'daily-ideas' }, true);
   }
