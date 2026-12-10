@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import PublicNav from '@/components/PublicNav';
 import { NICHES } from '@/lib/niches-data';
-import { getServerLang } from '@/lib/server-lang';
+import { getLegacyServerLang } from '@/lib/server-lang';
 
 export const metadata: Metadata = {
   title: 'Ideas de títulos virales para YouTube por nicho | YTubViral',
@@ -28,8 +28,8 @@ const itemListLd = {
   })),
 };
 
-export default function TitleIdeasHubPage() {
-  const lang = getServerLang();
+export default async function TitleIdeasHubPage() {
+  const lang = await getLegacyServerLang();
   const t = (es: string, en: string) => (lang === 'en' ? en : es);
 
   return (

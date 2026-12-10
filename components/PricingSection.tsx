@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import type { Lang } from '@/lib/server-lang';
+type Lang = 'es' | 'en';
 import { StarIcon } from '@/components/icons';
 import PriceTag from '@/components/PriceTag';
 import type { CSSProperties } from 'react';

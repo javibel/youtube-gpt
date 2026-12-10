@@ -1,5 +1,6 @@
 'use client';
 
+import { useLocale } from '@/components/LangProvider';
 import { useState, useEffect, useRef, Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { useSession } from 'next-auth/react';
@@ -16,7 +17,7 @@ function VerifyEmailContent() {
   const [code, setCode] = useState(['', '', '', '', '', '']);
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
-  const [lang, setLang] = useState<'es'|'en'>('es');
+  const lang = useLocale();
   const [, repaint] = useState(0);
   const [display, setDisplay] = useState<{ frame: object; kind: 'verify' | 'resend'; waiting: boolean; outcome?: EmailOutcome } | undefined>(undefined);
   const inputRefs = useRef<(HTMLInputElement | null)[]>([]);
@@ -35,9 +36,8 @@ function VerifyEmailContent() {
   useEffect(() => {
     if (command.current && command.current.frame !== rendered) { observer.current?.retire(); retireEmailProgress(command.current.attempt); if (navigationTimer.current !== undefined) clearTimeout(navigationTimer.current); }
   }, [rendered]);
-  useEffect(() => { const stored = localStorage.getItem('ytubviral_lang'); if (stored === 'es' || stored === 'en') setLang(stored); }, []);
   useEffect(() => { if (emailFromUrl) { setEmail(emailFromUrl); inputRefs.current[0]?.focus(); } }, [emailFromUrl]);
-  const t = (es: string, en: string) => lang === 'en' ? en : es;
+  const t = (es: string, en: string) => lang === 'es' ? es : en;
   const current = display?.frame === rendered ? display : undefined;
   const verifying = !!current?.waiting && current.kind === 'verify';
   const resending = !!current?.waiting && current.kind === 'resend';

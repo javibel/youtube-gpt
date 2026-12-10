@@ -39,7 +39,7 @@ test('the 30-day same-site invitation reaches the verified Google callback', asy
   const login = middleware(new NextRequest('https://synthetic.invalid/dashboard?invite=1'));
   assert.equal(login.headers.get('location'), 'https://synthetic.invalid/login?invite=1');
   const cookieJar = new NextRequest('https://synthetic.invalid/api/auth/callback/google', {
-    headers: { cookie: invitation.headers.get('set-cookie').split(';')[0] + '; ytv_aff=dormant' },
+    headers: { cookie: `ytv_ref=${invitation.cookies.get('ytv_ref').value}; ytubviral_lang=hi; ytv_aff=dormant` },
   }).cookies;
   let created, committed = false;
   const tx = {
@@ -53,7 +53,7 @@ test('the 30-day same-site invitation reaches the verified Google callback', asy
     'next-auth/jwt': {}, 'next-auth/providers/credentials': options => options,
     'next-auth/providers/google': options => options,
     './auth.config': { authConfig: {} }, bcryptjs: {},
-    'next/headers': { cookies: async () => cookieJar },
+    'next/headers': { cookies: async () => cookieJar, headers: async () => new Headers({ 'Accept-Language': 'es-AR' }) },
     '@/lib/prisma': { prisma: {
       user: { async findUnique() { return null; } },
       async $transaction(callback) { const result = await callback(tx); committed = true; return result; },
@@ -70,6 +70,7 @@ test('the 30-day same-site invitation reaches the verified Google callback', asy
   assert.equal(await auth.handlers.signIn({ user: identity, account, profile: { email_verified: true } }), true);
   assert.equal(committed, true);
   assert.equal(identity.id, 'guest');
+  assert.equal(created.lang, 'hi');
   assert.equal(created.referredBy, code);
   assert.equal(created.referredByCode, undefined);
 });

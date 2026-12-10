@@ -7,6 +7,7 @@ import { authConfig } from "./auth.config";
 import { prisma } from "@/lib/prisma";
 import bcrypt from "bcryptjs";
 import { cookies } from "next/headers";
+import { getServerLang } from "@/lib/server-lang";
 import { ADMIN_EMAIL } from "@/lib/admin-email";
 import { consumeAdminTotp } from "@/lib/admin-totp-consumption";
 import { rateLimitDb } from "@/lib/rate-limit-db";
@@ -129,10 +130,12 @@ const nativeAuthOptions: NextAuthConfig = {
               } catch {}
             }
           } catch {}
+          const lang = await getServerLang();
           user.id = await prisma.$transaction(async tx => {
             await tx.user.createMany({
               data: {
                 email: normalizedEmail,
+                lang,
                 name: user.name || null,
                 referredBy,
                 referredByCode,

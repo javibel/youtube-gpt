@@ -1,9 +1,9 @@
 import Link from 'next/link';
 import LangToggle from '@/components/LangToggle';
-import { getServerLang } from '@/lib/server-lang';
+import { getLegacyServerLang } from '@/lib/server-lang';
 
 export default async function FeaturesLayout({ children }: { children: React.ReactNode }) {
-  const lang = getServerLang();
+  const lang = await getLegacyServerLang();
 
   return (
     <>

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse, after } from 'next/server';
 import { consumeEmailVerification } from '@/lib/email-verification-server';
 import { sendDomainEmailOriginal } from '@/lib/send-email';
+import { asLang } from '@/lib/language';
 import { rateLimitRequest } from '@/lib/rate-limit-db';
 
 export async function POST(request: NextRequest) {
@@ -29,27 +30,29 @@ export async function POST(request: NextRequest) {
   try {
     after(() => noticeOriginal ??= (async () => {
       const firstName = (result.name?.split(' ')[0] || '').replace(/[&<>"']/g, character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[character]!));
+      const lang = asLang(result.lang);
+      const es = lang === 'es';
       const notice = await sendDomainEmailOriginal({
         to: result.email,
-        subject: firstName ? `${firstName}, check your video's SEO score` : 'Check your video\'s SEO score',
+        subject: es ? 'Analiza el SEO de tu vídeo' : 'Check your video\'s SEO score',
         html: `
           <div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;max-width:520px;margin:0 auto;padding:32px 0;">
             <img src="https://ytubviral.com/logo.png" alt="YTubViral" width="120" style="margin-bottom:24px;" />
-            <h1 style="font-size:22px;color:#fff;margin:0 0 12px;">Welcome${firstName ? `, ${firstName}` : ''}!</h1>
+            <h1 style="font-size:22px;color:#fff;margin:0 0 12px;">${es ? 'Te damos la bienvenida' : 'Welcome'}${firstName ? `, ${firstName}` : ''}!</h1>
             <p style="font-size:15px;color:#a1a1aa;line-height:1.6;margin:0 0 24px;">
-              Your account is ready. Start by checking how well your latest video is optimized — paste any YouTube URL and get a score from 0 to 100 with specific fixes.
+              ${es ? 'Tu cuenta está lista. Pega la URL de un vídeo de YouTube para recibir una puntuación SEO de 0 a 100 y sugerencias concretas.' : 'Your account is ready. Start by checking how well your latest video is optimized — paste any YouTube URL and get a score from 0 to 100 with specific fixes.'}
             </p>
-            <a href="https://ytubviral.com/seo-score" style="display:inline-block;background:#e84d5b;color:#fff;font-weight:600;font-size:14px;padding:12px 28px;border-radius:8px;text-decoration:none;">
-              Check your SEO Score →
+            <a href="https://ytubviral.com/seo-score?lang=${lang}" style="display:inline-block;background:#e84d5b;color:#fff;font-weight:600;font-size:14px;padding:12px 28px;border-radius:8px;text-decoration:none;">
+              ${es ? 'Analiza el SEO de tu vídeo' : 'Check your SEO Score'} →
             </a>
             <p style="font-size:13px;color:#71717a;margin-top:32px;line-height:1.5;">
-              You also get <strong style="color:#fff;">10 free AI generations</strong> per month:<br/>
-              · <a href="https://ytubviral.com/generate?template=title" style="color:#e84d5b;text-decoration:none;">AI Title Generator</a> — titles optimized for clicks<br/>
-              · <a href="https://ytubviral.com/research" style="color:#e84d5b;text-decoration:none;">Keyword Research</a> — find what people search<br/>
-              · <a href="https://ytubviral.com/generate?template=description" style="color:#e84d5b;text-decoration:none;">Description Generator</a> — SEO-optimized descriptions
+              ${es ? 'También tienes 10 generaciones gratis con IA al mes.' : 'You also get 10 free AI generations per month.'}<br/>
+              · <a href="https://ytubviral.com/generate?template=title" style="color:#e84d5b;text-decoration:none;">${es ? 'Generador de títulos con IA' : 'AI Title Generator'}</a><br/>
+              · <a href="https://ytubviral.com/research" style="color:#e84d5b;text-decoration:none;">${es ? 'Búsqueda de palabras clave' : 'Keyword Research'}</a><br/>
+              · <a href="https://ytubviral.com/generate?template=description" style="color:#e84d5b;text-decoration:none;">${es ? 'Generador de descripciones' : 'Description Generator'}</a>
             </p>
             <hr style="border:none;border-top:1px solid #27272a;margin:32px 0 16px;" />
-            <p style="font-size:12px;color:#52525b;">YTubViral · AI-powered YouTube growth toolkit</p>
+            <p style="font-size:12px;color:#52525b;">YTubViral</p>
           </div>
         `,
       });

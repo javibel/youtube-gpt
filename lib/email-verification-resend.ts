@@ -5,6 +5,7 @@ import { AFFILIATES_DORMANT } from '@/lib/features';
 import { creatorReferralCode } from '@/lib/creator-referral-code';
 import { randomInt, randomUUID } from 'node:crypto';
 import { prisma } from '@/lib/prisma';
+import { legacyLang } from '@/lib/language';
 import { verificationEmail } from '@/lib/emails';
 import { sendDomainEmailOriginal } from '@/lib/send-email';
 
@@ -18,16 +19,16 @@ type Receipt = {
 };
 type NoticeOutcome = 'provider-accepted' | 'not-configured' | 'not-issued' | 'unconfirmed';
 type Original = {
-  record: Receipt | null; lang: 'es' | 'en'; dispatch?: Promise<NoticeOutcome>;
+  record: Receipt | null; dispatch?: Promise<NoticeOutcome>;
 };
 const originals = new WeakMap<VerificationNotice, Original>();
 
 /** A pending durable marker only excludes another resend. It never restores the
  * original notice capability, even after expiry, process loss or account changes.
  */
-export async function prepareVerificationResend(email: string, lang: 'es' | 'en'): Promise<ResendPreparation> {
+export async function prepareVerificationResend(email: string): Promise<ResendPreparation> {
   if (typeof email !== 'string' || email !== email.trim().toLowerCase() || email.length > 254
-    || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || (lang !== 'es' && lang !== 'en')) {
+    || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     return { status: 'unconfirmed' };
   }
   try {
@@ -66,7 +67,7 @@ export async function prepareVerificationResend(email: string, lang: 'es' | 'en'
       && typeof row.userId === 'string' && row.userId.length > 0 && row.email === email
       && row.token === code && (row.name === null || typeof row.name === 'string')) {
       const notice: VerificationNotice = Object.freeze({ kind: 'email-resend-original' });
-      originals.set(notice, { record: { ...row }, lang });
+      originals.set(notice, { record: { ...row } });
       return { status: 'prepared', notice };
     }
     if ((row.outcome === 'not-required' || row.outcome === 'busy')
@@ -92,28 +93,30 @@ export function dispatchVerificationResend(notice: VerificationNotice): Promise<
     try {
       // A dependent negative eligibility check cannot adopt a notice: the same
       // live original remains necessary even when a DB row matches.
-      const rows = await prisma.$queryRawUnsafe<{ eligible: boolean }[]>(
-        `SELECT EXISTS (
-           SELECT 1 FROM email_verification_resend_admissions AS a
+      const rows = await prisma.$queryRawUnsafe<{ eligible: boolean; lang: string | null }[]>(
+        `WITH eligible_account AS (
+           SELECT u.lang FROM email_verification_resend_admissions AS a
            JOIN users AS u ON u.id = a."userId" AND u.email = a.email
            JOIN email_verification_tokens AS t ON t.email = a.email
            WHERE a.email = $1 AND a."noticeId" = $2 AND a."userId" = $3
              AND t.id = $4 AND t.token = $5 AND u."emailVerified" IS NULL
              AND t.expires > timezone('UTC', clock_timestamp())
-         ) AS eligible`, email, noticeId, userId, tokenId, token,
+          ) SELECT EXISTS (SELECT 1 FROM eligible_account) AS eligible,
+           (SELECT lang FROM eligible_account) AS lang`, email, noticeId, userId, tokenId, token,
       );
       if (!Array.isArray(rows) || rows.length !== 1 || typeof rows[0]?.eligible !== 'boolean') return 'unconfirmed';
       if (!rows[0].eligible) outcome = 'not-issued';
       else {
+        const lang = legacyLang(rows[0].lang);
         const name = (record.name ?? email!).replace(/[&<>"']/g, character => ({
           '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
         }[character]!));
-        const html = verificationEmail(name, token!, original.lang)
+        const html = verificationEmail(name, token!, lang)
           .replace('The code expires in 15 minutes.', 'The code expires 15 minutes after it was requested.')
           .replace('El código expira en 15 minutos.', 'El código expira 15 minutos después de solicitarlo.');
         outcome = await sendDomainEmailOriginal({
           to: email!,
-          subject: original.lang === 'en' ? `${token} — Verify your email - YTubViral`
+          subject: lang === 'en' ? `${token} — Verify your email - YTubViral`
             : `${token} — Verifica tu email - YTubViral`,
           html,
         });
@@ -186,7 +189,7 @@ export async function createSignupAndNotice(input: SignupInput, permit: SignupTu
     if (row.outcome === 'created' && row.noticeId === noticeId && row.tokenId === tokenId
       && row.userId === userId && row.email === input.email && row.name === input.name && row.token === code) {
       const notice: VerificationNotice = Object.freeze({ kind: 'email-resend-original' });
-      originals.set(notice, { record: { ...row }, lang: input.lang });
+      originals.set(notice, { record: { ...row } });
       return { status: 'created', notice };
     }
     if ((row.outcome === 'exists' || row.outcome === 'blocked')

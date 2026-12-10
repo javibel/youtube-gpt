@@ -9,7 +9,7 @@ import {
 import type { Lang, BlockType } from '@/lib/blog-data';
 import ArticleBlock from '@/components/ArticleBlock';
 import GuideCard from '@/components/GuideCard';
-import { getServerLang } from '@/lib/server-lang';
+import { getLegacyServerLang } from '@/lib/server-lang';
 
 export async function generateStaticParams() {
   return getAllGuideSlugs().map((slug) => ({ slug }));
@@ -46,7 +46,7 @@ export default async function LearningHubGuidePage({ params }: { params: Promise
   const guide = getGuide(slug);
   if (!guide) notFound();
 
-  const lang = getServerLang();
+  const lang = await getLegacyServerLang();
 
   const body = GUIDE_BODIES[slug]?.[lang] ?? null;
   const related = getRelatedGuides(slug, 3);

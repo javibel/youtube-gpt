@@ -1,4 +1,6 @@
 'use client';
+
+import { isLang, type Lang } from '@/lib/language';
 export type SignupChallenge = Readonly<{ kind: 'signup-challenge' }>;
 type WidgetApi = {
   ready: (fn: () => void) => void;
@@ -7,7 +9,7 @@ type WidgetApi = {
 };
 declare global { interface Window { turnstile?: WidgetApi } }
 type State = Readonly<{ status: 'loading' | 'ready' | 'expired' | 'unavailable'; challenge?: SignupChallenge }>;
-const challenges = new WeakMap<SignupChallenge, { token: string | null; lang: 'es' | 'en'; expires: number; live: () => boolean; consumed: () => void }>();
+const challenges = new WeakMap<SignupChallenge, { token: string | null; lang: Lang; expires: number; live: () => boolean; consumed: () => void }>();
 let loading: Promise<WidgetApi> | undefined;
 function api() { const value = window.turnstile; return value && typeof value.ready === 'function' && typeof value.render === 'function' && typeof value.remove === 'function' ? value : undefined; }
 function loadApi() {
@@ -27,7 +29,7 @@ function loadApi() {
  * Server Siteverify remains mandatory. Expiry/cleanup can only invalidate it.
  * https://developers.cloudflare.com/turnstile/get-started/client-side-rendering/
  */
-export function attachSignupChallenge(container: HTMLElement, sitekey: string, lang: 'es' | 'en', onState: (state: State) => void) {
+export function attachSignupChallenge(container: HTMLElement, sitekey: string, lang: Lang, onState: (state: State) => void) {
   let live = true, spent = false, widget: WidgetApi | undefined, id: string | undefined, current: SignupChallenge | undefined;
   let expiry: ReturnType<typeof setTimeout> | undefined;
   const invalidate = () => { if (current) { const own = challenges.get(current); if (own) own.token = null; } current = undefined; if (expiry !== undefined) clearTimeout(expiry); };
@@ -36,7 +38,7 @@ export function attachSignupChallenge(container: HTMLElement, sitekey: string, l
   const unavailable = () => { invalidate(); emit({ status: 'unavailable' }); };
   const timer = setTimeout(() => { unavailable(); live = false; }, 15000);
   emit({ status: 'loading' });
-  if (!sitekey || (lang !== 'es' && lang !== 'en')) { clearTimeout(timer); unavailable(); live = false; }
+  if (!sitekey || !isLang(lang)) { clearTimeout(timer); unavailable(); live = false; }
   else void loadApi().then(loaded => {
     if (!live || !container.isConnected) return;
     widget = loaded;
@@ -66,7 +68,7 @@ export function attachSignupChallenge(container: HTMLElement, sitekey: string, l
     if (widget && ownId !== undefined) { try { widget.remove(ownId); } catch { /* No reset(undefined), foreign widget or account recovery. */ } }
   } };
 }
-export function consumeSignupChallenge(challenge: SignupChallenge, lang: 'es' | 'en') {
+export function consumeSignupChallenge(challenge: SignupChallenge, lang: Lang) {
   const own = challenges.get(challenge);
   if (!own || own.lang !== lang || !own.token || !own.live() || Date.now() >= own.expires) return;
   const token = own.token; own.token = null; own.consumed(); return token;

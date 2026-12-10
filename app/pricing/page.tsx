@@ -8,7 +8,7 @@ import { founderSeatsLeft } from '@/lib/founder-offer';
 import PricingSection from '@/components/PricingSection';
 import PricingComparisonTable from '@/components/PricingComparisonTable';
 import PricingFAQ from '@/components/PricingFAQ';
-import { getServerLang } from '@/lib/server-lang';
+import { getLegacyServerLang } from '@/lib/server-lang';
 import { LockIcon, UndoIcon, CancelIcon, ShieldCheckIcon } from '@/components/icons';
 
 export const metadata: Metadata = {
@@ -28,7 +28,7 @@ export const metadata: Metadata = {
 export default async function PricingPage({ searchParams }: { searchParams: Promise<{ checkout?: string; lang?: string }> }) {
   const [query, session] = await Promise.all([searchParams, auth()]);
   const checkout = parseCheckoutPlan(query.checkout);
-  const lang = query.lang === 'es' || query.lang === 'en' ? query.lang : getServerLang();
+  const lang = query.lang === 'es' || query.lang === 'en' ? query.lang : await getLegacyServerLang();
   const user = session?.user as { id?: string; requiresVerification?: boolean } | undefined;
   if (checkout && !user?.id) redirect(signupForPlan(checkout, lang));
   const [accountPlan, founderSeats] = await Promise.all([

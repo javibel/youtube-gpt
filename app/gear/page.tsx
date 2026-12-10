@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { GEAR_ITEMS, GEAR_CATEGORIES, ACCESSIBILITY_SUBCATEGORIES, type Lang } from '@/lib/gear-data';
-import { getServerLang } from '@/lib/server-lang';
+import { getLegacyServerLang } from '@/lib/server-lang';
 
 export const metadata: Metadata = {
   title: 'Equipo Recomendado para YouTubers',
@@ -24,7 +24,7 @@ export const metadata: Metadata = {
 };
 
 export default async function GearPage() {
-  const lang = getServerLang();
+  const lang = await getLegacyServerLang();
   const t = (es: string, en: string) => lang === 'en' ? en : es;
 
   const jsonLd = {

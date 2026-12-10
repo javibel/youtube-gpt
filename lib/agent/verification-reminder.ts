@@ -11,6 +11,8 @@ import {runCronVerificationReminders,type NativeCronVerificationReminders} from 
 const BASE_URL = 'https://ytubviral.com';
 const ENABLED=process.env.VERIFY_REMINDER_ENABLED,LIVE=ENABLED!=='false';
 
+import { legacyLang } from '@/lib/language';
+
 function buildHtml(name: string, lang: 'es' | 'en'): string {
   const firstName = ((name || '').split(' ')[0] || (lang === 'es' ? 'Hola' : 'Hi')).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]!));
   const verifyUrl = `${BASE_URL}/verify-email`;
@@ -67,7 +69,7 @@ const email=(value:unknown):value is string=>typeof value==='string'&&value.leng
 function eligible(row:Source,at:number):boolean {
  const age=at-row.createdAt?.getTime();
  return typeof row.id==='string'&&/^[\w-]{1,128}$/.test(row.id)&&email(row.email)&&!isInternalAccount(row.email)
- &&(row.name===null||typeof row.name==='string'&&row.name.length<=512)&&['es','en'].includes(row.lang)
+ &&(row.name===null||typeof row.name==='string'&&row.name.length<=512)&&typeof row.lang === 'string'
  &&row.emailVerified===null&&row.marketingOptOut===false&&row.createdAt instanceof Date&&Number.isFinite(age)
  &&(row.lastSentAt===null?row.lastSentStamp===null:row.lastSentAt instanceof Date&&Number.isFinite(row.lastSentAt.getTime())&&typeof row.lastSentStamp==='string'&&row.lastSentStamp.length<=64)
  &&(row.sent===0&&age>=2*3600000&&age<=5*86400000||row.sent===1&&age>=0&&age<=14*86400000&&row.lastSentAt!==null&&at-row.lastSentAt.getTime()>=48*3600000);
@@ -79,7 +81,7 @@ async function deliver(row:Source,at:number,check:()=>void):Promise<boolean>{
  check();if(!same(row,await read(row.id),at))throw Error('verification_reminder_unconfirmed');check();
  const id=randomUUID(),ordinal=row.sent+1,args=[id,row.id,String(ordinal),row.email,row.name,row.lang,row.createdAt,row.sent,row.lastSentStamp,new Date(at)];
  let admitted=false,armed=false,issued=false;
- const mail=prepareDomainEmailOriginal({to:row.email,subject:row.lang==='en'?'One step left to get into YTubViral':'Te queda un paso para entrar a YTubViral',html:buildHtml(row.name??'',row.lang as 'es'|'en'),isTransactional:true,idempotencyKey:id},()=>{check();if(!admitted||!armed||issued)throw Error('verification_reminder_unconfirmed');issued=true;});
+ const mail=prepareDomainEmailOriginal({to:row.email,subject:row.lang!=='es'?'One step left to get into YTubViral':'Te queda un paso para entrar a YTubViral',html:buildHtml(row.name??'',legacyLang(row.lang)),isTransactional:true,idempotencyKey:id},()=>{check();if(!admitted||!armed||issued)throw Error('verification_reminder_unconfirmed');issued=true;});
  if(!mail)throw Error('verification_reminder_unconfirmed');
  const admission=await prisma.$transaction(async tx=>{
   check();await tx.$queryRawUnsafe('/* verify-reminder:lock */ SELECT id FROM users WHERE id=$1 FOR UPDATE',row.id);check();

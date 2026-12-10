@@ -11,6 +11,7 @@ import { CREATOR_REFERRAL_COOKIE, CREATOR_REFERRAL_MAX_AGE, creatorReferralCode 
 // Do not import @/auth here: the existing authConfig preserves the cookie gates
 // without pulling Prisma or provider preparation into navigation.
 const { auth } = NextAuth(authConfig);
+import { isLang, LANG_COOKIE, LANG_HEADER, LANG_MAX_AGE, requestLanguage } from '@/lib/language';
 
 const protectedRoutes = [
   "/dashboard", "/generate", "/admin", "/profile", "/ab-test",
@@ -21,11 +22,26 @@ type AuthRequest = NextRequest & { auth: Session | null };
 
 export default auth(function middleware(req: AuthRequest) {
   const path = req.nextUrl.pathname;
+  const cookie = req.cookies.get(LANG_COOKIE)?.value;
+  const requested = path.startsWith('/api/') ? null : req.nextUrl.searchParams.get('lang');
+  const lang = isLang(requested) ? requested : requestLanguage(req.headers, cookie);
+  const forwarded = new Headers(req.headers);
+  forwarded.set(LANG_HEADER, lang);
+  const localize = (response: NextResponse) => {
+    if (cookie !== lang && !path.startsWith('/api/')) {
+      response.cookies.set(LANG_COOKIE, lang, {
+        path: '/', maxAge: LANG_MAX_AGE, sameSite: 'lax', secure: req.nextUrl.protocol === 'https:',
+      });
+      response.headers.set('Cache-Control', 'private, no-store');
+    }
+    return response;
+  };
+  const next = () => localize(NextResponse.next({ request: { headers: forwarded } }));
 
   const ref = path === '/extension' || path === '/signup'
     ? creatorReferralCode(req.nextUrl.searchParams.get('ref')) : undefined;
   if (ref) {
-    const response = NextResponse.next();
+    const response = next();
     response.cookies.set(CREATOR_REFERRAL_COOKIE, ref, {
       maxAge: CREATOR_REFERRAL_MAX_AGE, path: '/', httpOnly: true, sameSite: 'lax',
       secure: req.nextUrl.protocol === 'https:',
@@ -41,18 +57,18 @@ export default auth(function middleware(req: AuthRequest) {
   }
 
   const isProtected = protectedRoutes.some((r) => path.startsWith(r));
-  if (!isProtected) return NextResponse.next();
+  if (!isProtected) return next();
 
   if (!req.auth?.user) {
     const login = new URL("/login", req.nextUrl);
     if (path === '/dashboard' && req.nextUrl.searchParams.get('invite') === '1') login.searchParams.set('invite', '1');
-    return NextResponse.redirect(login);
+    return localize(NextResponse.redirect(login));
   }
 
   const requiresVerification =
     (req.auth.user as { requiresVerification?: boolean }).requiresVerification ?? false;
   if (requiresVerification && !path.startsWith('/admin')) {
-    return NextResponse.redirect(new URL("/verify-email", req.nextUrl));
+    return localize(NextResponse.redirect(new URL("/verify-email", req.nextUrl)));
   }
 
   // Admin signed in via Google: session is valid but gated behind TOTP until
@@ -60,10 +76,10 @@ export default auth(function middleware(req: AuthRequest) {
   const requiresTotp =
     (req.auth.user as { requiresTotp?: boolean }).requiresTotp ?? false;
   if (requiresTotp && path !== "/verify-totp") {
-    return NextResponse.redirect(new URL("/verify-totp", req.nextUrl));
+    return localize(NextResponse.redirect(new URL("/verify-totp", req.nextUrl)));
   }
 
-  return NextResponse.next();
+  return next();
 } as Parameters<typeof auth>[0]);
 
 export const config = {

@@ -1,16 +1,16 @@
-import { getServerLang } from '@/lib/server-lang';
+import { getLegacyServerLang } from '@/lib/server-lang';
 import { getArticleStaticParams, getArticleMetadata, renderArticle } from './article-view';
 
 type Props = { params: Promise<{ slug: string }> };
 
 export function generateStaticParams() {
-  return getArticleStaticParams(getServerLang());
+  return getArticleStaticParams('en');
 }
 
-export function generateMetadata(props: Props) {
-  return getArticleMetadata({ ...props, lang: getServerLang() });
+export async function generateMetadata(props: Props) {
+  return getArticleMetadata({ ...props, lang: await getLegacyServerLang() });
 }
 
-export default function ArticlePage(props: Props) {
-  return renderArticle({ ...props, lang: getServerLang() });
+export default async function ArticlePage(props: Props) {
+  return renderArticle({ ...props, lang: await getLegacyServerLang() });
 }

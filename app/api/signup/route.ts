@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse, after } from 'next/server';
+import { LANG_COOKIE, requestLanguage } from '@/lib/language';
 import { parseSignupInput } from '@/lib/signup-input';
 import { verifySignupTurnstile } from '@/lib/signup-turnstile';
 import { createSignupAndNotice, dispatchVerificationResend } from '@/lib/email-verification-resend';
@@ -13,7 +14,7 @@ export async function POST(request: NextRequest) {
   try { body = await request.json(); } catch { return NextResponse.json({ error: 'invalid_request' }, { status: 400 }); }
   const cookieCode = creatorReferralCode(request.cookies?.get(CREATOR_REFERRAL_COOKIE)?.value);
   const input = parseSignupInput(cookieCode && body && typeof body === 'object' && !Array.isArray(body)
-    ? { ...body, ref: cookieCode } : body);
+    ? { ...body, ref: cookieCode } : body, requestLanguage(request.headers, request.cookies?.get(LANG_COOKIE)?.value));
   if (!input) return NextResponse.json({ error: 'invalid_request' }, { status: 400 });
   const captcha = await verifySignupTurnstile(input);
   if (captcha.status === 'invalid') return NextResponse.json({ error: 'bot_verification_failed' }, { status: 403 });

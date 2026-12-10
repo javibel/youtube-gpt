@@ -12,11 +12,13 @@ export function parseCheckoutPlan(value: unknown): CheckoutPlan | null {
   }
 }
 
-export function checkoutPage(plan: CheckoutPlan, lang: 'es' | 'en') {
+import type { Lang } from '@/lib/language';
+
+export function checkoutPage(plan: CheckoutPlan, lang: Lang) {
   return '/pricing?checkout=' + plan + '&lang=' + lang;
 }
 
-export function signupForPlan(plan: CheckoutPlan, lang: 'es' | 'en') {
+export function signupForPlan(plan: CheckoutPlan, lang: Lang) {
   return '/signup?plan=' + plan + '&lang=' + lang;
 }
 

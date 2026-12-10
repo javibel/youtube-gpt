@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse, after } from 'next/server';
 import { prepareVerificationResend, dispatchVerificationResend } from '@/lib/email-verification-resend';
+import { isLang } from '@/lib/language';
 import { rateLimitRequest } from '@/lib/rate-limit-db';
 
 export async function POST(request: NextRequest) {
@@ -10,15 +11,14 @@ export async function POST(request: NextRequest) {
   try { body = await request.json(); } catch { return NextResponse.json({ error: 'invalid_request' }, { status: 400 }); }
   if (!body || typeof body !== 'object' || Array.isArray(body) || !('email' in body)
     || Object.keys(body).some(key => key !== 'email' && key !== 'lang')
-    || typeof body.email !== 'string' || ('lang' in body && body.lang !== 'es' && body.lang !== 'en')) {
+    || typeof body.email !== 'string' || ('lang' in body && !isLang(body.lang))) {
     return NextResponse.json({ error: 'invalid_request' }, { status: 400 });
   }
   const email = body.email.trim().toLowerCase();
   if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     return NextResponse.json({ error: 'invalid_request' }, { status: 400 });
   }
-  const lang = 'lang' in body && body.lang === 'en' ? 'en' : 'es';
-  const result = await prepareVerificationResend(email, lang);
+  const result = await prepareVerificationResend(email);
   if (result.status === 'unconfirmed') return NextResponse.json({ error: 'resend_unconfirmed' }, { status: 503 });
   if (result.status === 'prepared') {
     try {

@@ -1,5 +1,7 @@
 'use client';
 
+import { useLocale, useSetLang } from '@/components/LangProvider';
+import { isLang } from '@/lib/language';
 import { useState, useEffect, useRef } from 'react';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { useSignupCommand } from '@/lib/use-signup-command';
@@ -18,8 +20,10 @@ import { creatorReferralCode } from '@/lib/creator-referral-code';
 const TURNSTILE_SITE_KEY = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY;
 
 export default function SignupForm() {
+  const lang = useLocale();
+  const setLang = useSetLang();
   const mounted = useRef(true);
-  const selection = useRef({ name: '', email: '', password: '', confirmPassword: '', lang: 'es', refCode: '', affTyped: '', route: '' });
+  const selection = useRef({ name: '', email: '', password: '', confirmPassword: '', lang, refCode: '', affTyped: '', route: '' });
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
   const searchParams = useSearchParams();
   const checkoutPlan = parseCheckoutPlan(searchParams.get('plan'));
@@ -46,12 +50,7 @@ export default function SignupForm() {
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [error, setError] = useState('');
-  const [lang, setLang] = useState<'es'|'en'>(checkoutLang === 'en' ? 'en' : 'es');
   const challenge = useSignupChallenge(TURNSTILE_SITE_KEY, lang);
-
-  useEffect(() => {
-    try { const stored = localStorage.getItem('ytubviral_lang'); if (stored === 'es' || stored === 'en') setLang(stored); } catch {}
-  }, []);
 
   if (selection.current.name !== name || selection.current.email !== email || selection.current.password !== password || selection.current.confirmPassword !== confirmPassword || selection.current.lang !== lang || selection.current.refCode !== refCode || selection.current.affTyped !== affTyped || selection.current.route !== route) selection.current = { name, email, password, confirmPassword, lang, refCode, affTyped, route };
   const rendered = selection.current;
@@ -59,7 +58,7 @@ export default function SignupForm() {
   const signup = useSignupCommand(rendered);
   const loading = signup.waiting;
   const google = useGoogleSignin(rendered, googleCallback, !signup.pending, () => mounted.current && selection.current === rendered && !signupPending());
-  const t = (es: string, en: string) => lang === 'en' ? en : es;
+  const t = (es: string, en: string) => lang === 'es' ? es : en;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -132,7 +131,7 @@ export default function SignupForm() {
     }
     const aff = AFFILIATES_DORMANT ? undefined : (affTyped.trim() || affQueryCode || affCookie || undefined);
 
-    rememberSignupCheckout(checkoutPlan, checkoutLang === 'es' || checkoutLang === 'en' ? checkoutLang : lang, email);
+    rememberSignupCheckout(checkoutPlan, isLang(checkoutLang) ? checkoutLang : lang, email);
     if (!signup.start({ name, email, password, lang, utmSource, utmMedium, utmCampaign,
       ref: refCode || undefined, aff, signupReferrer: signupReferrer.slice(0, 500) || undefined,
       signupLandingPage: signupLandingPage.slice(0, 500) || undefined }, challenge.challenge)) {
@@ -171,7 +170,7 @@ export default function SignupForm() {
           <button
             disabled={signup.blocked || google.blocked}
             onClick={() => {
-              rememberSignupCheckout(checkoutPlan, checkoutLang === 'es' || checkoutLang === 'en' ? checkoutLang : lang);
+              rememberSignupCheckout(checkoutPlan, isLang(checkoutLang) ? checkoutLang : lang);
               google.start();
             }}
             className="yv-btn yv-btn--ghost w-full py-3 px-4 text-sm font-medium text-white"

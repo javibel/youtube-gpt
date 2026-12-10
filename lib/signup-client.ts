@@ -1,4 +1,6 @@
 'use client';
+
+import { isLang, legacyLang } from '@/lib/language';
 import type { SignupInput } from '@/lib/signup-input';
 import { consumeSignupChallenge, type SignupChallenge } from '@/lib/signup-challenge';
 import { admitSessionCookieWriter, releaseUnissuedSessionCookieWriter, sessionCookieWriterBusy } from '@/lib/session-cookie-writer';
@@ -47,8 +49,8 @@ async function signupBody(response: Response): Promise<unknown> {
 export function beginSignup(input: Omit<SignupInput, 'turnstileToken'>, challenge: SignupChallenge, context: object, active: () => boolean) {
   if (signupBlocked() || !active() || !input || typeof input.name !== 'string' || !input.name.trim() || input.name.trim().length > 100
     || typeof input.email !== 'string' || input.email.trim().length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(input.email.trim())
-    || typeof input.password !== 'string' || new TextEncoder().encode(input.password).length > 72 || validatePassword(input.password, input.lang)
-    || (input.lang !== 'es' && input.lang !== 'en')) return;
+    || typeof input.password !== 'string' || new TextEncoder().encode(input.password).length > 72 || validatePassword(input.password, legacyLang(input.lang))
+    || !isLang(input.lang)) return;
   const permit = admitSessionCookieWriter('signup'); if (!permit) return;
   const token = consumeSignupChallenge(challenge, input.lang);
   if (!token) { releaseUnissuedSessionCookieWriter(permit); return; }

@@ -1,4 +1,4 @@
-import type { Lang } from '@/lib/server-lang';
+type Lang = 'es' | 'en';
 import PriceTag from '@/components/PriceTag';
 import { PRICES } from '@/lib/pricing';
 

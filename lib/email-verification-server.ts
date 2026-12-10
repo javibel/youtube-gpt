@@ -1,9 +1,9 @@
 import { prisma } from '@/lib/prisma';
 import { referralDisposableDomains, verifiedCreatorReferralAssignments } from '@/lib/creator-referrals';
 
-type Receipt = { outcome: string; id: string | null; email: string | null; name: string | null };
+type Receipt = { outcome: string; id: string | null; email: string | null; name: string | null; lang: string | null };
 export type EmailVerificationResult =
-  | { status: 'verified'; email: string; name: string | null }
+  | { status: 'verified'; email: string; name: string | null; lang: string | null }
   | { status: 'invalid' | 'expired' | 'unconfirmed' };
 
 /** One native SQL statement consumes this code and verifies its own account.
@@ -26,20 +26,20 @@ export async function consumeEmailVerification(email: string, code: string): Pro
          FROM account AS a
          WHERE u.id = a.id AND u.email = a.email AND u."emailVerified" IS NULL
            AND EXISTS (SELECT 1 FROM consumed WHERE expires > timezone('UTC', clock_timestamp()))
-         RETURNING u.id, u.email, u.name
+         RETURNING u.id, u.email, u.name, u.lang
        )
        SELECT CASE WHEN EXISTS (SELECT 1 FROM verified) THEN 'verified'
          WHEN EXISTS (SELECT 1 FROM consumed WHERE expires <= timezone('UTC', clock_timestamp())) THEN 'expired'
          ELSE 'invalid' END AS outcome,
          (SELECT id FROM verified) AS id, (SELECT email FROM verified) AS email,
-         (SELECT name FROM verified) AS name`,
+         (SELECT name FROM verified) AS name, (SELECT lang FROM verified) AS lang`,
       email, code, referralDisposableDomains,
     );
     if (!Array.isArray(rows) || rows.length !== 1) return { status: 'unconfirmed' };
     const row = rows[0];
     if (row.outcome === 'verified' && typeof row.id === 'string' && row.id.length > 0
       && row.email === email && (row.name === null || typeof row.name === 'string')) {
-      return { status: 'verified', email: row.email, name: row.name };
+      return { status: 'verified', email: row.email, name: row.name, lang: row.lang ?? null };
     }
     if ((row.outcome === 'invalid' || row.outcome === 'expired')
       && row.id === null && row.email === null && row.name === null) return { status: row.outcome };

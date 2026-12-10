@@ -7,7 +7,7 @@ import {
   ALL_GEAR_SLUGS, getCategoryBySlug, getItemsForSlug,
   TIER_LABELS, TIER_COLORS, AMAZON_TAGS, type Lang,
 } from '@/lib/gear-data';
-import { getServerLang } from '@/lib/server-lang';
+import { getLegacyServerLang } from '@/lib/server-lang';
 
 export function generateStaticParams() {
   return ALL_GEAR_SLUGS.map(category => ({ category }));
@@ -40,7 +40,7 @@ export default async function GearCategoryPage({ params }: { params: Promise<{ c
   const cat = getCategoryBySlug(category);
   if (!cat) notFound();
 
-  const lang = getServerLang();
+  const lang = await getLegacyServerLang();
   const t = (es: string, en: string) => lang === 'en' ? en : es;
 
   const items = getItemsForSlug(category);

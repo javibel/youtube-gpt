@@ -1,5 +1,6 @@
 'use client';
 
+import { useLocale, useSetLang } from '@/components/LangProvider';
 import { useState, useEffect, useRef } from 'react';
 import { useSession } from 'next-auth/react';
 import { useGoogleSignin } from '@/lib/use-google-signin';
@@ -9,6 +10,8 @@ import PasswordInput from '@/components/PasswordInput';
 
 export default function LoginForm({ inviteCreator = false }: { inviteCreator?: boolean }) {
   const { status } = useSession();
+  const lang = useLocale();
+  const setLang = useSetLang();
   const context = useRef({});
   const command = useRef<{ attempt: CredentialsAttempt; frame: object } | undefined>(undefined);
   const observer = useRef<ReturnType<typeof observeCredentialsOriginal> | undefined>(undefined);
@@ -16,12 +19,11 @@ export default function LoginForm({ inviteCreator = false }: { inviteCreator?: b
   const [pending, setPending] = useState(false);
   const [denied, setDenied] = useState(false);
   const mounted = useRef(true);
-  const selection = useRef({ email: '', password: '', totp: '', lang: 'es' });
+  const selection = useRef({ email: '', password: '', totp: '', lang });
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
-  const [lang, setLang] = useState<'es'|'en'>('es');
   const [justVerified, setJustVerified] = useState(false);
   const [totp, setTotp] = useState('');
   const [showTotp, setShowTotp] = useState(false);
@@ -32,13 +34,11 @@ export default function LoginForm({ inviteCreator = false }: { inviteCreator?: b
   useEffect(() => { mounted.current = true; const unsubscribe = subscribeSessionCookieWriter(() => setCookieBusy(sessionCookieWriterBusy())); return () => { mounted.current = false; unsubscribe(); observer.current?.retire(); if (command.current) retireCredentialsProgress(command.current.attempt); }; }, []);
 
   useEffect(() => {
-    const stored = localStorage.getItem('ytubviral_lang') as 'es'|'en' | null;
-    if (stored) setLang(stored);
     if (new URLSearchParams(window.location.search).get('verified') === '1') setJustVerified(true);
-    if (new URLSearchParams(window.location.search).get('credentials') === '1') { setShowTotp(true); setError(stored === 'en' ? 'Incorrect email, password, or code.' : 'Email, contraseña o código incorrectos.'); }
+    if (new URLSearchParams(window.location.search).get('credentials') === '1') { setShowTotp(true); setError(lang === 'es' ? 'Email, contraseña o código incorrectos.' : 'Incorrect email, password, or code.'); }
   }, []);
 
-  const t = (es: string, en: string) => lang === 'en' ? en : es;
+  const t = (es: string, en: string) => lang === 'es' ? es : en;
 
 
   const applyOutcome = (attempt: CredentialsAttempt, outcome: CredentialsOutcome) => {

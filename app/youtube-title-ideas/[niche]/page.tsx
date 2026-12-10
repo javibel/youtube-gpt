@@ -3,7 +3,7 @@ import { notFound } from 'next/navigation';
 import PublicNav from '@/components/PublicNav';
 import FreeToolsCrossLinks from '@/components/FreeToolsCrossLinks';
 import { NICHES, getNiche, generateTitleIdeas } from '@/lib/niches-data';
-import { getServerLang } from '@/lib/server-lang';
+import { getLegacyServerLang } from '@/lib/server-lang';
 
 export function generateStaticParams() {
   return NICHES.map(n => ({ niche: n.slug }));
@@ -35,7 +35,7 @@ export default async function NicheTitleIdeasPage({ params }: { params: Promise<
   const niche = getNiche(slug);
   if (!niche) notFound();
 
-  const lang = getServerLang();
+  const lang = await getLegacyServerLang();
   const t = (es: string, en: string) => (lang === 'en' ? en : es);
   const name = lang === 'en' ? niche.name.en : niche.name.es;
   const ideas = generateTitleIdeas(niche, lang, 24);

@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { cookies, headers } from 'next/headers';
+import { cookies } from 'next/headers';
+import { getLegacyServerLang } from '@/lib/server-lang';
 import { ExtensionDetector } from './ExtensionDetector';
 import { CREATOR_REFERRAL_COOKIE, creatorReferralCode } from '@/lib/creator-referral-code';
 import manifest from '@/chrome-extension/manifest.json';
@@ -102,10 +103,7 @@ const featureIcons = [
 export default async function ExtensionPage({ searchParams }: {
   searchParams: Promise<{ ref?: string | string[]; utm_source?: string | string[] }>;
 }) {
-  const [params, cookieStore, requestHeaders] = await Promise.all([searchParams, cookies(), headers()]);
-  const preferred = cookieStore.get('ytubviral_lang')?.value;
-  const browserEnglish = /^en\b/i.test(requestHeaders.get('accept-language') ?? '');
-  const lang = preferred === 'en' || (preferred !== 'es' && browserEnglish) ? 'en' : 'es';
+  const [params, cookieStore, lang] = await Promise.all([searchParams, cookies(), getLegacyServerLang()]);
   const referral = creatorReferralCode(params.ref) ?? creatorReferralCode(cookieStore.get(CREATOR_REFERRAL_COOKIE)?.value);
   const welcome = params.utm_source === 'cws_install';
   const signupParams = new URLSearchParams();

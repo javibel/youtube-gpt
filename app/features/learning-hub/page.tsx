@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { LEARN_GUIDES } from '@/lib/learn-data';
 import GuideCard from '@/components/GuideCard';
-import { getServerLang } from '@/lib/server-lang';
+import { getLegacyServerLang } from '@/lib/server-lang';
 import RelatedTools from '@/components/RelatedTools';
 
 export const metadata: Metadata = {
@@ -48,7 +48,7 @@ const FAQ_EN = [
 ];
 
 export default async function LearningHubFeature() {
-  const lang = getServerLang();
+  const lang = await getLegacyServerLang();
   const t = (es: string, en: string) => lang === 'en' ? en : es;
   const FAQ = lang === 'en' ? FAQ_EN : FAQ_ES;
 

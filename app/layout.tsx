@@ -12,6 +12,7 @@ import AffiliateCapture from "@/components/AffiliateCapture";
 import LandingCapture from "@/components/LandingCapture";
 import CookieConsent from "@/components/CookieConsent";
 import Toaster from "@/components/Toaster";
+import { getServerLang } from "@/lib/server-lang";
 import "./globals.css";
 
 const BASE_URL = "https://ytubviral.com";
@@ -84,14 +85,12 @@ export const metadata: Metadata = {
   // Each page declares its own canonical (homepage's lives in app/page.tsx).
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
-  // Default to 'es' on server — LangProvider hydrates the actual preference client-side.
-  // This keeps ALL pages statically cacheable (no cookies() call = no forced dynamic rendering).
-  const lang = 'es' as const;
+  const lang = await getServerLang();
 
   return (
     <html lang={lang} className={`${archivo.variable} ${bricolage.variable} ${jetbrainsMono.variable}`}>
@@ -103,7 +102,7 @@ export default function RootLayout({
       </head>
       <body>
         <LandingCapture />
-        <LangProvider lang={lang as 'es' | 'en'}>
+        <LangProvider lang={lang}>
         <CurrencyProvider>
           <SessionProviderWrapper>
             {/* Captura de atribución ANTES del contenido: sus cookies (ytv_utm,

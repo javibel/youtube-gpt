@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { getServerLang } from '@/lib/server-lang';
+import { getLegacyServerLang } from '@/lib/server-lang';
 import { getPosts, type Lang } from '@/lib/blog-data';
 import BlogContent from './BlogContent';
 
@@ -41,8 +41,8 @@ function blogJsonLd(lang: Lang) { return {
   })),
 }; }
 
-export default function BlogListPage() {
-  const lang = getServerLang();
+export default async function BlogListPage() {
+  const lang = await getLegacyServerLang();
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(blogJsonLd(lang)).replace(/</g, '\\u003c') }} />

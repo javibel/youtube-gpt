@@ -3,6 +3,7 @@ import { prisma } from '@/lib/prisma';
 import { prepareLifecycleOriginal, dispatchLifecycleOriginal, type LifecycleSequence } from '@/lib/lifecycle-email-original';
 import { SEQUENCES } from '@/lib/lifecycle-emails';
 import { isInternalAccount } from '@/lib/internal-accounts';
+import { legacyLang } from '@/lib/language';
 import { hasPaidAccess } from '@/lib/plans';
 
 export const maxDuration = 60;
@@ -57,7 +58,7 @@ export async function GET(request: Request) {
   for (const u of users) {
     if (isInternalAccount(u.email)) continue; // cuentas internas/de prueba
     if (sentToday.has(u.id)) continue; // máx 1 email/día
-    const lang = (u.lang === 'en' ? 'en' : 'es') as Lang;
+    const lang = legacyLang(u.lang);
     const name = u.name?.split(' ')[0] || (lang === 'en' ? 'there' : 'crack');
     const ageDays = (now - u.createdAt.getTime()) / DAY;
     const isPaid = hasPaidAccess(u.subscription);

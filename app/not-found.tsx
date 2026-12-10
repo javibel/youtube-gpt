@@ -1,8 +1,8 @@
 import Link from 'next/link';
-import { getServerLang } from '@/lib/server-lang';
+import { getLegacyServerLang } from '@/lib/server-lang';
 
 export default async function NotFound() {
-  const lang = getServerLang();
+  const lang = await getLegacyServerLang();
   const isEn = lang === 'en';
 
   return (

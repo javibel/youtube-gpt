@@ -1,7 +1,9 @@
 'use client';
+
+import type { Lang } from '@/lib/language';
 import { useEffect, useRef, useState } from 'react';
 import { attachSignupChallenge, type SignupChallenge } from '@/lib/signup-challenge';
-export function useSignupChallenge(sitekey: string | undefined, lang: 'es' | 'en') {
+export function useSignupChallenge(sitekey: string | undefined, lang: Lang) {
   const container = useRef<HTMLDivElement>(null), generation = useRef({ lang, serial: 0 });
   const [serial, setSerial] = useState(0);
   if (generation.current.lang !== lang || generation.current.serial !== serial) generation.current = { lang, serial };

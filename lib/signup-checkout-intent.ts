@@ -1,9 +1,10 @@
+import { asLang, type Lang } from '@/lib/language';
 import { checkoutPage, parseCheckoutPlan, type CheckoutPlan } from '@/lib/checkout-contract';
 
 const storageKey = 'ytubviral:signup-checkout';
 const lifetime = 24 * 60 * 60_000;
 
-export function rememberSignupCheckout(plan: CheckoutPlan | null, lang: 'es' | 'en', email?: string) {
+export function rememberSignupCheckout(plan: CheckoutPlan | null, lang: Lang, email?: string) {
   const account = email?.trim().toLowerCase();
   const intent = plan ? JSON.stringify({ plan, lang, email: account, expiresAt: Date.now() + lifetime }) : null;
   try {
@@ -30,7 +31,7 @@ export function takeSignupCheckout(email: string): string | null {
     }
     if (intent.email !== account && !(allowUnbound && !intent.email)) return null;
     storage.removeItem(storageKey);
-    return checkoutPage(plan, intent.lang === 'en' ? 'en' : 'es');
+    return checkoutPage(plan, asLang(intent.lang));
   }
   let browser: string | null = null, tab: string | null = null;
   try { tab = take(sessionStorage, true); } catch {}

@@ -8,6 +8,8 @@ export type LifecycleSequence = 'conv' | 'onboarding' | 'react';
 export type LifecycleOutcome = 'provider-accepted' | 'dry-run' | 'not-required' | 'not-configured' | 'not-issued' | 'unconfirmed';
 export type LifecycleOriginal = Readonly<{ kind: 'lifecycle-original' }>;
 type Captured = { userId: string; sequence: LifecycleSequence; step: string; extra?: Record<string, string | number>; beforeEffect?: () => void };
+import { legacyLang } from '@/lib/language';
+
 type Account = { id: string; email: string; name: string | null; lang: string; emailVerified: Date | null; marketingOptOut: boolean };
 type Admission = { noticeId: string };
 const originals = new WeakMap<LifecycleOriginal, { captured: Captured | null; promise?: Promise<LifecycleOutcome> }>();
@@ -39,7 +41,7 @@ const eligibleAccount = (row: Account, id: string) => row && row.id === id && ty
   && row.email.length <= 254 && /^[^\s@,;<>"\x00-\x1f\x7f]+@[^\s@,;<>"\x00-\x1f\x7f]+\.[^\s@,;<>"\x00-\x1f\x7f]+$/.test(row.email)
   && row.emailVerified instanceof Date && Number.isFinite(row.emailVerified.getTime())
   && row.marketingOptOut === false && (row.name === null || typeof row.name === 'string' && row.name.length <= 512)
-  && (row.lang === 'es' || row.lang === 'en') && !isInternalAccount(row.email);
+  && typeof row.lang === 'string' && !isInternalAccount(row.email);
 
 export function dispatchLifecycleOriginal(original: LifecycleOriginal): Promise<LifecycleOutcome> {
   const own = originals.get(original); if (!own) return Promise.resolve('not-issued');
@@ -112,7 +114,7 @@ export function dispatchLifecycleOriginal(original: LifecycleOriginal): Promise<
           select: { id: true, email: true, name: true, lang: true, emailVerified: true, marketingOptOut: true } });
         if (current && eligibleAccount(current, captured.userId) && current.email === receipt.email
           && current.lang === receipt.lang && current.name === receipt.name) {
-          const lang = receipt.lang as 'es' | 'en', name = escape(receipt.name?.split(' ')[0] || (lang === 'en' ? 'there' : 'crack'));
+          const lang = legacyLang(receipt.lang), name = escape(receipt.name?.split(' ')[0] || (lang === 'en' ? 'there' : 'crack'));
           const templates = captured.sequence === 'conv' ? SEQUENCES.conversion : captured.sequence === 'react' ? SEQUENCES.reactivation : SEQUENCES.onboarding;
           const tpl = (templates as Record<string, { subject: { es: string; en: string }; build: (n: string, l: 'es' | 'en', id: string, e?: Record<string, string | number>) => string }>)[captured.step];
           const mail = prepareDomainEmailOriginal({ to: receipt.email, subject: tpl.subject[lang],

@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { getServerLang } from '@/lib/server-lang';
+import { getLegacyServerLang } from '@/lib/server-lang';
 import RelatedTools from '@/components/RelatedTools';
 import ComparisonCell from '@/components/ComparisonCell';
 
@@ -42,7 +42,7 @@ const FAQ_EN = [
 ];
 
 export default async function KeywordResearchFeature() {
-  const lang = getServerLang();
+  const lang = await getLegacyServerLang();
   const t = (es: string, en: string) => lang === 'en' ? en : es;
   const FAQ = lang === 'en' ? FAQ_EN : FAQ_ES;
 

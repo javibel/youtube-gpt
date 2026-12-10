@@ -1,4 +1,6 @@
 'use client';
+
+import { isLang, type Lang } from '@/lib/language';
 import { admitSessionCookieWriter, releaseUnissuedSessionCookieWriter, sessionCookieWriterBusy } from '@/lib/session-cookie-writer';
 import { claimCredentialsNavigation, continueEmailCredentials, observeCredentialsOriginal, retireCredentialsProgress, type CredentialsAttempt, type CredentialsOutcome } from '@/lib/credentials-client';
 
@@ -45,12 +47,12 @@ export function currentEmailOriginal() { return retained; }
 export function ownsEmailOriginal(attempt: EmailAttempt, context: object) { return originals.get(attempt)?.context === context; }
 export function retireEmailProgress(attempt: EmailAttempt) { const original = originals.get(attempt); if (original) { original.allowProgress = false; if (original.login) retireCredentialsProgress(original.login); } }
 
-export function beginEmailCommand(kind: EmailAttempt['kind'], input: Readonly<{ email: string; code: string; password: string; lang: 'es' | 'en' }>,
+export function beginEmailCommand(kind: EmailAttempt['kind'], input: Readonly<{ email: string; code: string; password: string; lang: Lang }>,
   origin: string, context: object, active: () => boolean): EmailAttempt | undefined {
   if ((kind !== 'verify' && kind !== 'resend') || emailVerificationBlocked() || !active()
     || typeof input.email !== 'string' || !input.email.trim() || input.email.length > 254
     || typeof input.password !== 'string' || typeof input.code !== 'string' || kind === 'verify' && !/^\d{6}$/.test(input.code)
-    || (input.lang !== 'es' && input.lang !== 'en')) return;
+    || !isLang(input.lang)) return;
   const permit = admitSessionCookieWriter('email'); if (!permit) return;
   const captured = { email: input.email.trim().toLowerCase(), code: input.code, password: input.password, lang: input.lang };
   const attempt: EmailAttempt = Object.freeze({ kind });

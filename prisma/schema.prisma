@@ -16,7 +16,7 @@ model User {
   image         String?
   emailVerified DateTime?
   password      String?
-  lang          String    @default("es")
+  lang          String    @default("en")
   utmSource     String?
   utmMedium     String?
   utmCampaign   String?

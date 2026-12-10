@@ -1,4 +1,4 @@
-import type { Lang } from '@/lib/server-lang';
+type Lang = 'es' | 'en';
 
 const FAQS: { q: { es: string; en: string }; a: { es: string; en: string } }[] = [
   {

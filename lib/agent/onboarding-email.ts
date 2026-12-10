@@ -112,11 +112,7 @@ function buildOnboardingHtml(name: string, lang: 'es' | 'en'): string {
 </div>`.trim();
 }
 
-function detectLang(name: string | null, email: string): 'es' | 'en' {
-  const hint = `${name || ''} ${email}`.toLowerCase();
-  const esPatterns = /[áéíóúñü]|gmail\.es|hotmail\.es|yahoo\.es/;
-  return esPatterns.test(hint) ? 'es' : 'es'; // default Spanish for now (Hispanic audience)
-}
+import { legacyLang } from '@/lib/language';
 
 export async function sendOnboardingEmails(): Promise<number> {
   const now = new Date();
@@ -141,6 +137,7 @@ export async function sendOnboardingEmails(): Promise<number> {
       id: true,
       name: true,
       email: true,
+      lang: true,
     },
   });
 
@@ -149,7 +146,7 @@ export async function sendOnboardingEmails(): Promise<number> {
   let sent = 0;
   for (const user of candidates) {
     try {
-      const lang = detectLang(user.name, user.email);
+      const lang = legacyLang(user.lang);
       const subject = lang === 'es'
         ? '🎬 Tu canal de YouTube te espera — 3 cosas que puedes hacer gratis'
         : '🎬 Your YouTube channel awaits — 3 things you can do for free';
