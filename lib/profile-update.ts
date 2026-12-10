@@ -1,16 +1,16 @@
 import { randomUUID } from 'node:crypto';
 import { prisma } from '@/lib/prisma';
+import { isLang as language, type Lang } from '@/lib/language';
 import type { Prisma } from '@prisma/client';
 
 export type ProfileUpdateInput =
   | { operation: 'name'; previousName: string | null; name: string }
-  | { operation: 'language'; previousLang: 'es' | 'en'; lang: 'es' | 'en' };
+  | { operation: 'language'; previousLang: Lang; lang: Lang };
 export type ProfileOwner = { userId: string; email: string };
 export type ProfileUpdateResult = ({ ok: true; userId: string; email: string; key: string; status: 'updated' } & ProfileUpdateInput)
   | { ok: false; status: number; error: string };
 const uncertain = (): ProfileUpdateResult => ({ ok: false, status: 503, error: 'profile_update_unconfirmed' });
 const id = (v: unknown): v is string => typeof v === 'string' && /^[\w-]{1,128}$/.test(v);
-const language = (v: unknown): v is 'es' | 'en' => v === 'es' || v === 'en';
 export function validProfileUpdate(input: unknown, key: unknown): input is ProfileUpdateInput {
   if (!id(key) || !input || typeof input !== 'object' || Array.isArray(input)) return false;
   const v = input as Record<string, unknown>;

@@ -12,7 +12,7 @@ export function LangProvider({ lang: initialLang, children }: { lang: Lang; chil
   const [lang, setLangState] = useState(initialLang);
   const setLang = useCallback((value: Lang) => {
     setLangClient(value);
-    document.documentElement.lang = value;
+    document.documentElement.lang = value === 'pt' ? 'pt-BR' : value;
     setLangState(value);
   }, []);
   return <LangContext.Provider value={{ lang, setLang }}>{children}</LangContext.Provider>;

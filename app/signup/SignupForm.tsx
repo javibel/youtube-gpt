@@ -1,6 +1,6 @@
 'use client';
 
-import { useLocale, useSetLang } from '@/components/LangProvider';
+import { useLocale } from '@/components/LangProvider';
 import { isLang } from '@/lib/language';
 import { useState, useEffect, useRef } from 'react';
 import { usePathname, useSearchParams } from 'next/navigation';
@@ -11,6 +11,8 @@ import { rememberSignupCheckout } from '@/lib/signup-checkout-intent';
 import { signupPending } from '@/lib/signup-client';
 import { useGoogleSignin } from '@/lib/use-google-signin';
 import { sessionCookieWriterBusy } from '@/lib/session-cookie-writer';
+import LangToggle from '@/components/LangToggle';
+import { t as translate } from '@/lib/i18n';
 import PasswordInput from '@/components/PasswordInput';
 import { hasTrackingConsent } from '@/components/CookieConsent';
 import { WarningIcon } from '@/components/icons';
@@ -21,7 +23,6 @@ const TURNSTILE_SITE_KEY = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY;
 
 export default function SignupForm() {
   const lang = useLocale();
-  const setLang = useSetLang();
   const mounted = useRef(true);
   const selection = useRef({ name: '', email: '', password: '', confirmPassword: '', lang, refCode: '', affTyped: '', route: '' });
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
@@ -66,7 +67,7 @@ export default function SignupForm() {
     setError('');
 
     if (password !== confirmPassword) {
-      setError(t('Las contraseñas no coinciden', 'Passwords do not match'));
+      setError(translate(lang, 'authPasswordMatch'));
       return;
     }
     if (!name.trim() || name.trim().length > 100 || email.trim().length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
@@ -148,22 +149,13 @@ export default function SignupForm() {
           </svg>
           <span className="font-display font-bold text-[15px] tracking-tight text-white">YTubViral<span style={{ color: 'var(--yv-brand)' }}>.</span>com</span>
         </a>
-        <button
-          disabled={signup.blocked || google.blocked}
-          onClick={() => { if (signupPending() || sessionCookieWriterBusy()) return; const next = lang === 'es' ? 'en' : 'es'; setLang(next); localStorage.setItem('ytubviral_lang', next); document.cookie = `ytubviral_lang=${next};path=/;max-age=31536000;samesite=lax`; }}
-          className="yv-chip flex items-center gap-1 font-mono-jb text-[13px] tracking-wider px-2 py-1"
-        >
-          <span style={{ color: lang === 'es' ? 'white' : '#52525b', fontWeight: lang === 'es' ? 700 : 400 }}>ES</span>
-          <span className="text-zinc-700 mx-0.5">|</span>
-          <span style={{ color: lang === 'en' ? 'white' : '#52525b', fontWeight: lang === 'en' ? 700 : 400 }}>EN</span>
-        </button>
+        <LangToggle reload={false} disabled={signup.blocked || google.blocked} />
       </div>
 
       <div className="w-full max-w-md">
         <div className="mb-8">
-          <p className="font-mono-jb text-[13px] tracking-widest uppercase mb-3" style={{ color: 'var(--yv-brand-lift)' }}>▸ {t('REGISTRO GRATIS', 'FREE SIGN UP')}</p>
-          <h1 className="font-display font-bold text-3xl tracking-tight text-white mb-2">{t('Empieza a crecer hoy', 'Start growing today')}</h1>
-          <p className="text-zinc-400 text-sm">{t('10 generaciones al mes gratis. Sin tarjeta de crédito.', '10 free generations per month. No credit card required.')}</p>
+          <h1 className="font-display font-bold text-3xl tracking-tight text-white mb-2">{translate(lang, 'signup')}</h1>
+          <p className="text-zinc-400 text-sm">{translate(lang, 'welcomeQuota')}</p>
         </div>
 
         <div className="soft-card p-8">
@@ -181,7 +173,7 @@ export default function SignupForm() {
               <path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" fill="#FBBC05"/>
               <path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" fill="#EA4335"/>
             </svg>
-            {t('Continuar con Google', 'Continue with Google')}
+            {translate(lang, 'google')}
           </button>
 
 
@@ -195,16 +187,16 @@ export default function SignupForm() {
 
           <div className="flex items-center gap-3 my-5">
             <div className="flex-1 h-px" style={{ background: 'rgba(255,255,255,0.08)' }}></div>
-            <span className="text-zinc-600 text-[13px] font-mono-jb">{t('o con email', 'or with email')}</span>
+            <span className="text-zinc-600 text-[13px] font-mono-jb">{translate(lang, 'orEmail')}</span>
             <div className="flex-1 h-px" style={{ background: 'rgba(255,255,255,0.08)' }}></div>
           </div>
 
           <form onSubmit={handleSubmit} className="space-y-5">
             <div>
-              <label className="block font-mono-jb text-[13px] tracking-wider uppercase text-zinc-500 mb-2">{t('Nombre', 'Name')}</label>
+              <label className="block font-mono-jb text-[13px] tracking-wider uppercase text-zinc-500 mb-2">{translate(lang, 'name')}</label>
               <input type="text" maxLength={100} disabled={signup.blocked || google.blocked} value={name} onChange={(e) => setName(e.target.value)}
                 className="soft-field py-3 px-4 text-sm"
-                placeholder={t('Tu nombre', 'Your name')} required />
+                placeholder={translate(lang, 'name')} required />
             </div>
 
             <div>
@@ -214,20 +206,20 @@ export default function SignupForm() {
             </div>
 
             <div>
-              <label className="block font-mono-jb text-[13px] tracking-wider uppercase text-zinc-500 mb-2">{t('Contraseña', 'Password')}</label>
+              <label className="block font-mono-jb text-[13px] tracking-wider uppercase text-zinc-500 mb-2">{translate(lang, 'password')}</label>
               <PasswordInput disabled={signup.blocked || google.blocked} value={password} onChange={(e) => setPassword(e.target.value)}
                 className="py-3 px-4 text-sm"
                 placeholder={t('Mínimo 8 caracteres', 'At least 8 characters')} required />
               <p className="font-mono-jb text-[11px] mt-1.5" style={{ color: 'var(--yv-text-4)' }}>
-                {t('Al menos 1 letra y 1 número', 'At least 1 letter and 1 number')}
+                {translate(lang, 'authPasswordHint')}
               </p>
             </div>
 
             <div>
-              <label className="block font-mono-jb text-[13px] tracking-wider uppercase text-zinc-500 mb-2">{t('Confirmar contraseña', 'Confirm password')}</label>
+              <label className="block font-mono-jb text-[13px] tracking-wider uppercase text-zinc-500 mb-2">{translate(lang, 'confirmPassword')}</label>
               <PasswordInput disabled={signup.blocked || google.blocked} value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)}
                 className="py-3 px-4 text-sm"
-                placeholder={t('Repite tu contraseña', 'Repeat your password')} required />
+                placeholder={translate(lang, 'confirmPassword')} required />
             </div>
 
             {!AFFILIATES_DORMANT && (
@@ -251,13 +243,13 @@ export default function SignupForm() {
             {challenge.status !== 'ready' && <p role="status">{challenge.status === 'unavailable'
               ? t('La verificación no está disponible. El registro por email no puede continuar.', 'Verification is unavailable. Email signup cannot continue.')
               : challenge.status === 'expired' ? t('La verificación ha caducado. Complétala de nuevo.', 'Verification expired. Complete it again.')
-              : t('Completa la verificación de seguridad.', 'Complete the security verification.')}</p>}
+              : translate(lang, 'authBot')}</p>}
             {!signup.blocked && TURNSTILE_SITE_KEY && (challenge.status === 'expired' || challenge.status === 'unavailable' || ['invalid', 'exists', 'bot-denied', 'rate-limited', 'not-issued'].includes(signup.status ?? '')) &&
               <button type="button" onClick={() => { if (!signupPending() && !sessionCookieWriterBusy()) challenge.restart(); }}>{t('Rehacer verificación', 'Redo verification')}</button>}
             {signup.status === 'unconfirmed' && <div role="alert"><p>{t('No se ha confirmado el registro. La solicitud puede seguir en curso; comprueba tu correo antes de volver a registrarte.', 'Signup was not confirmed. The request may still be running; check your email before signing up again.')}</p>
               {signup.canObserve && <button type="button" onClick={signup.observe}>{t('Consultar registro pendiente', 'Check pending signup')}</button>}</div>}
-            {signup.status === 'created' && <p role="status">{t('Cuenta creada. Comprueba tu correo para verificarla.', 'Account created. Check your email to verify it.')}</p>}
-            {signup.status === 'exists' && <p role="alert">{t('Ya existe una cuenta con este email. Inicia sesión o verifica tu correo.', 'An account with this email already exists. Sign in or verify your email.')}</p>}
+            {signup.status === 'created' && <p role="status">{translate(lang, 'authAccountCreated')}</p>}
+            {signup.status === 'exists' && <p role="alert">{translate(lang, 'authAccountExists')}</p>}
             {signup.status === 'invalid' && <p role="alert">{t('Revisa los datos del registro.', 'Check the signup details.')}</p>}
             {signup.status === 'bot-denied' && <p role="alert">{t('La verificación no fue aceptada. Complétala de nuevo.', 'Verification was not accepted. Complete it again.')}</p>}
             {signup.status === 'rate-limited' && <p role="alert">{t('Demasiados intentos. Espera antes de volver a intentarlo.', 'Too many attempts. Wait before trying again.')}</p>}
@@ -273,28 +265,28 @@ export default function SignupForm() {
             <button type="submit" disabled={signup.blocked || google.blocked}
               className="btn-offset w-full py-3.5 font-display font-bold text-[15px] disabled:opacity-60 flex items-center justify-center gap-2">
               {loading ? (
-                <><span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full spin-r" />{t('Creando cuenta...', 'Creating account...')}</>
-              ) : t('Crear cuenta gratis →', 'Create free account →')}
+                <><span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full spin-r" />{translate(lang, 'signingUp')}</>
+              ) : translate(lang, 'signup')}
             </button>
           </form>
 
           <p className="text-zinc-600 text-[13px] mt-5 text-center leading-relaxed">
             {t('Al registrarte aceptas nuestros', 'By signing up you agree to our')}{' '}
-            <a href="/terms" className="text-zinc-400 hover:text-white transition underline">{t('Términos y Condiciones', 'Terms and Conditions')}</a>{' '}
+            <a href="/terms" className="text-zinc-400 hover:text-white transition underline">{translate(lang, 'terms')}</a>{' '}
             {t('y la', 'and our')}{' '}
-            <a href="/privacy" className="text-zinc-400 hover:text-white transition underline">{t('Política de Privacidad', 'Privacy Policy')}</a>.
+            <a href="/privacy" className="text-zinc-400 hover:text-white transition underline">{translate(lang, 'privacy')}</a>.
           </p>
         </div>
 
         <p className="text-zinc-500 text-sm mt-6 text-center">
-          {t('¿Ya tienes cuenta?', 'Already have an account?')}{' '}
-          <a href="/login" className="text-white hover:underline font-medium">{t('Inicia sesión aquí', 'Sign in here')}</a>
+          {translate(lang, 'already')}{' '}
+          <a href="/login" className="text-white hover:underline font-medium">{translate(lang, 'login')}</a>
         </p>
 
         <div className="mt-6 flex justify-center gap-5 text-[13px] text-zinc-600">
-          <a href="/terms" className="hover:text-zinc-400 transition">{t('Términos', 'Terms')}</a>
-          <a href="/privacy" className="hover:text-zinc-400 transition">{t('Privacidad', 'Privacy')}</a>
-          <a href="/legal" className="hover:text-zinc-400 transition">{t('Aviso Legal', 'Legal Notice')}</a>
+          <a href="/terms" className="hover:text-zinc-400 transition">{translate(lang, 'terms')}</a>
+          <a href="/privacy" className="hover:text-zinc-400 transition">{translate(lang, 'privacy')}</a>
+          <a href="/legal" className="hover:text-zinc-400 transition">{translate(lang, 'legal')}</a>
         </div>
       </div>
     </div>

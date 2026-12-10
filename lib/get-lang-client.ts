@@ -5,6 +5,7 @@ export function getLangClient(): Lang {
   const value = document.cookie.match(/(?:^|;\s*)ytubviral_lang=([^;]+)/)?.[1];
   if (isLang(value)) return value;
   const rendered = document.documentElement.lang;
+  if (rendered === 'pt-BR') return 'pt';
   if (isLang(rendered)) return rendered;
   try {
     const stored = localStorage.getItem(LANG_COOKIE);

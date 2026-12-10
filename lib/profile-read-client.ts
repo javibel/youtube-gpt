@@ -1,7 +1,9 @@
 import { decodeDashboardStats } from '@/lib/use-dashboard-stats';
 import type { DashboardStats } from '@/lib/use-dashboard-stats';
 import type { ProfileOwner } from '@/lib/profile-update';
-export type ProfileData = Omit<DashboardStats, 'user'> & { user: DashboardStats['user'] & { lang: 'es' | 'en' } };
+import { isLang, type Lang } from '@/lib/language';
+
+export type ProfileData = Omit<DashboardStats, 'user'> & { user: DashboardStats['user'] & { lang: Lang } };
 export type ProfileReadOutcome = { status: 'ready'; data: ProfileData } | { status: 'error' };
 export interface ProfileRead { readonly owner: ProfileOwner; readonly sequence: number; readonly original: Promise<ProfileReadOutcome>; readonly waiter: Promise<ProfileReadOutcome>; pending: boolean; outcome?: ProfileReadOutcome; waitOutcome?: ProfileReadOutcome }
 const live = new Map<string, ProfileRead>(), settled = new WeakMap<ProfileRead, ProfileReadOutcome>();
@@ -49,7 +51,7 @@ export function beginProfileRead(owner: ProfileOwner, afterCurrent = false): Pro
       const response = await fetch('/api/user/stats', { method: 'GET', redirect: 'error', cache: 'no-store' });
       const value = await profileBody(response);
       const raw = value as { user?: { lang?: unknown } };
-      if (raw?.user?.lang !== 'es' && raw?.user?.lang !== 'en') return failed();
+      if (!isLang(raw?.user?.lang)) return failed();
       const decoded = decodeDashboardStats(value, own.userId, own.email), data = {
         ...decoded, user: Object.freeze({ ...decoded.user, lang: raw.user.lang }),
         stats: Object.freeze(decoded.stats), subscription: decoded.subscription && Object.freeze(decoded.subscription) };

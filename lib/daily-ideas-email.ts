@@ -14,7 +14,8 @@ import { randomUUID } from 'node:crypto';
 import { prepareDomainEmailOriginal, dispatchDomainEmailOriginal } from '@/lib/send-email';
 import { runCronDailyIdeasEmail, type NativeCronDailyIdeasEmail } from '@/lib/cron-dispatch-original';
 import { signUnsubscribe } from '@/lib/email-token';
-import { analyzeTitle, detectCreatorLang, type Lang } from '@/lib/title-score';
+import { legacyLang } from '@/lib/language';
+import { analyzeTitle, type Lang } from '@/lib/title-score';
 import { isInternalAccount } from '@/lib/internal-accounts';
 
 // Hardcoded like lib/lifecycle-emails.ts, NOT read from NEXTAUTH_URL: an email is
@@ -160,8 +161,7 @@ const noPriorLog=`NOT EXISTS(SELECT 1 FROM email_logs WHERE "userId"=$2 AND sequ
 
 async function deliver(row:Source,date:string,at:number,check:()=>void):Promise<boolean> {
   check();const channel=row.user.youtubeToken;if(!eligible(row,date)||!channel||!same(row,await readSource(row.id),date))throw Error('daily_ideas_email_unconfirmed');check();
-  const recent=await prisma.generation.findMany({where:{userId:row.userId,template:{in:['title','description']}},orderBy:{createdAt:'desc'},take:10,select:{output:true}});check();
-  const lang=detectCreatorLang(recent.map(r=>r.output).filter(Boolean),row.user.lang),unsubUrl=BASE+'/api/email/unsubscribe?token='+signUnsubscribe(row.userId);
+  const lang=legacyLang(row.user.lang),unsubUrl=BASE+'/api/email/unsubscribe?token='+signUnsubscribe(row.userId);
   const {subject,html}=buildDailyIdeasEmail(row.ideas as unknown as DailyIdea[],lang,channel.createdAt,unsubUrl,new Date(at));
   const attemptId=randomUUID();let admitted=false,armed=false,issued=false;
   const mail=prepareDomainEmailOriginal({to:row.user.email,subject,html,isTransactional:false,idempotencyKey:attemptId},()=>{

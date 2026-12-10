@@ -5,7 +5,8 @@ import { AFFILIATES_DORMANT } from '@/lib/features';
 import { creatorReferralCode } from '@/lib/creator-referral-code';
 import { randomInt, randomUUID } from 'node:crypto';
 import { prisma } from '@/lib/prisma';
-import { legacyLang } from '@/lib/language';
+import { asLang } from '@/lib/language';
+import { t } from '@/lib/i18n';
 import { verificationEmail } from '@/lib/emails';
 import { sendDomainEmailOriginal } from '@/lib/send-email';
 
@@ -107,17 +108,14 @@ export function dispatchVerificationResend(notice: VerificationNotice): Promise<
       if (!Array.isArray(rows) || rows.length !== 1 || typeof rows[0]?.eligible !== 'boolean') return 'unconfirmed';
       if (!rows[0].eligible) outcome = 'not-issued';
       else {
-        const lang = legacyLang(rows[0].lang);
+        const lang = asLang(rows[0].lang);
         const name = (record.name ?? email!).replace(/[&<>"']/g, character => ({
           '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
         }[character]!));
-        const html = verificationEmail(name, token!, lang)
-          .replace('The code expires in 15 minutes.', 'The code expires 15 minutes after it was requested.')
-          .replace('El código expira en 15 minutos.', 'El código expira 15 minutos después de solicitarlo.');
+        const html = verificationEmail(name, token!, lang);
         outcome = await sendDomainEmailOriginal({
           to: email!,
-          subject: lang === 'en' ? `${token} — Verify your email - YTubViral`
-            : `${token} — Verifica tu email - YTubViral`,
+          subject: `${token} — ${t(lang, 'verify')} - YTubViral`,
           html,
         });
       }

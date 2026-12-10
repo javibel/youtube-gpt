@@ -13,6 +13,8 @@
  */
 import { prisma } from '@/lib/prisma';
 import { sendTransactionalEmail } from '@/lib/send-email';
+import { t } from '@/lib/i18n';
+import { asLang, legacyLang } from '@/lib/language';
 
 const BASE_URL = (process.env.NEXTAUTH_URL ?? 'https://ytubviral.com').trim().replace(/\/$/, '');
 
@@ -112,8 +114,6 @@ function buildOnboardingHtml(name: string, lang: 'es' | 'en'): string {
 </div>`.trim();
 }
 
-import { legacyLang } from '@/lib/language';
-
 export async function sendOnboardingEmails(): Promise<number> {
   const now = new Date();
   const twentyFourHoursAgo = new Date(now.getTime() - 24 * 60 * 60 * 1000);
@@ -146,15 +146,17 @@ export async function sendOnboardingEmails(): Promise<number> {
   let sent = 0;
   for (const user of candidates) {
     try {
-      const lang = legacyLang(user.lang);
+      const locale = asLang(user.lang);
+      const lang = legacyLang(locale);
       const subject = lang === 'es'
         ? '🎬 Tu canal de YouTube te espera — 3 cosas que puedes hacer gratis'
         : '🎬 Your YouTube channel awaits — 3 things you can do for free';
 
       await sendTransactionalEmail({
         to: user.email,
-        subject,
-        html: buildOnboardingHtml(user.name || '', lang),
+        subject: locale === lang ? subject : t(locale, 'seoAction'),
+        html: locale === lang ? buildOnboardingHtml(user.name || '', lang)
+          : `<html lang="${locale}"><body><p>${t(locale, 'welcomeText')}</p><a href="${BASE_URL}/seo-score?lang=${locale}">${t(locale, 'seoAction')}</a></body></html>`,
       });
 
       await prisma.user.update({

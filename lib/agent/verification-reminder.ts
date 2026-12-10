@@ -11,7 +11,8 @@ import {runCronVerificationReminders,type NativeCronVerificationReminders} from 
 const BASE_URL = 'https://ytubviral.com';
 const ENABLED=process.env.VERIFY_REMINDER_ENABLED,LIVE=ENABLED!=='false';
 
-import { legacyLang } from '@/lib/language';
+import { t } from '@/lib/i18n';
+import { asLang, legacyLang } from '@/lib/language';
 
 function buildHtml(name: string, lang: 'es' | 'en'): string {
   const firstName = ((name || '').split(' ')[0] || (lang === 'es' ? 'Hola' : 'Hi')).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]!));
@@ -81,7 +82,10 @@ async function deliver(row:Source,at:number,check:()=>void):Promise<boolean>{
  check();if(!same(row,await read(row.id),at))throw Error('verification_reminder_unconfirmed');check();
  const id=randomUUID(),ordinal=row.sent+1,args=[id,row.id,String(ordinal),row.email,row.name,row.lang,row.createdAt,row.sent,row.lastSentStamp,new Date(at)];
  let admitted=false,armed=false,issued=false;
- const mail=prepareDomainEmailOriginal({to:row.email,subject:row.lang!=='es'?'One step left to get into YTubViral':'Te queda un paso para entrar a YTubViral',html:buildHtml(row.name??'',legacyLang(row.lang)),isTransactional:true,idempotencyKey:id},()=>{check();if(!admitted||!armed||issued)throw Error('verification_reminder_unconfirmed');issued=true;});
+ const lang = asLang(row.lang);
+ const html = lang === 'en' || lang === 'es' ? buildHtml(row.name ?? '', legacyLang(lang))
+   : `<html lang="${lang}"><body><p>${t(lang, 'reminderText')}</p><a href="${BASE_URL}/verify-email?lang=${lang}">${t(lang, 'verifySubmit')}</a></body></html>`;
+ const mail=prepareDomainEmailOriginal({to:row.email,subject:t(lang, 'reminder'),html,isTransactional:true,idempotencyKey:id},()=>{check();if(!admitted||!armed||issued)throw Error('verification_reminder_unconfirmed');issued=true;});
  if(!mail)throw Error('verification_reminder_unconfirmed');
  const admission=await prisma.$transaction(async tx=>{
   check();await tx.$queryRawUnsafe('/* verify-reminder:lock */ SELECT id FROM users WHERE id=$1 FOR UPDATE',row.id);check();

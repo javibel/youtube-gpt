@@ -23,7 +23,7 @@ export default function LiteYouTube({ videoId, title }: { videoId: string; title
     <button
       onClick={() => setActivated(true)}
       className="group absolute inset-0 w-full h-full cursor-pointer"
-      aria-label={`${title} — play`}
+      aria-label={title}
     >
       <img
         src={`https://i.ytimg.com/vi/${videoId}/maxresdefault.jpg`}

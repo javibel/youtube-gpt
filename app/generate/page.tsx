@@ -11,7 +11,9 @@ import { useDashboardStats } from '@/lib/use-dashboard-stats';
 import { useGeneratorChannelStatus } from '@/lib/use-generator-channel-status';
 import { useGeneratorScreenScope, useGeneratorScreenState } from '@/lib/use-generator-screen-scope';
 import { useGeneratorMediaLaunch } from '@/lib/use-generator-media-launch';
-import { useLang } from '@/components/LangProvider';
+import { t as translate } from '@/lib/i18n';
+import type { MessageKey } from '@/lib/i18n/en';
+import { useLang, useLocale } from '@/components/LangProvider';
 import { toast } from '@/components/Toaster';
 import { LockIcon, VideoIcon, WarningIcon, BoltIcon, CheckIcon } from '@/components/icons';
 
@@ -32,17 +34,10 @@ const TPL_META: Record<string, { icon: string; color: string; est: string }> = {
   video_preview:  { icon: '/icons/yt-play.webp', color: '#00D9FF', est: '~30s' },
 };
 
-const TPL_NAMES: Record<string, Record<'es'|'en', string>> = {
-  title:          { es: 'Título',           en: 'Title' },
-  description:    { es: 'Descripción',      en: 'Description' },
-  script:         { es: 'Script',           en: 'Script' },
-  caption:        { es: 'Captions',         en: 'Captions' },
-  thumbnail:      { es: 'Miniatura',        en: 'Thumbnail' },
-  niche_analysis: { es: 'Análisis de nicho',en: 'Niche Analysis' },
-  next_video:     { es: 'Qué grabar',      en: 'Next Video' },
-  series:         { es: 'Plan de serie',    en: 'Series Plan' },
-  shorts_hook:    { es: 'Hook para Shorts', en: 'Shorts Hook' },
-  video_preview:  { es: 'Video Tips',        en: 'Video Tips' },
+const templateNames: Partial<Record<string, MessageKey>> = {
+  title: 'title', description: 'description', script: 'scripts', caption: 'captions', thumbnail: 'thumbnail',
+  niche_analysis: 'nicheAnalysis', next_video: 'nextVideo', series: 'series', shorts_hook: 'shortsHook',
+  video_preview: 'videoTips',
 };
 
 // E2: guided creation pipeline — after a result, suggest the natural next step (same topic carries
@@ -59,6 +54,7 @@ export default function GeneratePage() {
   const router = useRouter();
 
   const lang = useLang();
+  const locale = useLocale();
   const screen = useGeneratorScreenScope(session?.user?.id,session?.user?.email,status,lang);
   const [selectedTemplate, setSelectedTemplate] = useGeneratorScreenState(screen,'title');
   const [formData, setFormData] = useGeneratorScreenState<Record<string, string>>(screen,{ tema: '', tono: 'viral', duracion: '10', plataforma: 'youtube', estilo: 'viral', num_videos: '5', nicho: '', keywords: '', cta: '' });
@@ -175,12 +171,12 @@ export default function GeneratePage() {
         <header className="yv-page-header">
           <div className="yv-page-header__left">
             <span className="yv-page-header__eyebrow">
-              <a href="/dashboard" className="hover:text-white transition">{t('Panel', 'Dashboard')}</a>
+              <a href="/dashboard" className="hover:text-white transition">{translate(locale, 'dashboard')}</a>
               {' / '}
-              {t('Nueva generación', 'New generation')}
+              {translate(locale, 'newGeneration')}
             </span>
-            <h1 className="yv-page-header__title">{t('Nueva generación', 'New generation')}</h1>
-            <p className="yv-page-header__desc">{t('Elige una plantilla y describe tu idea', 'Pick a template and describe your idea')}</p>
+            <h1 className="yv-page-header__title">{translate(locale, 'newGeneration')}</h1>
+            <p className="yv-page-header__desc">{translate(locale, 'pickTemplate')}</p>
           </div>
           <div className="yv-page-header__actions">
             <p className="font-mono-jb text-[13px]" style={{ color: 'var(--yv-text-3)' }}>
@@ -226,7 +222,7 @@ export default function GeneratePage() {
 
         {/* Template picker */}
         <div className="mb-8">
-          <p className="font-mono-jb text-[13px] tracking-wider uppercase mb-3" style={{ color: 'var(--yv-text-3)' }}>01 · {t('¿Qué necesitas?', 'What do you need?')}</p>
+          <p className="font-mono-jb text-[13px] tracking-wider uppercase mb-3" style={{ color: 'var(--yv-text-3)' }}>01 · {translate(locale, 'whatNeeded')}</p>
           <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
             {/* 'reply' is extension-only (needs a specific comment + video, not a free-text idea) — never show it here */}
             {([...Object.keys(TEMPLATES).filter((k) => k !== 'reply'), 'video_preview'] as string[]).map((key) => {
@@ -255,7 +251,7 @@ export default function GeneratePage() {
                     <span className="font-mono-jb text-[13px]" style={{ color: 'var(--yv-text-4)' }}>~{tplMeta.est}</span>
                   </div>
                   <p className="font-display font-semibold text-sm" style={{ color: active ? '#fff' : '#d4d4d8' }}>
-                    {TPL_NAMES[key]?.[lang] ?? key}
+                    {translate(locale, templateNames[key] ?? 'generate')}
                   </p>
                   {isVideoPreview && (
                     <p className="font-mono-jb text-[13px] mt-1" style={{ color: 'var(--yv-text-4)' }}>
@@ -275,7 +271,7 @@ export default function GeneratePage() {
             {selectedTemplate !== 'thumbnail' && (
             <div className="yv-card p-6">
               <div className="flex items-center justify-between mb-3">
-                <label htmlFor="gen-tema" className="font-mono-jb text-[13px] tracking-wider uppercase" style={{ color: 'var(--yv-text-3)' }}>02 · {t('Cuéntanos tu idea', 'Tell us your idea')}</label>
+                <label htmlFor="gen-tema" className="font-mono-jb text-[13px] tracking-wider uppercase" style={{ color: 'var(--yv-text-3)' }}>02 · {translate(locale, 'yourIdea')}</label>
                 <p className="font-mono-jb text-[13px]" style={{ color: 'var(--yv-text-4)' }}>{(formData.tema || '').length} / 500</p>
               </div>
               <textarea
@@ -284,7 +280,7 @@ export default function GeneratePage() {
                 value={formData.tema}
                 onChange={(e) => set('tema', e.target.value.slice(0, 500))}
                 className="soft-field resize-none leading-relaxed"
-                placeholder={t('Describe tu vídeo, canal o idea. Cuanto más específico, mejor.', 'Describe your video, channel or idea. The more specific, the better.')}
+                placeholder={translate(locale, 'ideaPlaceholder')}
               />
               <div className="flex items-center gap-2 mt-3 flex-wrap">
                 <span className="font-mono-jb text-[13px]" style={{ color: 'var(--yv-text-3)' }}>{t('Prueba:', 'Try:')}</span>
@@ -303,11 +299,11 @@ export default function GeneratePage() {
             {/* Secondary fields based on template — hidden for thumbnail (superseded by the canvas editor's own controls) */}
             {selectedTemplate !== 'thumbnail' && (inputs.includes('tono') || inputs.includes('nicho') || inputs.includes('plataforma') || inputs.includes('duracion') || inputs.includes('estilo') || inputs.includes('num_videos') || inputs.includes('keywords') || inputs.includes('cta')) && (
               <div className="yv-card p-6">
-                <p className="font-mono-jb text-[13px] tracking-wider uppercase mb-4" style={{ color: 'var(--yv-text-3)' }}>03 · {t('Ajustes', 'Settings')}</p>
+                <p className="font-mono-jb text-[13px] tracking-wider uppercase mb-4" style={{ color: 'var(--yv-text-3)' }}>03 · {translate(locale, 'settings')}</p>
                 <div className="space-y-5">
                   {inputs.includes('tono') && (
                     <div>
-                      <p id="gen-tono-label" className="font-mono-jb text-[13px] tracking-wider uppercase mb-2" style={{ color: 'var(--yv-text-3)' }}>{t('Tono', 'Tone')}</p>
+                      <p id="gen-tono-label" className="font-mono-jb text-[13px] tracking-wider uppercase mb-2" style={{ color: 'var(--yv-text-3)' }}>{translate(locale, 'tone')}</p>
                       <div className="flex flex-wrap gap-2" role="group" aria-labelledby="gen-tono-label">
                         {(lang === 'en' ? TONES_EN : TONES_ES).map(([k, label]) => (
                           <button key={k} onClick={() => set('tono', k)}
@@ -320,7 +316,7 @@ export default function GeneratePage() {
                   )}
                   {inputs.includes('nicho') && (
                     <div>
-                      <p id="gen-nicho-label" className="font-mono-jb text-[13px] tracking-wider uppercase mb-2" style={{ color: 'var(--yv-text-3)' }}>{t('Nicho', 'Niche')}</p>
+                      <p id="gen-nicho-label" className="font-mono-jb text-[13px] tracking-wider uppercase mb-2" style={{ color: 'var(--yv-text-3)' }}>{translate(locale, 'niche')}</p>
                       <div className="flex flex-wrap gap-2" role="group" aria-labelledby="gen-nicho-label">
                         {(lang === 'en' ? NICHES_EN : NICHES_ES).map(([k, label]) => (
                           <button key={k} onClick={() => set('nicho', k)}
@@ -333,7 +329,7 @@ export default function GeneratePage() {
                   )}
                   {inputs.includes('plataforma') && (
                     <div>
-                      <label htmlFor="gen-plataforma" className="block font-mono-jb text-[13px] tracking-wider uppercase mb-2" style={{ color: 'var(--yv-text-3)' }}>{t('Plataforma', 'Platform')}</label>
+                      <label htmlFor="gen-plataforma" className="block font-mono-jb text-[13px] tracking-wider uppercase mb-2" style={{ color: 'var(--yv-text-3)' }}>{translate(locale, 'platform')}</label>
                       <select id="gen-plataforma" value={formData.plataforma} onChange={(e) => set('plataforma', e.target.value)} className="soft-field py-2 px-3 text-sm">
                         <option value="youtube">YouTube</option>
                         <option value="youtube-shorts">YouTube Shorts</option>
@@ -401,7 +397,7 @@ export default function GeneratePage() {
                 {loading ? (
                   <>
                     <span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full spin-r" />
-                    {t('Generando...', 'Generating...')}
+                    {translate(locale, 'generating')}
                   </>
                 ) : selectedTemplate === 'video_preview' ? (
                   <>
@@ -416,7 +412,7 @@ export default function GeneratePage() {
                 ) : (
                   <>
                     <svg width={16} height={16} viewBox="0 0 24 24" fill="white"><path d="M13 2L3 14h7l-1 8 10-12h-7l1-8z" /></svg>
-                    {textGeneration.retry ? t('Reintentar solicitud', 'Retry request') : t('Generar ahora', 'Generate now')}
+                    {textGeneration.retry ? t('Reintentar solicitud', 'Retry request') : translate(locale, 'generateNow')}
                   </>
                 )}
               </button>
@@ -569,7 +565,7 @@ export default function GeneratePage() {
                         style={{ borderColor: 'var(--yv-brand)', color: 'var(--yv-brand)' }}
                         title={t('Mismo tema, siguiente paso', 'Same topic, next step')}
                       >
-                        {t('Siguiente', 'Next')}: {TPL_NAMES[PIPELINE_NEXT[selectedTemplate]]?.[lang]} →
+                        {translate(locale, 'nextStep')} · {translate(locale, templateNames[PIPELINE_NEXT[selectedTemplate]] ?? 'generate')} →
                       </button>
                     )}
                     {selectedTemplate === 'script' && isPro && (

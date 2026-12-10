@@ -1,11 +1,11 @@
 'use client';
 
-import { useLang } from '@/components/LangProvider';
+import { useLocale } from '@/components/LangProvider';
+import { t } from '@/lib/i18n';
 import LangToggle from '@/components/LangToggle';
 
 export default function PublicNav() {
-  const lang = useLang();
-  const t = (es: string, en: string) => lang === 'en' ? en : es;
+  const lang = useLocale();
 
   return (
     <nav className="flex items-center justify-between px-6 py-4 border-b" style={{ borderColor: 'var(--yv-border)' }}>
@@ -13,11 +13,11 @@ export default function PublicNav() {
         <a href="/" className="font-display font-bold text-lg text-white">YTubViral</a>
         {/* Tools siempre visible (también en móvil) — acceso claro a las free tools */}
         <a href="/tools" className="font-mono-jb text-[13px] transition" style={{ color: 'var(--yv-text-3)' }}>
-          {t('Herramientas', 'Tools')}
+          {t(lang, 'tools')}
         </a>
         <div className="hidden sm:flex items-center gap-4">
           <a href="/trends" className="font-mono-jb text-[13px] transition" style={{ color: 'var(--yv-text-3)' }}>
-            Trending
+            {t(lang, 'trends')}
           </a>
           <a href="/seo-score" className="font-mono-jb text-[13px] transition" style={{ color: 'var(--yv-text-3)' }}>
             SEO Score
@@ -36,10 +36,10 @@ export default function PublicNav() {
             el generador de títulos gratuito en castellano, sin escape hatch. */}
         <LangToggle />
         <a href="/login" className="font-mono-jb text-[13px] px-3 py-1.5 transition" style={{ color: 'var(--yv-text-2)' }}>
-          {t('Entrar', 'Sign in')}
+          {t(lang, 'login')}
         </a>
         <a href="/signup" className="font-mono-jb text-[13px] px-4 py-1.5 rounded-lg transition font-medium" style={{ background: '#e84d5b', color: '#fff' }}>
-          {t('Gratis', 'Free')}
+          {t(lang, 'signup')}
         </a>
       </div>
     </nav>

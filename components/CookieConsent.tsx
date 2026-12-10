@@ -1,7 +1,8 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { useLang } from '@/components/LangProvider';
+import { t } from '@/lib/i18n';
+import { useLocale } from '@/components/LangProvider';
 
 // Consentimiento de cookies (RGPD/AEPD).
 // - ytv_consent=accepted|rejected. Aceptar: 365d. Rechazar: 180d (no re-preguntar enseguida).
@@ -49,9 +50,8 @@ function setConsent(value: 'accepted' | 'rejected') {
 }
 
 export default function CookieConsent() {
-  const lang = useLang();
+  const lang = useLocale();
   const [visible, setVisible] = useState(false);
-  const t = (es: string, en: string) => (lang === 'en' ? en : es);
 
   useEffect(() => {
     if (!consentDecided()) setVisible(true);
@@ -65,18 +65,15 @@ export default function CookieConsent() {
   return (
     <div
       role="dialog"
-      aria-label={t('Consentimiento de cookies', 'Cookie consent')}
+      aria-label={t(lang, 'cookieConsent')}
       className="fixed bottom-0 inset-x-0 z-[200] backdrop-blur-md"
       style={{ background: 'rgba(12,10,15,0.92)', boxShadow: 'inset 0 1px 0 rgba(255,255,255,.1), 0 -20px 50px -20px rgba(0,0,0,.7)' }}
     >
       <div className="max-w-5xl mx-auto px-6 py-4 flex flex-col sm:flex-row items-start sm:items-center gap-4">
         <p className="text-zinc-300 text-sm leading-relaxed flex-1">
-          {t(
-            'Usamos cookies propias, y solo con tu consentimiento una de analítica de uso (Microsoft Clarity). Sin publicidad. Las de sesión e idioma son necesarias y no se desactivan.',
-            'We use first-party cookies, and only with your consent one for usage analytics (Microsoft Clarity). No advertising. Session and language cookies are necessary and always on.'
-          )}{' '}
+          {t(lang, 'cookieText')}{' '}
           <a href="/privacy" className="underline text-zinc-400 hover:text-white transition">
-            {t('Más información', 'Learn more')}
+            {t(lang, 'learnMore')}
           </a>
         </p>
         <div className="flex gap-3 shrink-0">
@@ -84,13 +81,13 @@ export default function CookieConsent() {
             onClick={() => { setConsent('rejected'); setVisible(false); }}
             className="btn-offset btn-offset-ghost px-5 py-2.5 text-[13px] font-display"
           >
-            {t('Rechazar', 'Reject')}
+            {t(lang, 'reject')}
           </button>
           <button
             onClick={() => { setConsent('accepted'); setVisible(false); }}
             className="btn-offset px-5 py-2.5 text-[13px] font-display"
           >
-            {t('Aceptar', 'Accept')}
+            {t(lang, 'accept')}
           </button>
         </div>
       </div>

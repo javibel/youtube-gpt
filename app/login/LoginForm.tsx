@@ -1,17 +1,18 @@
 'use client';
 
-import { useLocale, useSetLang } from '@/components/LangProvider';
+import { useLocale } from '@/components/LangProvider';
 import { useState, useEffect, useRef } from 'react';
 import { useSession } from 'next-auth/react';
 import { useGoogleSignin } from '@/lib/use-google-signin';
 import { sessionCookieWriterBusy, subscribeSessionCookieWriter } from '@/lib/session-cookie-writer';
 import { beginCredentials, claimCredentialsNavigation, observeCredentialsOriginal, retireCredentialsProgress, type CredentialsAttempt, type CredentialsOutcome } from '@/lib/credentials-client';
+import LangToggle from '@/components/LangToggle';
+import { t as translate } from '@/lib/i18n';
 import PasswordInput from '@/components/PasswordInput';
 
 export default function LoginForm({ inviteCreator = false }: { inviteCreator?: boolean }) {
   const { status } = useSession();
   const lang = useLocale();
-  const setLang = useSetLang();
   const context = useRef({});
   const command = useRef<{ attempt: CredentialsAttempt; frame: object } | undefined>(undefined);
   const observer = useRef<ReturnType<typeof observeCredentialsOriginal> | undefined>(undefined);
@@ -35,7 +36,7 @@ export default function LoginForm({ inviteCreator = false }: { inviteCreator?: b
 
   useEffect(() => {
     if (new URLSearchParams(window.location.search).get('verified') === '1') setJustVerified(true);
-    if (new URLSearchParams(window.location.search).get('credentials') === '1') { setShowTotp(true); setError(lang === 'es' ? 'Email, contraseña o código incorrectos.' : 'Incorrect email, password, or code.'); }
+    if (new URLSearchParams(window.location.search).get('credentials') === '1') { setShowTotp(true); setError(translate(lang, 'authInvalid')); }
   }, []);
 
   const t = (es: string, en: string) => lang === 'es' ? es : en;
@@ -90,22 +91,13 @@ export default function LoginForm({ inviteCreator = false }: { inviteCreator?: b
           </svg>
           <span className="font-display font-bold text-[15px] tracking-tight text-white">YTubViral<span style={{ color: 'var(--yv-brand)' }}>.</span>com</span>
         </a>
-        <button
-          disabled={loading || cookieBusy}
-          onClick={() => { if (loading || sessionCookieWriterBusy()) return; const next = lang === 'es' ? 'en' : 'es'; setLang(next); localStorage.setItem('ytubviral_lang', next); document.cookie = `ytubviral_lang=${next};path=/;max-age=31536000;samesite=lax`; }}
-          className="yv-chip flex items-center gap-1 font-mono-jb text-[13px] tracking-wider px-2 py-1"
-        >
-          <span style={{ color: lang === 'es' ? 'white' : '#52525b', fontWeight: lang === 'es' ? 700 : 400 }}>ES</span>
-          <span className="text-zinc-700 mx-0.5">|</span>
-          <span style={{ color: lang === 'en' ? 'white' : '#52525b', fontWeight: lang === 'en' ? 700 : 400 }}>EN</span>
-        </button>
+        <LangToggle reload={false} disabled={loading || pending || cookieBusy} />
       </div>
 
       <div className="w-full max-w-md">
         <div className="mb-8">
-          <p className="font-mono-jb text-[13px] tracking-widest uppercase mb-3" style={{ color: 'var(--yv-brand-lift)' }}>▸ {t('ACCESO', 'SIGN IN')}</p>
-          <h1 className="font-display font-bold text-3xl tracking-tight text-white mb-2">{t('Bienvenido de vuelta', 'Welcome back')}</h1>
-          <p className="text-zinc-400 text-sm">{t('Inicia sesión para seguir creando contenido viral', 'Sign in to keep creating viral content')}</p>
+          <h1 className="font-display font-bold text-3xl tracking-tight text-white mb-2">{translate(lang, 'login')}</h1>
+          <p className="text-zinc-400 text-sm">{translate(lang, 'authSignInPrompt')}</p>
         </div>
 
         <div className="soft-card p-8">
@@ -120,7 +112,7 @@ export default function LoginForm({ inviteCreator = false }: { inviteCreator?: b
               <path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" fill="#FBBC05"/>
               <path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" fill="#EA4335"/>
             </svg>
-            {t('Continuar con Google', 'Continue with Google')}
+            {translate(lang, 'google')}
           </button>
 
 
@@ -134,7 +126,7 @@ export default function LoginForm({ inviteCreator = false }: { inviteCreator?: b
 
           <div className="flex items-center gap-3 my-5">
             <div className="flex-1 h-px" style={{ background: 'rgba(255,255,255,0.08)' }}></div>
-            <span className="text-zinc-600 text-[13px] font-mono-jb">{t('o con email', 'or with email')}</span>
+            <span className="text-zinc-600 text-[13px] font-mono-jb">{translate(lang, 'orEmail')}</span>
             <div className="flex-1 h-px" style={{ background: 'rgba(255,255,255,0.08)' }}></div>
           </div>
 
@@ -147,9 +139,9 @@ export default function LoginForm({ inviteCreator = false }: { inviteCreator?: b
 
             <div>
               <div className="flex items-center justify-between mb-2">
-                <label className="font-mono-jb text-[13px] tracking-wider uppercase text-zinc-500">{t('Contraseña', 'Password')}</label>
+                <label className="font-mono-jb text-[13px] tracking-wider uppercase text-zinc-500">{translate(lang, 'password')}</label>
                 <a href="/forgot-password" className="font-mono-jb text-[13px] tracking-wider text-zinc-500 hover:text-white transition">
-                  {t('¿Olvidaste la contraseña?', 'Forgot password?')}
+                  {translate(lang, 'forgot')}
                 </a>
               </div>
               <PasswordInput disabled={loading || cookieBusy || status === 'loading'} value={password} onChange={(e) => setPassword(e.target.value)}
@@ -159,7 +151,7 @@ export default function LoginForm({ inviteCreator = false }: { inviteCreator?: b
             {showTotp && (
               <div>
                 <label className="block font-mono-jb text-[13px] tracking-wider uppercase text-zinc-500 mb-2">
-                  {t('Código de verificación', 'Verification code')}
+                  {translate(lang, 'authCode')}
                 </label>
                 <input type="text" disabled={loading || cookieBusy || status === 'loading'} inputMode="numeric" autoComplete="one-time-code" value={totp}
                   onChange={(e) => setTotp(e.target.value)}
@@ -186,21 +178,21 @@ export default function LoginForm({ inviteCreator = false }: { inviteCreator?: b
             <button type="submit" disabled={loading || cookieBusy || status === 'loading'}
               className="btn-offset w-full py-3.5 font-display font-bold text-[15px] disabled:opacity-60 flex items-center justify-center gap-2">
               {loading ? (
-                <><span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full spin-r" />{t('Ingresando...', 'Signing in...')}</>
-              ) : t('Entrar →', 'Sign in →')}
+                <><span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full spin-r" />{translate(lang, 'signingIn')}</>
+              ) : translate(lang, 'login')}
             </button>
           </form>
         </div>
 
         <p className="text-zinc-500 text-sm mt-6 text-center">
-          {t('¿No tienes cuenta?', "Don't have an account?")}{' '}
-          <a href="/signup" className="text-white hover:underline font-medium">{t('Regístrate gratis', 'Sign up for free')}</a>
+          {translate(lang, 'noAccount')}{' '}
+          <a href="/signup" className="text-white hover:underline font-medium">{translate(lang, 'signup')}</a>
         </p>
 
         <div className="mt-8 flex justify-center gap-5 text-[13px] text-zinc-600">
-          <a href="/terms" className="hover:text-zinc-400 transition">{t('Términos', 'Terms')}</a>
-          <a href="/privacy" className="hover:text-zinc-400 transition">{t('Privacidad', 'Privacy')}</a>
-          <a href="/legal" className="hover:text-zinc-400 transition">{t('Aviso Legal', 'Legal Notice')}</a>
+          <a href="/terms" className="hover:text-zinc-400 transition">{translate(lang, 'terms')}</a>
+          <a href="/privacy" className="hover:text-zinc-400 transition">{translate(lang, 'privacy')}</a>
+          <a href="/legal" className="hover:text-zinc-400 transition">{translate(lang, 'legal')}</a>
         </div>
       </div>
     </div>

@@ -3,6 +3,9 @@
  * Centralised here to avoid duplication and keep templates in sync.
  */
 
+import { t } from '@/lib/i18n';
+import type { Lang } from '@/lib/language';
+
 // ── Shared layout pieces ─────────────────────────────────────────────────────
 
 function header(lang: string): string {
@@ -18,12 +21,12 @@ function header(lang: string): string {
         </td></tr>`;
 }
 
-function footer(isEn: boolean): string {
+function footer(isEn: boolean, locale: Lang = isEn ? 'en' : 'es'): string {
   return `        <tr><td align="center" style="padding:24px 0 0;">
           <p style="margin:0;font-size:11px;color:#3f3f46;font-family:monospace;">
             &copy; 2026 YTubViral.com &middot;
-            <a href="https://ytubviral.com/terms" style="color:#52525b;text-decoration:none;">${isEn ? 'Terms' : 'Términos'}</a> &middot;
-            <a href="https://ytubviral.com/privacy" style="color:#52525b;text-decoration:none;">${isEn ? 'Privacy' : 'Privacidad'}</a>
+            <a href="https://ytubviral.com/terms" style="color:#52525b;text-decoration:none;">${t(locale, 'terms')}</a> &middot;
+            <a href="https://ytubviral.com/privacy" style="color:#52525b;text-decoration:none;">${t(locale, 'privacy')}</a>
           </p>
         </td></tr>
       </table>
@@ -34,20 +37,17 @@ function footer(isEn: boolean): string {
 
 // ── Verification email ───────────────────────────────────────────────────────
 
-export function verificationEmail(name: string, code: string, lang: 'es' | 'en'): string {
-  const isEn = lang === 'en';
+export function verificationEmail(name: string, code: string, lang: Lang): string {
   return `${header(lang)}
         <tr><td style="background:#111111;border-radius:12px;border:1px solid rgba(255,255,255,0.08);padding:40px;">
           <p style="margin:0 0 16px;font-size:11px;font-weight:600;color:#e84d5b;text-transform:uppercase;letter-spacing:0.15em;font-family:monospace;">
-            ${isEn ? 'CONFIRM YOUR EMAIL' : 'CONFIRMA TU EMAIL'}
+            ${t(lang, 'verify')}
           </p>
           <p style="margin:0 0 8px;font-size:22px;font-weight:800;color:#ffffff;">
-            ${isEn ? `Hi, ${name}.` : `Hola, ${name}.`}
+            ${name}
           </p>
           <p style="margin:0 0 24px;font-size:15px;color:#71717a;line-height:1.7;">
-            ${isEn
-              ? 'Enter this code in YTubViral to verify your email and activate your account. The code expires in 15 minutes.'
-              : 'Introduce este código en YTubViral para verificar tu email y activar tu cuenta. El código expira en 15 minutos.'}
+            ${t(lang, 'verifyBody')} ${t(lang, 'verifyTtl')}
           </p>
           <div style="background:#0a0a0a;border:2px solid rgba(232,77,91,0.3);border-radius:12px;padding:24px;text-align:center;margin-bottom:24px;">
             <p style="margin:0;font-size:36px;font-weight:900;color:#ffffff;letter-spacing:0.3em;font-family:monospace;">
@@ -55,10 +55,10 @@ export function verificationEmail(name: string, code: string, lang: 'es' | 'en')
             </p>
           </div>
           <p style="margin:0;font-size:12px;color:#52525b;">
-            ${isEn ? "If you didn't create an account, you can safely ignore this email." : 'Si no creaste esta cuenta, puedes ignorar este email.'}
+            ${t(lang, 'verifyIgnore')}
           </p>
         </td></tr>
-${footer(isEn)}`;
+${footer(lang !== 'es', lang)}`;
 }
 
 // ── Password changed email ───────────────────────────────────────────────────
@@ -71,7 +71,7 @@ export function passwordChangedEmail(name: string, lang: 'es' | 'en'): string {
             ${isEn ? 'SECURITY NOTICE' : 'AVISO DE SEGURIDAD'}
           </p>
           <p style="margin:0 0 8px;font-size:22px;font-weight:800;color:#ffffff;">
-            ${isEn ? `Hi, ${name}.` : `Hola, ${name}.`}
+            ${name}
           </p>
           <p style="margin:0 0 28px;font-size:15px;color:#71717a;line-height:1.7;">
             ${isEn

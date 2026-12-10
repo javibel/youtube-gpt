@@ -1,12 +1,15 @@
 'use client';
 
+import { t } from '@/lib/i18n';
+import type { Lang } from '@/lib/language';
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { type CheckoutPlan } from '@/lib/checkout-contract';
 import { hostedCheckoutError, requestHostedCheckout } from '@/lib/hosted-checkout-client';
 
-export default function PricingCheckout({ plan, lang, auto, className, style, children }: {
+export default function PricingCheckout({ plan, lang, locale = lang, auto, className, style, children }: {
   plan: CheckoutPlan;
   lang: 'es' | 'en';
+  locale?: Lang;
   auto?: boolean;
   className?: string;
   style?: CSSProperties;
@@ -31,7 +34,7 @@ export default function PricingCheckout({ plan, lang, auto, className, style, ch
   }, [auto]);
   return <>
     <button type="button" className={className} style={style} onClick={openCheckout} disabled={busy}>
-      {busy ? (lang === 'en' ? 'Opening Stripe…' : 'Abriendo Stripe…') : children}
+      {busy ? t(locale, 'signInStripe') : children}
     </button>
     {error && <p role="alert" className="text-sm text-red-300 mt-2">{error}</p>}
   </>;

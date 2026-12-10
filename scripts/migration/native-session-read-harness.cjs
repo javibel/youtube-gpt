@@ -7,7 +7,7 @@ const root=path.resolve(__dirname,'../..'),parentRoot=path.resolve(root,'../../o
 const session=()=>({user:{id:'fixture-one',email:'fixture-one@example.invalid',name:'Fixture',isAdmin:true,requiresTotp:false,requiresVerification:false,authSessionRef:'fixture-session-one'},expires:'2026-11-12T00:00:00.000Z'});
 function fixture({mode='provider',parent=false,sourceOverrides={},siteKey,widgetApi}={}){
  const contexts=new Map(),cache=new Map(),requests=[],timers=new Map(),events=new Map(),channels=[],storage=new Map(),navigation=[],control={};let current,index=0,serial=0,now=0,dirty=false,live=new Set(),effects=[];
- const state={query:{email:'fixture-one@example.invalid'},sessionValue:{data:session(),status:'authenticated',update:async()=>session()},sdkCalls:0,updates:0};
+ const state={locale:'es',query:{email:'fixture-one@example.invalid'},sessionValue:{data:session(),status:'authenticated',update:async()=>session()},sdkCalls:0,updates:0};
  const hooks={
   useState(initial){const c=current,i=index++;if(!c.cells[i])c.cells[i]={value:typeof initial==='function'?initial():initial};return[c.cells[i].value,next=>{c.cells[i].value=typeof next==='function'?next(c.cells[i].value):next;dirty=true;}];},
   useRef(value){return current.cells[index++]??={current:value};},
@@ -48,7 +48,9 @@ function fixture({mode='provider',parent=false,sourceOverrides={},siteKey,widget
    if(id==='@auth/core/errors')return load('auth-errors');
    if(id==='next/navigation')return{useRouter:()=>({push:value=>navigation.push('soft:'+value)}),usePathname:()=>globals.window.location.pathname,useSearchParams:()=>({get:k=>state.query[k]??null,toString:()=>new URLSearchParams(state.query).toString()})};
    if(id==='@/components/CookieConsent')return load('components/CookieConsent.tsx');
-   if(id==='@/components/LangProvider')return {useLang:()=> 'es'};
+   if(id==='@/components/LangProvider'||id==='./LangProvider')return {useLang:()=>state.locale,useLocale:()=>state.locale,useSetLang:()=>value=>{state.locale=value;dirty=true;}};
+   if(id==='@/components/LangToggle')return load('components/LangToggle.tsx');
+   if(id==='@/lib/i18n')return require('./route-harness.cjs').load('lib/i18n/index.ts');
    if(id==='@/components/icons')return load('components/icons/index.tsx');
    if(id==='@/components/PasswordInput')return load('components/PasswordInput.tsx');
    if(id.startsWith('@/lib/'))return load(id.slice(2)+'.ts');

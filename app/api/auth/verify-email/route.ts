@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse, after } from 'next/server';
 import { consumeEmailVerification } from '@/lib/email-verification-server';
 import { sendDomainEmailOriginal } from '@/lib/send-email';
+import { t } from '@/lib/i18n';
 import { asLang } from '@/lib/language';
 import { rateLimitRequest } from '@/lib/rate-limit-db';
 
@@ -31,25 +32,24 @@ export async function POST(request: NextRequest) {
     after(() => noticeOriginal ??= (async () => {
       const firstName = (result.name?.split(' ')[0] || '').replace(/[&<>"']/g, character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[character]!));
       const lang = asLang(result.lang);
-      const es = lang === 'es';
       const notice = await sendDomainEmailOriginal({
         to: result.email,
-        subject: es ? 'Analiza el SEO de tu vídeo' : 'Check your video\'s SEO score',
+        subject: t(lang, 'seoAction'),
         html: `
           <div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;max-width:520px;margin:0 auto;padding:32px 0;">
             <img src="https://ytubviral.com/logo.png" alt="YTubViral" width="120" style="margin-bottom:24px;" />
-            <h1 style="font-size:22px;color:#fff;margin:0 0 12px;">${es ? 'Te damos la bienvenida' : 'Welcome'}${firstName ? `, ${firstName}` : ''}!</h1>
+            <h1 style="font-size:22px;color:#fff;margin:0 0 12px;">${t(lang, 'welcome')}${firstName ? `, ${firstName}` : ''}!</h1>
             <p style="font-size:15px;color:#a1a1aa;line-height:1.6;margin:0 0 24px;">
-              ${es ? 'Tu cuenta está lista. Pega la URL de un vídeo de YouTube para recibir una puntuación SEO de 0 a 100 y sugerencias concretas.' : 'Your account is ready. Start by checking how well your latest video is optimized — paste any YouTube URL and get a score from 0 to 100 with specific fixes.'}
+              ${t(lang, 'welcomeText')}
             </p>
             <a href="https://ytubviral.com/seo-score?lang=${lang}" style="display:inline-block;background:#e84d5b;color:#fff;font-weight:600;font-size:14px;padding:12px 28px;border-radius:8px;text-decoration:none;">
-              ${es ? 'Analiza el SEO de tu vídeo' : 'Check your SEO Score'} →
+              ${t(lang, 'seoAction')} →
             </a>
             <p style="font-size:13px;color:#71717a;margin-top:32px;line-height:1.5;">
-              ${es ? 'También tienes 10 generaciones gratis con IA al mes.' : 'You also get 10 free AI generations per month.'}<br/>
-              · <a href="https://ytubviral.com/generate?template=title" style="color:#e84d5b;text-decoration:none;">${es ? 'Generador de títulos con IA' : 'AI Title Generator'}</a><br/>
-              · <a href="https://ytubviral.com/research" style="color:#e84d5b;text-decoration:none;">${es ? 'Búsqueda de palabras clave' : 'Keyword Research'}</a><br/>
-              · <a href="https://ytubviral.com/generate?template=description" style="color:#e84d5b;text-decoration:none;">${es ? 'Generador de descripciones' : 'Description Generator'}</a>
+              ${t(lang, 'welcomeQuota')}<br/>
+              · <a href="https://ytubviral.com/generate?template=title&lang=${lang}" style="color:#e84d5b;text-decoration:none;">${t(lang, 'aiTitles')}</a><br/>
+              · <a href="https://ytubviral.com/research?lang=${lang}" style="color:#e84d5b;text-decoration:none;">${t(lang, 'keywords')}</a><br/>
+              · <a href="https://ytubviral.com/generate?template=description&lang=${lang}" style="color:#e84d5b;text-decoration:none;">${t(lang, 'descriptions')}</a>
             </p>
             <hr style="border:none;border-top:1px solid #27272a;margin:32px 0 16px;" />
             <p style="font-size:12px;color:#52525b;">YTubViral</p>

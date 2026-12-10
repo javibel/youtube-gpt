@@ -2,7 +2,8 @@
 
 import { useState, useEffect } from 'react';
 import { useSession } from 'next-auth/react';
-import { useLang } from '@/components/LangProvider';
+import { t as translate } from '@/lib/i18n';
+import { useLang, useLocale } from '@/components/LangProvider';
 import DashboardShell from '@/components/DashboardShell';
 import ExitIntentPopup from '@/components/ExitIntentPopup';
 import ExtensionInstallBanner from '@/components/ExtensionInstallBanner';
@@ -189,6 +190,7 @@ function VideoCard({ video, lang, expanded, onToggle }: { video: VideoScore; lan
 function SeoScoreContent() {
   const { data: session, status } = useSession();
   const lang = useLang();
+  const locale = useLocale();
   const isAuthed = status === 'authenticated';
 
   const [urlInput, setUrlInput] = useState('');
@@ -250,21 +252,14 @@ function SeoScoreContent() {
         <div className="yv-page-header__left">
           <span className="yv-page-header__eyebrow">{t('ANÁLISIS SEO', 'SEO ANALYSIS')}</span>
           <h1 className="yv-page-header__title">
-            SEO Score{' '}
-            <span style={{ color: 'var(--yv-brand)' }}>{t('de cualquier vídeo.', 'for any video.')}</span>
+            {translate(locale, 'videoSeo')}
           </h1>
           <p className="yv-page-header__desc">
-            {t(
-              'Pega el enlace de cualquier vídeo de YouTube y obtén un análisis SEO completo con puntuación de 0 a 100 y recomendaciones específicas con IA.',
-              'Paste any YouTube video link and get a complete SEO analysis with a 0-100 score and AI-powered specific recommendations.'
-            )}
+            {translate(locale, 'seoIntro')}
           </p>
           {/* Disclosure requerido por YouTube API Developer Policies III.E.4.h (métricas derivadas) */}
           <p className="text-zinc-600 text-[12px] mt-2">
-            {t(
-              'El SEO Score es una métrica propia de YTubViral calculada a partir de datos de la API de YouTube — no es un dato oficial de YouTube.',
-              'The SEO Score is YTubViral\'s own metric calculated from YouTube API data — it is not an official YouTube metric.'
-            )}
+            {translate(locale, 'videoSeoNotice')}
           </p>
         </div>
       </div>
@@ -273,10 +268,11 @@ function SeoScoreContent() {
         {/* Apilado en móvil: en fila el botón se salía del viewport a 375px (E3) */}
         <div className="flex flex-col sm:flex-row gap-3">
           <input
+            aria-label={translate(locale, 'videoUrl')}
             type="text"
             value={urlInput}
             onChange={e => setUrlInput(e.target.value)}
-            placeholder={t('Pega un enlace de YouTube...', 'Paste a YouTube link...')}
+            placeholder={translate(locale, 'videoUrl')}
             className="yv-input flex-1 text-sm font-mono-jb"
           />
           <button
@@ -288,10 +284,10 @@ function SeoScoreContent() {
             {urlLoading ? (
               <span className="flex items-center gap-2">
                 <span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                {t('Analizando...', 'Analyzing...')}
+                {translate(locale, 'seoWorking')}
               </span>
             ) : (
-              t('Analizar', 'Analyze')
+              translate(locale, 'seoCheck')
             )}
           </button>
         </div>
@@ -309,10 +305,7 @@ function SeoScoreContent() {
         <div className="text-center py-20">
           <div className="mb-4"><img src="/icons/target.webp" alt="" width={56} height={56} className="inline-block object-contain" /></div>
           <p className="font-mono-jb text-sm" style={{ color: 'var(--yv-text-2)' }}>
-            {t(
-              'Pega el enlace de cualquier vídeo de YouTube para obtener su SEO Score gratis.',
-              'Paste any YouTube video link to get its SEO Score for free.'
-            )}
+            {translate(locale, 'seoIntro')}
           </p>
         </div>
       )}
@@ -382,6 +375,7 @@ function SeoScoreContent() {
 export default function SeoScoreClient() {
   const { status } = useSession();
   const lang = useLang();
+  const locale = useLocale();
 
   if (status === 'loading') {
     return (

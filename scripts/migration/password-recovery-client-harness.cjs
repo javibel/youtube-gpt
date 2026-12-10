@@ -48,7 +48,9 @@ function fixture({mode='forgot',parent=false,sourceOverrides={},siteKey,widgetAp
    if(id==='@auth/core/errors')return load('auth-errors');
    if(id==='next/navigation')return{useRouter:()=>({push:value=>navigation.push('soft:'+value)}),usePathname:()=>globals.window.location.pathname,useSearchParams:()=>({get:k=>state.query[k]??null,toString:()=>new URLSearchParams(state.query).toString()})};
    if(id==='@/components/CookieConsent')return load('components/CookieConsent.tsx');
-   if(id==='@/components/LangProvider')return {useLang:()=> 'es'};
+   if(id==='@/components/LangProvider'||id==='./LangProvider')return {useLang:()=> 'es',useLocale:()=> 'es',useSetLang:()=>()=>{}};
+   if(id==='@/components/LangToggle')return load('components/LangToggle.tsx');
+   if(id==='@/lib/i18n')return require('./route-harness.cjs').load('lib/i18n/index.ts');
    if(id==='@/components/icons')return load('components/icons/index.tsx');
    if(id==='next/link')return {default:'link'};
    if(id==='@/components/PasswordRecoveryForm')return load('components/PasswordRecoveryForm.tsx');

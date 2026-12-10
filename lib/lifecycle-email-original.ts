@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { prisma } from '@/lib/prisma';
 import { prepareDomainEmailOriginal, dispatchDomainEmailOriginal } from '@/lib/send-email';
-import { SEQUENCES } from '@/lib/lifecycle-emails';
+import { localizedLifecycleEmail, SEQUENCES } from '@/lib/lifecycle-emails';
 import { isInternalAccount } from '@/lib/internal-accounts';
 
 export type LifecycleSequence = 'conv' | 'onboarding' | 'react';
@@ -117,8 +117,10 @@ export function dispatchLifecycleOriginal(original: LifecycleOriginal): Promise<
           const lang = legacyLang(receipt.lang), name = escape(receipt.name?.split(' ')[0] || (lang === 'en' ? 'there' : 'crack'));
           const templates = captured.sequence === 'conv' ? SEQUENCES.conversion : captured.sequence === 'react' ? SEQUENCES.reactivation : SEQUENCES.onboarding;
           const tpl = (templates as Record<string, { subject: { es: string; en: string }; build: (n: string, l: 'es' | 'en', id: string, e?: Record<string, string | number>) => string }>)[captured.step];
-          const mail = prepareDomainEmailOriginal({ to: receipt.email, subject: tpl.subject[lang],
-            html: tpl.build(name, lang, captured.userId, captured.extra), idempotencyKey: noticeId, isTransactional: false }, captured.beforeEffect);
+          const content = localizedLifecycleEmail(receipt.lang, `${captured.sequence}-${captured.step}`, captured.userId)
+            ?? { subject: tpl.subject[lang], html: tpl.build(name, lang, captured.userId, captured.extra) };
+          const mail = prepareDomainEmailOriginal({ to: receipt.email, ...content, idempotencyKey: noticeId,
+            isTransactional: false }, captured.beforeEffect);
           outcome = mail ? await dispatchDomainEmailOriginal(mail) : 'not-issued';
         }
       }

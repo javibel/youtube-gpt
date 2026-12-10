@@ -1,3 +1,4 @@
+import { isLang as language, type Lang } from '@/lib/language';
 import { beginProfileRead, trustedProfileRead } from '@/lib/profile-read-client';
 import type { ProfileRead } from '@/lib/profile-read-client';
 import type { ProfileOwner, ProfileUpdateInput } from '@/lib/profile-update';
@@ -7,7 +8,6 @@ const attempts = new Map<string, ProfileAttempt>(), selections = new WeakMap<Pro
   settled = new WeakMap<ProfileAttempt, ProfileOutcome>(), reads = new WeakMap<ProfileAttempt, ProfileRead>(), denied = new Set<string>(), owners = new Set<string>(), appliedLanguages = new WeakSet<ProfileAttempt>();
 const identity = (owner: ProfileOwner) => 'ytubviral:profile-update:' + JSON.stringify([owner.userId, owner.email]);
 const id = (v: unknown): v is string => typeof v === 'string' && /^[\w-]{1,128}$/.test(v);
-const language = (v: unknown) => v === 'es' || v === 'en';
 const object = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
 const uncertain = (): ProfileOutcome => Object.freeze({ status: 'unconfirmed' });
 export function validProfileSelection(v: unknown): v is ProfileUpdateInput {
@@ -38,7 +38,7 @@ export function profileValueConfirmed(a: ProfileAttempt, r: ProfileRead): boolea
   return outcome?.status === 'confirmed' && read?.status === 'ready' && r.owner.userId === a.owner.userId && r.owner.email === a.owner.email
     && (outcome.receipt.operation === 'name' ? read.data.user.name === outcome.receipt.name : read.data.user.lang === outcome.receipt.lang);
 }
-export function claimConfirmedProfileLanguage(a: ProfileAttempt, r: ProfileRead): 'es' | 'en' | null {
+export function claimConfirmedProfileLanguage(a: ProfileAttempt, r: ProfileRead): Lang | null {
   const result = trustedProfileOutcome(a);
   if (appliedLanguages.has(a) || result?.status !== 'confirmed' || result.receipt.operation !== 'language' || !profileValueConfirmed(a, r)) return null;
   appliedLanguages.add(a); return result.receipt.lang;

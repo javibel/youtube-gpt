@@ -27,11 +27,11 @@ const jetbrainsMono = JetBrains_Mono({ subsets: ["latin"], weight: ["400", "500"
 export const metadata: Metadata = {
   metadataBase: new URL(BASE_URL),
   title: {
-    default: "YTubViral — Genera contenido viral para YouTube con IA",
+    default: "YTubViral — YouTube SEO and AI tools for creators",
     template: "%s | YTubViral",
   },
   description:
-    "Genera títulos virales, descripciones SEO, scripts, captions y conceptos de miniaturas para YouTube en segundos con inteligencia artificial. Prueba gratis.",
+    "Check video SEO and create YouTube titles, descriptions, scripts, captions and thumbnail concepts with AI.",
   keywords: [
     "generador contenido youtube",
     "títulos virales youtube",
@@ -93,7 +93,7 @@ export default async function RootLayout({
   const lang = await getServerLang();
 
   return (
-    <html lang={lang} className={`${archivo.variable} ${bricolage.variable} ${jetbrainsMono.variable}`}>
+    <html lang={lang === 'pt' ? 'pt-BR' : lang} className={`${archivo.variable} ${bricolage.variable} ${jetbrainsMono.variable}`}>
       <head>
         <meta name="apple-mobile-web-app-capable" content="yes" />
         <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />

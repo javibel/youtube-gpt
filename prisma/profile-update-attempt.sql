@@ -7,13 +7,13 @@ CREATE TABLE profile_update_attempts (
   state TEXT NOT NULL DEFAULT 'pending' CHECK(state IN('pending','complete')),
   "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
   CHECK (key ~ '^[A-Za-z0-9_-]{1,128}$'),
-  CHECK (
+  CONSTRAINT profile_update_attempt_values CHECK (
     (operation='name' AND name IS NOT NULL AND char_length(name) BETWEEN 1 AND 100
       AND ("previousName" IS NULL OR char_length("previousName")<=1000)
       AND name IS DISTINCT FROM "previousName" AND "previousLang" IS NULL AND lang IS NULL)
     OR (operation='language' AND name IS NULL AND "previousName" IS NULL
-      AND "previousLang" IS NOT NULL AND "previousLang" IN('es','en')
-      AND lang IS NOT NULL AND lang IN('es','en') AND lang<>"previousLang")
+      AND "previousLang" IS NOT NULL AND "previousLang" IN('en','es','pt','hi','id','fr','de')
+      AND lang IS NOT NULL AND lang IN('en','es','pt','hi','id','fr','de') AND lang<>"previousLang")
   ),
   UNIQUE("userId",key)
 );

@@ -4,7 +4,7 @@ import { useState, useEffect, useMemo, useRef } from 'react';
 import { useSession } from 'next-auth/react';
 import { useSignout } from '@/lib/use-signout';
 import { useRouter } from 'next/navigation';
-import { useLang, useSetLang } from '@/components/LangProvider';
+import { useLang, useLocale, useSetLang } from '@/components/LangProvider';
 import { useProfileSettings } from '@/lib/use-profile-settings';
 import { usePasswordChange } from '@/lib/use-password-change';
 import { passwordInputError } from '@/lib/password-change-client';
@@ -19,7 +19,8 @@ import DashboardShell from '@/components/DashboardShell';
 import PasswordInput from '@/components/PasswordInput';
 import { CrossIcon, CheckIcon, WarningIcon } from '@/components/icons';
 
-type Lang = 'es' | 'en';
+import { LANGUAGES, LANGUAGE_NAMES, type Lang } from '@/lib/language';
+import { t as translate } from '@/lib/i18n';
 
 export default function ProfilePage() {
   const { data: session, status } = useSession();
@@ -40,6 +41,7 @@ function ProfileAccount({ isCurrent, logout }: { isCurrent: () => boolean; logou
   const { data: session, status } = useSession();
   const router = useRouter();
   const lang = useLang();
+  const locale = useLocale();
   const applyLang = useSetLang();
   const owner = { userId: session?.user?.id ?? '', email: session?.user?.email ?? '' };
   const profile = useProfileSettings(owner, status, lang, isCurrent);
@@ -167,7 +169,7 @@ function ProfileAccount({ isCurrent, logout }: { isCurrent: () => boolean; logou
         {(profile.outcome?.status === 'unconfirmed' || (profile.blocked && !profile.updating && profile.outcome?.status !== 'confirmed')) && <p role="alert">{t('Cambio del perfil sin confirmar. No se reenviará automáticamente.', 'Profile change unconfirmed. It will not be sent again automatically.')} {profile.pending && t('La solicitud original sigue pendiente.', 'The original request is still pending.')}</p>}
         {profile.outcome?.status === 'rejected' && <p role="alert">{t('Cambio rechazado antes de aplicarse. Consulta el perfil antes de elegir otro cambio.', 'Change rejected before applying. Read the profile before choosing another change.')}</p>}
         {profile.outcome?.status === 'confirmed' && !profile.confirmedCurrent && <p role="status">{t('Acuse recibido, pero el perfil actual no está confirmado.', 'Acknowledgement received, but the current profile is unconfirmed.')}</p>}
-        {profile.confirmedCurrent && profile.outcome?.status === 'confirmed' && profile.outcome.receipt.operation === 'language' && <p role="status">{t('Idioma actualizado', 'Language updated')}</p>}
+        {profile.confirmedCurrent && profile.outcome?.status === 'confirmed' && profile.outcome.receipt.operation === 'language' && <p role="status">{translate(locale, 'profileSaved')}</p>}
         {profile.outcome?.status === 'confirmed' && profile.blocked && <p role="alert">{t('Cambio confirmado. No se puede iniciar otro cambio porque el registro local no se pudo liberar.', 'Change confirmed. Another change cannot start because the local record could not be cleared.')}</p>}
         {langApplyError && <p role="alert">{t('El idioma está guardado, pero no se pudo aplicar a esta pantalla.', 'Language is saved, but could not be applied to this screen.')}</p>}
         <button onClick={() => { if (canUseUI()) profile.refresh(); }} disabled={!profile.canObserve() || profile.blocked || profile.readPending} className="font-mono-jb text-[13px] disabled:opacity-50">{t('Actualizar perfil', 'Refresh profile')}</button>
@@ -253,9 +255,9 @@ function ProfileAccount({ isCurrent, logout }: { isCurrent: () => boolean; logou
 
         {/* Language */}
         <div className="yv-card">
-          <p className="font-mono-jb text-[13px] tracking-wider uppercase mb-4" style={{ color: 'var(--yv-text-3)' }}>{t('Idioma', 'Language')}</p>
-          <div className="flex gap-3">
-            {(['es', 'en'] as Lang[]).map(l => (
+          <p className="font-mono-jb text-[13px] tracking-wider uppercase mb-4" style={{ color: 'var(--yv-text-3)' }}>{translate(locale, 'language')}</p>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            {LANGUAGES.map(l => (
               <button
                 key={l}
                 onClick={() => handleLangChange(l)}
@@ -268,7 +270,7 @@ function ProfileAccount({ isCurrent, logout }: { isCurrent: () => boolean; logou
                   boxShadow: profile.data?.user.lang === l ? '0 6px 20px -8px rgba(232,77,91,0.6)' : 'none',
                 }}
               >
-                {l === 'es' ? 'Español' : 'English'}
+                {LANGUAGE_NAMES[l]}
               </button>
             ))}
           </div>
@@ -280,7 +282,7 @@ function ProfileAccount({ isCurrent, logout }: { isCurrent: () => boolean; logou
         {/* Plan — 2026-07-04 (audit E3): was showing "Pro" for Business users (isPro
             covers both) and only linked to /dashboard instead of letting you act here. */}
         <div className="yv-card">
-          <p className="font-mono-jb text-[13px] tracking-wider uppercase mb-4" style={{ color: 'var(--yv-text-3)' }}>{t('Plan', 'Plan')}</p>
+          <p className="font-mono-jb text-[13px] tracking-wider uppercase mb-4" style={{ color: 'var(--yv-text-3)' }}>{translate(locale, 'plan')}</p>
           <div className="flex items-center justify-between flex-wrap gap-3">
             <div>
               <p className="font-display font-bold text-lg text-white flex items-center gap-2">

@@ -1,30 +1,35 @@
 'use client';
 
-import { useState, useEffect } from 'react';
-import { useLang, useSetLang } from './LangProvider';
+import { useLocale, useSetLang } from './LangProvider';
+import { isLang, LANGUAGES, LANGUAGE_NAMES } from '@/lib/language';
+import { t } from '@/lib/i18n';
 
-export default function LangToggle() {
-  const lang = useLang();
+export default function LangToggle({ disabled, reload = true }: { disabled?: boolean; reload?: boolean }) {
+  const lang = useLocale();
   const setLang = useSetLang();
-  const [mounted, setMounted] = useState(false);
-
-  useEffect(() => { setMounted(true); }, []);
-
-  const toggle = () => {
-    setLang(lang === 'es' ? 'en' : 'es');
-  };
-
-  const activeLang = mounted ? lang : 'es';
 
   return (
-    <button
-      onClick={toggle}
-      className="yv-chip flex items-center gap-1 font-mono-jb text-[13px] tracking-wider px-2 py-1"
-      title={activeLang === 'es' ? 'Switch to English' : 'Cambiar a Español'}
-    >
-      <span style={{ color: activeLang === 'es' ? 'white' : '#52525b', fontWeight: activeLang === 'es' ? 700 : 400 }}>ES</span>
-      <span className="text-zinc-700 mx-0.5">|</span>
-      <span style={{ color: activeLang === 'en' ? 'white' : '#52525b', fontWeight: activeLang === 'en' ? 700 : 400 }}>EN</span>
-    </button>
+    <select value={lang} disabled={disabled} aria-label={t(lang, 'language')}
+      className="yv-chip max-w-[9rem] bg-zinc-900 px-2 py-1 text-[13px]"
+      onChange={event => {
+        const selected = event.target.value;
+        if (!isLang(selected)) return;
+        setLang(selected);
+        // Keep attribution and invite parameters on the localized server render.
+        const url = new URL(window.location.href);
+        if (reload) {
+          url.searchParams.set('lang', selected);
+          window.location.assign(url);
+        } else if (url.searchParams.has('lang')) {
+          url.searchParams.set('lang', selected);
+          window.history.replaceState(window.history.state, '', url);
+        }
+      }}>
+      {LANGUAGES.map(language => (
+        <option key={language} value={language} lang={language === 'pt' ? 'pt-BR' : language}>
+          {LANGUAGE_NAMES[language]}
+        </option>
+      ))}
+    </select>
   );
 }

@@ -10,7 +10,8 @@ import {signUnsubscribe} from '@/lib/email-token';
 import {runCronReengagement,type NativeCronReengagement} from '@/lib/cron-dispatch-original';
 const BASE_URL='https://ytubviral.com',ENABLED=process.env.REENGAGEMENT_ENABLED,LIVE=ENABLED==='true';
 const TOKEN=process.env.EMAIL_TOKEN_SECRET,AUTH=process.env.NEXTAUTH_SECRET,SECRET=(TOKEN||AUTH||'').trim();
-import { legacyLang } from '@/lib/language';
+import { t } from '@/lib/i18n';
+import { asLang, legacyLang } from '@/lib/language';
 
 function buildHtml(name: string, lang: 'es' | 'en',userId:string): string {
   const firstName = ((name || '').split(' ')[0] || (lang === 'es' ? 'Hola' : 'Hi')).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]!));
@@ -70,7 +71,10 @@ function same(a:Source,b:Source|null,at:number):boolean{return !!b&&eligible(b,a
 async function deliver(row:Source,at:number,check:()=>void):Promise<boolean>{
  check();if(SECRET.length<32||!same(row,await read(row.id),at))throw Error('reengagement_unconfirmed');check();
  const id=randomUUID(),args=[id,row.id,row.email,row.name,row.lang,row.verifiedStamp,row.generationId,row.generationStamp,new Date(at)];let admitted=false,armed=false,issued=false;
- const mail=prepareDomainEmailOriginal({to:row.email,subject:row.lang!=='es'?'Want to give your channel another shot?':'¿Le damos otra vuelta a tu canal?',html:buildHtml(row.name??'',legacyLang(row.lang),row.id),isTransactional:false,idempotencyKey:id},()=>{check();if(!admitted||!armed||issued)throw Error('reengagement_unconfirmed');issued=true;});if(!mail)throw Error('reengagement_unconfirmed');
+ const lang = asLang(row.lang);
+ const html = lang === 'en' || lang === 'es' ? buildHtml(row.name ?? '', legacyLang(lang), row.id)
+   : `<html lang="${lang}"><body><p>${t(lang, 'reactivateText')}</p><p><a href="${BASE_URL}/seo-score?lang=${lang}">${t(lang, 'seoAction')}</a></p><p><a href="${BASE_URL}/api/email/unsubscribe?token=${encodeURIComponent(signUnsubscribe(row.id))}">${t(lang, 'unsubscribe')}</a></p></body></html>`;
+ const mail=prepareDomainEmailOriginal({to:row.email,subject:t(lang, 'reactivate'),html,isTransactional:false,idempotencyKey:id},()=>{check();if(!admitted||!armed||issued)throw Error('reengagement_unconfirmed');issued=true;});if(!mail)throw Error('reengagement_unconfirmed');
  const admission=await prisma.$transaction(async tx=>{check();await tx.$queryRawUnsafe('/* reengagement:lock */ SELECT id FROM users WHERE id=$1 FOR UPDATE',row.id);check();return tx.$queryRawUnsafe<{userId:string;noticeId:string;sequence:string;step:string}[]>(`/* reengagement:admit */ INSERT INTO lifecycle_email_admissions("userId","noticeId",sequence,step) SELECT $2,$1,'reengagement','initial' WHERE `+sourceCondition+' AND '+exclusions+` ON CONFLICT("userId") DO NOTHING RETURNING "userId","noticeId",sequence,step`,...args);},{isolationLevel:'ReadCommitted'});
  if(!Array.isArray(admission)||admission.length!==1||Object.keys(admission[0]).length!==4||admission[0].userId!==row.id||admission[0].noticeId!==id||admission[0].sequence!=='reengagement'||admission[0].step!=='initial')throw Error('reengagement_unconfirmed');admitted=true;check();
  const negative=await prisma.$queryRawUnsafe<{eligible:boolean}[]>(`/* reengagement:negative */ SELECT EXISTS(SELECT 1 FROM lifecycle_email_admissions a WHERE a."userId"=$2 AND a."noticeId"=$1 AND a.sequence='reengagement' AND a.step='initial' AND `+sourceCondition+' AND '+exclusions+') AS eligible',...args);check();

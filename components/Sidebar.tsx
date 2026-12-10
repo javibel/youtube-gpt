@@ -4,7 +4,9 @@ import { useState, useEffect, useRef } from 'react';
 import { usePathname } from 'next/navigation';
 import { useSession } from 'next-auth/react';
 import { useSignout } from '@/lib/use-signout';
-import { useLang } from './LangProvider';
+import { t as translate } from '@/lib/i18n';
+import type { MessageKey } from '@/lib/i18n/en';
+import { useLocale, useLang } from './LangProvider';
 
 type Lang = 'es' | 'en';
 
@@ -28,6 +30,18 @@ interface NavSection {
 // ruta activa está dentro, recuerda estado por sección en localStorage). Perfil
 // se movió al bloque de usuario del footer. Las futuras herramientas (Fase 8)
 // entran en MORE_SECTIONS — el menú visible apenas crece.
+const localizedLinks: Record<string, MessageKey> = {
+  '/dashboard': 'dashboard', '/generate': 'generate', '/seo-score': 'videoSeo', '/trends': 'trends',
+  '/analytics': 'analytics', '/research': 'keywords', '/optimize': 'optimize', '/subscribers': 'subscribers',
+  '/coach': 'aiCoach', '/generate/bulk': 'bulk', '/calendar': 'calendar', '/ab-test': 'abTesting',
+  '/competitors': 'compareChannels', '/competitors/tracking': 'channelTracking', '/thumbnail-preview': 'thumbnail',
+  '/retention': 'retention', '/revenue': 'revenue', '/audit': 'audit', '/best-time': 'bestTime',
+  '/predictor': 'predictor', '/achievements': 'achievements', '/team': 'teamNav', '/learn': 'learn',
+};
+const localizedSections: Record<string, MessageKey> = {
+  Create: 'create', Research: 'research', Optimize: 'optimize', Channel: 'channel', Account: 'account',
+};
+
 const CORE_ITEMS: NavItem[] = [
   { href: '/dashboard', label: { es: 'Dashboard', en: 'Dashboard' }, iconName: 'grid' },
   { href: '/generate', label: { es: 'Generar', en: 'Generate' }, iconName: 'plus' },
@@ -124,6 +138,7 @@ export default function Sidebar() {
   const pathname = usePathname();
   const { data: session, status } = useSession();
   const lang = useLang();
+  const locale = useLocale();
   const logout = useSignout({ userId: session?.user?.id ?? '', email: session?.user?.email ?? '',
     authSessionRef: (session?.user as { authSessionRef?: string } | undefined)?.authSessionRef }, status, lang, session);
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -216,7 +231,7 @@ export default function Sidebar() {
       </div>
 
       {/* Nav: core siempre visible + secciones colapsables por categoría (14/07) */}
-      <nav className="yv-sidebar__nav" aria-label={lang === 'en' ? 'Tools' : 'Herramientas'}>
+      <nav className="yv-sidebar__nav" aria-label={translate(locale, 'tools')}>
         <div className="yv-sidebar__group">
           {CORE_ITEMS.map(item => {
             const active = isActive(item.href);
@@ -229,7 +244,7 @@ export default function Sidebar() {
                 className={`yv-sidebar__item${active ? ' yv-sidebar__item--active' : ''}`}
               >
                 <span className="yv-sidebar__icon"><YvIcon name={item.iconName} /></span>
-                <span>{item.label[lang]}</span>
+                <span>{localizedLinks[item.href] ? translate(locale, localizedLinks[item.href]) : item.label[lang]}</span>
                 {item.badge && <span className="yv-sidebar__badge">{item.badge}</span>}
               </a>
             );
@@ -248,7 +263,7 @@ export default function Sidebar() {
                 className="yv-sidebar__group-label"
                 style={{ display: 'flex', alignItems: 'center', width: '100%', background: 'none', border: 'none', cursor: 'pointer', textAlign: 'left' }}
               >
-                <span>{section.title[lang]}</span>
+                <span>{localizedSections[section.title.en] ? translate(locale, localizedSections[section.title.en]) : section.title[lang]}</span>
                 <svg
                   width="10" height="10" viewBox="0 0 16 16" aria-hidden="true"
                   style={{ marginLeft: 'auto', transition: 'transform .15s ease', transform: open ? 'rotate(180deg)' : 'none' }}
@@ -267,7 +282,7 @@ export default function Sidebar() {
                     className={`yv-sidebar__item${active ? ' yv-sidebar__item--active' : ''}`}
                   >
                     <span className="yv-sidebar__icon"><YvIcon name={item.iconName} /></span>
-                    <span>{item.label[lang]}</span>
+                    <span>{localizedLinks[item.href] ? translate(locale, localizedLinks[item.href]) : item.label[lang]}</span>
                     {item.badge && <span className="yv-sidebar__badge">{item.badge}</span>}
                   </a>
                 );
@@ -287,7 +302,7 @@ export default function Sidebar() {
               </span>
               {usage.plan === 'free' && (
                 <a href="/pricing" style={{ fontSize: 11, color: 'var(--yv-brand)', fontFamily: 'var(--font-mono-jb)', textDecoration: 'none' }}>
-                  {t('Mejorar', 'Upgrade')}
+                  {translate(locale, 'upgrade')}
                 </a>
               )}
             </div>
@@ -307,7 +322,7 @@ export default function Sidebar() {
           <a
             href="/profile"
             onClick={() => setMobileOpen(false)}
-            title={t('Ver perfil', 'View profile')}
+            title={translate(locale, 'profile')}
             style={{ display: 'flex', alignItems: 'center', gap: 'inherit', flex: 1, minWidth: 0, textDecoration: 'none', color: 'inherit' }}
           >
             <div className="yv-sidebar__avatar">{userInitial}</div>
@@ -321,8 +336,8 @@ export default function Sidebar() {
           </a>
           <button
             className="yv-sidebar__signout"
-            aria-label={t('Cerrar sesión', 'Sign out')}
-            title={t('Cerrar sesión', 'Sign out')}
+            aria-label={translate(locale, 'logout')}
+            title={translate(locale, 'logout')}
             onClick={logout.start}
             disabled={!logout.canStart}
             aria-busy={logout.waiting}
@@ -363,7 +378,7 @@ export default function Sidebar() {
       <button
         onClick={() => setMobileOpen(true)}
         className="yv-sidebar-mobile-toggle"
-        aria-label={lang === 'en' ? 'Open navigation menu' : 'Abrir menú de navegación'}
+        aria-label={translate(locale, 'menu')}
         aria-expanded={mobileOpen}
       >
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ color: 'var(--yv-text-3)' }}>
@@ -378,14 +393,14 @@ export default function Sidebar() {
             ref={drawerRef}
             className="yv-sidebar yv-sidebar--mobile"
             role="dialog"
-            aria-label={lang === 'en' ? 'Navigation menu' : 'Menú de navegación'}
+            aria-label={translate(locale, 'navigation')}
             onClick={e => e.stopPropagation()}
             onKeyDown={handleDrawerKeyDown}
           >
             <button
               onClick={() => setMobileOpen(false)}
               className="yv-sidebar-close"
-              aria-label={lang === 'en' ? 'Close menu' : 'Cerrar menú'}
+              aria-label={translate(locale, 'closeMenu')}
             >
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                 <path d="M18 6 6 18"/><path d="m6 6 12 12"/>

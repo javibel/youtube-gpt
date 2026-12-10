@@ -1,12 +1,11 @@
 import type { Metadata } from 'next';
+import { getServerLang } from '@/lib/server-lang';
+import { localizedMetadata } from '@/lib/i18n/metadata';
 import LandingContent from '@/components/LandingContent';
 
-export const metadata: Metadata = {
-  title: 'YTubViral — Free YouTube SEO Score & AI Tools for Creators',
-  description:
-    'Paste any YouTube video and get an instant SEO score with specific fixes. Plus AI-powered titles, scripts, keyword research and competitor analysis. Start free.',
-  alternates: { canonical: 'https://ytubviral.com' },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  return localizedMetadata('/', await getServerLang(), 'landingTitle', 'heroDescription');
+}
 
 export default async function LandingPage() {
   const jsonLd = [

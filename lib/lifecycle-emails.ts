@@ -3,6 +3,9 @@
  * Comerciales — SIEMPRE llevan link de baja en el footer (LSSI).
  * Estilo alineado con lib/emails.ts. Bilingüe ES/EN.
  */
+import { asLang, type Lang } from '@/lib/language';
+import { t } from '@/lib/i18n';
+import type { MessageKey } from '@/lib/i18n/en';
 import { signUnsubscribe } from './email-token';
 
 const BASE = 'https://ytubviral.com';
@@ -12,8 +15,7 @@ function utm(path: string, campaign: string): string {
   return `${BASE}${path}${sep}utm_source=email&utm_medium=lifecycle&utm_campaign=${campaign}`;
 }
 
-function shell(lang: 'es' | 'en', userId: string, campaign: string, inner: string): string {
-  const isEn = lang === 'en';
+function shell(lang: Lang, userId: string, campaign: string, inner: string): string {
   const unsubUrl = `${BASE}/api/email/unsubscribe?token=${signUnsubscribe(userId)}`;
   return `<!DOCTYPE html><html lang="${lang}"><head><meta charset="UTF-8"></head>
 <body style="margin:0;padding:0;background:#0a0a0a;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;">
@@ -31,11 +33,11 @@ function shell(lang: 'es' | 'en', userId: string, campaign: string, inner: strin
         <tr><td align="center" style="padding:24px 0 0;">
           <p style="margin:0 0 6px;font-size:11px;color:#3f3f46;font-family:monospace;">
             &copy; 2026 YTubViral.com &middot;
-            <a href="${BASE}/terms" style="color:#52525b;text-decoration:none;">${isEn ? 'Terms' : 'Términos'}</a> &middot;
-            <a href="${BASE}/privacy" style="color:#52525b;text-decoration:none;">${isEn ? 'Privacy' : 'Privacidad'}</a>
+            <a href="${BASE}/terms" style="color:#52525b;text-decoration:none;">${t(lang, 'terms')}</a> &middot;
+            <a href="${BASE}/privacy" style="color:#52525b;text-decoration:none;">${t(lang, 'privacy')}</a>
           </p>
           <p style="margin:0;font-size:11px;color:#3f3f46;font-family:monospace;">
-            <a href="${unsubUrl}" style="color:#52525b;text-decoration:underline;">${isEn ? 'Unsubscribe from these emails' : 'Darme de baja de estos emails'}</a>
+            <a href="${unsubUrl}" style="color:#52525b;text-decoration:underline;">${t(lang, 'unsubscribe')}</a>
           </p>
         </td></tr>
       </table>
@@ -206,6 +208,32 @@ export const D2_paymentFailed: Tpl = {
       sign(en));
   },
 };
+
+const localizedSteps: Record<string, readonly [MessageKey, MessageKey, MessageKey, string]> = {
+  'onboarding-a1': ['seoAction', 'welcomeText', 'seoAction', '/seo-score'],
+  'onboarding-a2': ['generateTitles', 'generateTitlesText', 'aiTitles', '/generate?template=title'],
+  'onboarding-a3': ['connectChannel', 'connectText', 'connectChannel', '/dashboard'],
+  'onboarding-a4': ['trends', 'trendsText', 'trends', '/trends'],
+  'onboarding-a5': ['feedbackTitle', 'feedbackText', 'dashboard', '/dashboard'],
+  'react-b1': ['reactivate', 'reactivateText', 'generate', '/generate'],
+  'react-b2': ['feedbackTitle', 'feedbackText', 'dashboard', '/dashboard'],
+  'conv-c1': ['quotaUsed', 'quotaText', 'viewPlans', '/pricing'],
+  'conv-c2': ['proTitle', 'proText', 'viewPlans', '/pricing'],
+  'conv-c3': ['coachTitle', 'coachText', 'viewPlans', '/pricing'],
+};
+
+export function localizedLifecycleEmail(locale: unknown, campaign: string, userId: string) {
+  const lang = asLang(locale);
+  const copy = localizedSteps[campaign];
+  if (!copy || lang === 'en' || lang === 'es') return null;
+  const [subject, body, cta, path] = copy;
+  const link = new URL(utm(path, campaign));
+  link.searchParams.set('lang', lang);
+  return {
+    subject: t(lang, subject),
+    html: shell(lang, userId, campaign, h(t(lang, subject)) + p(t(lang, body)) + button(link.href, t(lang, cta)) + sign(true)),
+  };
+}
 
 export const SEQUENCES = {
   onboarding: { a1: A1_seoScore, a2: A2_generate, a3: A3_connect, a4: A4_discover, a5: A5_feedback },

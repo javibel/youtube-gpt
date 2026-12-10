@@ -1,13 +1,12 @@
 import type { Metadata } from 'next';
 import { Suspense } from 'react';
+import { getServerLang } from '@/lib/server-lang';
+import { localizedMetadata } from '@/lib/i18n/metadata';
 import SeoScoreClient from './SeoScoreClient';
 
-export const metadata: Metadata = {
-  title: 'Free YouTube SEO Score — Analyze Any Video',
-  description:
-    'Paste any YouTube video link and get an instant SEO score from 0 to 100 with AI-powered recommendations. Free, no signup required.',
-  alternates: { canonical: 'https://ytubviral.com/seo-score' },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  return localizedMetadata('/seo-score', await getServerLang(), 'videoSeo', 'heroDescription');
+}
 
 export default function SeoScorePage() {
   return (

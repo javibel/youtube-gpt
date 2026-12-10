@@ -39,6 +39,7 @@ for (const fixture of [
   { lang: 'es', currency: 'eur', seats: 0, monthly: '9,99€', yearly: '99,99€' },
   { lang: 'es', currency: 'eur', seats: 8, monthly: '4,99€', yearly: '49,99€' },
   { lang: 'en', currency: 'usd', seats: 8, monthly: '$4.99', yearly: '$49.99' },
+  { lang: 'pt', currency: 'usd', seats: 8, monthly: '$4.99', yearly: '$49.99' },
 ]) {
   test('pricing page renders real availability: ' + fixture.lang + '/' + fixture.seats, async () => {
     const { seats, lang, currency, monthly, yearly } = fixture;
@@ -49,6 +50,7 @@ for (const fixture of [
       '@/components/icons': icons, '@/lib/pricing': pricing, '@/lib/checkout-contract': contract,
       '@/components/CurrencyProvider': { useCurrency: () => currency },
       '@/components/PricingCheckout': PricingCheckout,
+      '@/lib/language': load('lib/language.ts'), '@/lib/i18n': load('lib/i18n/index.ts'),
     };
     deps['@/components/PriceTag'] = view('components/PriceTag.tsx', deps);
     const PricingSection = view('components/PricingSection.tsx', deps);
@@ -60,12 +62,13 @@ for (const fixture of [
       '@/lib/server-lang': { getServerLang: () => lang },
       '@/components/PricingSection': PricingSection,
       '@/components/PricingComparisonTable': empty, '@/components/PricingFAQ': empty,
+      '@/components/LangToggle': empty, '@/lib/i18n/metadata': {},
     });
     const html = renderToStaticMarkup(await PricingPage({ searchParams: Promise.resolve({ lang }) }));
     assert(html.includes(monthly) && html.includes(yearly));
     assert(html.includes('data-plan="monthly"') && html.includes('data-plan="yearly"'));
     if (seats > 0) {
-      assert(html.includes(lang === 'es' ? 'quedan 8 de 20 plazas' : '8 of 20 spots left'));
+      assert(html.includes({ es: 'Quedan 8 de 20 plazas', en: '8 of 20 spots left', pt: 'Restam 8 de 20 vagas' }[lang]));
       assert.match(html, /<del[^>]*>(?:9,99€|\$9\.99)<\/del>/);
       assert.match(html, /<del[^>]*>(?:99,99€|\$99\.99)<\/del>/);
     } else {

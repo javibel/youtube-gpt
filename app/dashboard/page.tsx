@@ -4,7 +4,8 @@ import { useSession } from 'next-auth/react';
 import DashboardShell from '@/components/DashboardShell';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useState, Suspense, lazy, useCallback } from 'react';
-import { useLang } from '@/components/LangProvider';
+import { t as translate } from '@/lib/i18n';
+import { useLang, useLocale } from '@/components/LangProvider';
 import { useCurrency } from '@/components/CurrencyProvider';
 import { FOUNDER_PRICES, PRICES, formatPrice, founderPriceLabel } from '@/lib/pricing';
 import { useFounderOffer } from '@/lib/use-founder-offer';
@@ -79,6 +80,7 @@ export default function DashboardPage() {
   const [reviewSaved, setReviewSaved] = useState(false);
   const [existingReview, setExistingReview] = useState<{ rating: number; text: string; status: string } | null>(null);
   const lang = useLang();
+  const locale = useLocale();
   const currency = useCurrency();
   const founderActive = useFounderOffer(status === 'authenticated' && !!data?.stats && !data.stats.isPro);
   const proPlan = billingPlan === 'yearly' ? 'yearly' : 'monthly';
@@ -333,7 +335,7 @@ function handleCopy(id: string, out: string) {
                   ))}
                 </div>
                 <h2 className="font-display font-bold text-xl text-white mb-2">
-                  {t('¿De qué trata tu próximo vídeo?', 'What\'s your next video about?')}
+                  {translate(locale, 'newVideoTopic')}
                 </h2>
                 <p className="text-zinc-400 text-sm mb-5 max-w-sm mx-auto">
                   {t(
@@ -488,7 +490,7 @@ function handleCopy(id: string, out: string) {
         <header className="yv-page-header">
           <div className="yv-page-header__left">
             <span className="yv-page-header__eyebrow">{t('PANEL DE CONTROL', 'DASHBOARD')}</span>
-            <h1 className="yv-page-header__title">{t('Buenas', 'Hey')}, {firstName}.</h1>
+            <h1 className="yv-page-header__title">{translate(locale, 'helloName', { name: firstName })}</h1>
             <p className="yv-page-header__desc">{t('Tu motor de contenido te espera.', 'Your content engine is ready.')}</p>
           </div>
           <div className="yv-page-header__actions">
@@ -768,7 +770,7 @@ function handleCopy(id: string, out: string) {
           </div>
 
           {/* Referral card — hibernado, ver docs/hibernacion-afiliados-referidos-2026-07-11.md */}
-          {CREATOR_REFERRALS_ENABLED && <ReferralCard lang={lang} />}
+          {CREATOR_REFERRALS_ENABLED && <ReferralCard lang={locale} />}
 
           {/* My Previews — TV3 decorative + title list */}
           {(isPro || dbPreviews.length > 0 || previewListLoading || previewListError) && (
@@ -942,7 +944,7 @@ function handleCopy(id: string, out: string) {
             <div className="flex items-end justify-between mb-4 flex-wrap gap-3">
               <div>
                 <p className="font-mono-jb text-[13px] tracking-[0.3em] uppercase mb-2" style={{ color: 'var(--yv-brand)' }}>HISTORY</p>
-                <h2 className="font-display font-bold text-2xl">{t('Generaciones recientes', 'Recent generations')}</h2>
+                <h2 className="font-display font-bold text-2xl">{translate(locale, 'recentGenerations')}</h2>
                 <button onClick={refreshHistory} disabled={historyLoading} className="font-mono-jb text-[12px] mt-2 disabled:opacity-50" style={{ color: 'var(--yv-brand)' }}>
                   {t('Actualizar historial', 'Refresh history')}
                 </button>

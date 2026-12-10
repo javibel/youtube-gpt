@@ -3,6 +3,7 @@ import { authConfig } from "./auth.config";
 import { getDemoResponse } from "@/lib/demo-data";
 import { NextRequest, NextResponse } from "next/server";
 import type { Session } from "next-auth";
+import { isLang, LANG_COOKIE, LANG_HEADER, LANG_MAX_AGE, requestLanguage } from '@/lib/language';
 import { CREATOR_REFERRAL_COOKIE, CREATOR_REFERRAL_MAX_AGE, creatorReferralCode } from "@/lib/creator-referral-code";
 
 // Keep this JWT-only boundary on Edge. Next16's proxy.ts always runs on Node,
@@ -11,7 +12,6 @@ import { CREATOR_REFERRAL_COOKIE, CREATOR_REFERRAL_MAX_AGE, creatorReferralCode 
 // Do not import @/auth here: the existing authConfig preserves the cookie gates
 // without pulling Prisma or provider preparation into navigation.
 const { auth } = NextAuth(authConfig);
-import { isLang, LANG_COOKIE, LANG_HEADER, LANG_MAX_AGE, requestLanguage } from '@/lib/language';
 
 const protectedRoutes = [
   "/dashboard", "/generate", "/admin", "/profile", "/ab-test",

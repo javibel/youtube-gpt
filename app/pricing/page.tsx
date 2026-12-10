@@ -8,27 +8,19 @@ import { founderSeatsLeft } from '@/lib/founder-offer';
 import PricingSection from '@/components/PricingSection';
 import PricingComparisonTable from '@/components/PricingComparisonTable';
 import PricingFAQ from '@/components/PricingFAQ';
-import { getLegacyServerLang } from '@/lib/server-lang';
+import { getServerLang } from '@/lib/server-lang';
+import { t } from '@/lib/i18n';
+import { localizedMetadata } from '@/lib/i18n/metadata';
+import LangToggle from '@/components/LangToggle';
 import { LockIcon, UndoIcon, CancelIcon, ShieldCheckIcon } from '@/components/icons';
 
-export const metadata: Metadata = {
-  title: 'Pricing — Free, Pro & Business Plans | YTubViral',
-  description:
-    'Compare YTubViral plans. Free forever with 14 AI-powered YouTube tools. Pro at 9.99 EUR/mo for unlimited access. Business at 29.99 EUR/mo for teams.',
-  alternates: { canonical: 'https://ytubviral.com/pricing' },
-  openGraph: {
-    title: 'YTubViral Pricing — Free, Pro & Business',
-    description: 'Compare plans. Start free with 14 AI tools for YouTube creators.',
-    url: 'https://ytubviral.com/pricing',
-    type: 'website',
-    images: [{ url: '/og-image.png', width: 1200, height: 630 }],
-  },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  return localizedMetadata('/pricing', await getServerLang(), 'pricing', 'plansDescription');
+}
 
 export default async function PricingPage({ searchParams }: { searchParams: Promise<{ checkout?: string; lang?: string }> }) {
-  const [query, session] = await Promise.all([searchParams, auth()]);
+  const [query, session, lang] = await Promise.all([searchParams, auth(), getServerLang()]);
   const checkout = parseCheckoutPlan(query.checkout);
-  const lang = query.lang === 'es' || query.lang === 'en' ? query.lang : await getLegacyServerLang();
   const user = session?.user as { id?: string; requiresVerification?: boolean } | undefined;
   if (checkout && !user?.id) redirect(signupForPlan(checkout, lang));
   const [accountPlan, founderSeats] = await Promise.all([
@@ -63,10 +55,11 @@ export default async function PricingPage({ searchParams }: { searchParams: Prom
           }),
         }}
       />
-      <div className="max-w-6xl mx-auto px-6 pt-8 pb-4">
+      <div className="max-w-6xl mx-auto px-6 pt-8 pb-4 flex justify-between items-center">
         <Link href="/" className="text-zinc-500 text-sm hover:text-white transition">
-          ← {lang === 'en' ? 'Back to home' : 'Volver al inicio'}
+          ← {t(lang, 'home')}
         </Link>
+        <LangToggle />
       </div>
       <PricingSection lang={lang} accountPlan={accountPlan} checkout={autoCheckout}
         founderSeats={!accountPlan || accountPlan === 'free' ? founderSeats : 0} />
@@ -74,16 +67,16 @@ export default async function PricingPage({ searchParams }: { searchParams: Prom
       {/* Trust badges */}
       <div style={{ background: 'var(--yv-bg-0)' }}>
         <div className="max-w-4xl mx-auto px-6 py-8 grid grid-cols-2 md:grid-cols-4 gap-6 text-center">
-          {[
-            { Icon: LockIcon, es: 'Pago seguro con Stripe', en: 'Secure payment via Stripe' },
-            { Icon: UndoIcon, es: 'Garantía de 30 días', en: '30-day money-back' },
-            { Icon: CancelIcon, es: 'Cancela cuando quieras', en: 'Cancel anytime' },
-            { Icon: ShieldCheckIcon, es: 'Cumplimiento RGPD', en: 'GDPR compliant' },
-          ].map((b, i) => (
+          {([
+            { Icon: LockIcon, label: 'securePayment' },
+            { Icon: UndoIcon, label: 'guarantee' },
+            { Icon: CancelIcon, label: 'cancelAnytime' },
+            { Icon: ShieldCheckIcon, label: 'gdpr' },
+          ] as const).map((b, i) => (
             <div key={i} className="flex flex-col items-center gap-2">
               <span className="text-zinc-400" aria-hidden><b.Icon size={24} /></span>
               <span className="font-mono-jb text-[13px] tracking-wider uppercase text-zinc-400">
-                {lang === 'en' ? b.en : b.es}
+                {t(lang, b.label)}
               </span>
             </div>
           ))}

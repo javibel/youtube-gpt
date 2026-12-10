@@ -4,6 +4,8 @@ import { useLocale } from '@/components/LangProvider';
 import { useState, useEffect, useRef, Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { useSession } from 'next-auth/react';
+import LangToggle from '@/components/LangToggle';
+import { t as translate } from '@/lib/i18n';
 import PasswordInput from '@/components/PasswordInput';
 import { beginEmailCommand, claimEmailNavigation, emailVerificationBlocked, observeEmailOriginal, retireEmailProgress, type EmailAttempt, type EmailOutcome } from '@/lib/email-verification-client';
 import { subscribeSessionCookieWriter } from '@/lib/session-cookie-writer';
@@ -58,8 +60,8 @@ function VerifyEmailContent() {
     observer.current = undefined;
     if (!active()) return;
     setDisplay({ frame: ownCommand.frame, kind: ownCommand.attempt.kind, waiting: false, outcome });
-    if (outcome.status === 'invalid') setError(t('Código incorrecto. Puedes introducir otro.', 'Incorrect code. You can enter another.'));
-    else if (outcome.status === 'expired') setError(t('El código ha expirado. Solicita uno nuevo.', 'The code expired. Request another.'));
+    if (outcome.status === 'invalid') setError(translate(lang, 'invalidCode'));
+    else if (outcome.status === 'expired') setError(translate(lang, 'expiredCode'));
     else if (outcome.status === 'rate-limited') setError(t('Demasiados intentos. Espera antes de enviar otra solicitud.', 'Too many attempts. Wait before sending another request.'));
     else if (outcome.status === 'not-issued') setError(t('No se envió la solicitud. Puedes intentarlo de nuevo.', 'The request was not sent. You can try again.'));
     else if (outcome.status === 'unconfirmed' || outcome.status === 'login-unconfirmed') setError(t('No se ha confirmado la solicitud. Consulta el intento pendiente.', 'The request was not confirmed. Check the pending attempt.'));
@@ -108,6 +110,7 @@ function VerifyEmailContent() {
         </a>
       </div>
 
+      <div className="absolute top-6 right-6"><LangToggle reload={false} disabled={blocked || verifying || resending} /></div>
       <div className="w-full max-w-md">
         <div className="soft-card p-8 rounded-2xl">
 
@@ -118,7 +121,7 @@ function VerifyEmailContent() {
                 {t('EMAIL VERIFICADO', 'EMAIL VERIFIED')}
               </p>
               <h1 className="font-display font-bold text-2xl text-white mb-3">
-                {t('Email confirmado', 'Email confirmed')}
+                {translate(lang, 'verifyDone')}
               </h1>
               <p className="text-zinc-400 text-sm">
                 {current?.outcome?.status === 'login-unconfirmed' ? t('El acceso sigue sin confirmar.', 'Sign-in is still unconfirmed.') : t('Redirigiendo...', 'Redirecting...')}
@@ -126,18 +129,11 @@ function VerifyEmailContent() {
             </div>
           ) : (
             <div>
-              <p className="font-mono-jb text-[13px] tracking-[0.3em] uppercase mb-3" style={{ color: 'var(--red)' }}>
-                {t('VERIFICA TU EMAIL', 'VERIFY YOUR EMAIL')}
-              </p>
               <h1 className="font-display font-bold text-2xl text-white mb-3">
-                {t('Introduce el código', 'Enter the code')}
+                {translate(lang, 'verify')}
               </h1>
               <p className="text-zinc-400 text-sm mb-6">
-                {t(
-                  'Te hemos enviado un código de 6 dígitos a ',
-                  "We've sent a 6-digit code to "
-                )}
-                {email ? <span className="text-white font-medium">{email}</span> : t('tu email', 'your email')}
+                {translate(lang, 'verifyDesc')} {email && <span className="text-white font-medium">{email}</span>}
               </p>
 
               {/* Email input (if not from URL) */}
@@ -183,13 +179,13 @@ function VerifyEmailContent() {
               {verifying && (
                 <div className="flex items-center justify-center gap-2 text-zinc-400 text-sm mb-4">
                   <span className="w-4 h-4 border-2 border-zinc-400 border-t-transparent rounded-full spin-r" />
-                  {t('Verificando...', 'Verifying...')}
+                  {translate(lang, 'authVerifyWait')}
                 </div>
               )}
 
               {resent ? (
                 <p className="text-center text-sm text-zinc-400 mb-4">
-                  {t('Solicitud de código aceptada. Revisa tu bandeja.', 'Code request accepted. Check your inbox.')}
+                  {translate(lang, 'authCodeAccepted')}
                 </p>
               ) : (
                 <p className="text-center text-sm text-zinc-500 mb-4">
@@ -199,14 +195,14 @@ function VerifyEmailContent() {
                     disabled={blocked}
                     className="text-white hover:underline disabled:opacity-50"
                   >
-                    {resending ? t('Enviando...', 'Sending...') : t('Reenviar código', 'Resend code')}
+                    {resending ? t('Enviando...', 'Sending...') : translate(lang, 'resend')}
                   </button>
                 </p>
               )}
 
               <div className="mt-6 pt-6" style={{ boxShadow: 'inset 0 1px 0 rgba(255,255,255,.05)' }}>
                 <a href="/login" className="text-zinc-500 text-[13px] hover:text-zinc-300 transition">
-                  &#8592; {t('Volver al login', 'Back to login')}
+                  &#8592; {translate(lang, 'login')}
                 </a>
               </div>
             </div>
