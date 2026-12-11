@@ -13,6 +13,7 @@ const {couponId, env, founderStripeFixture} = require('./founder-stripe-fixture.
 const sql = new DatabaseSync(':memory:');
 sql.exec('CREATE TABLE attempts (userId TEXT PRIMARY KEY, payload TEXT NOT NULL); CREATE TABLE subscriptions (userId TEXT PRIMARY KEY, payload TEXT NOT NULL);');
 const user = {id:'fixture_user',email:'fixture@example.invalid',name:'Fixture Account'};
+const after = [], checkoutEvents = [];
 const read = (table,id) => JSON.parse(sql.prepare('SELECT payload FROM '+table+' WHERE userId=?').get(id)?.payload ?? 'null');
 const store = (table,id,row) => {
   sql.prepare('INSERT INTO '+table+'(userId,payload) VALUES(?,?) ON CONFLICT(userId) DO UPDATE SET payload=excluded.payload').run(id,JSON.stringify(row));
@@ -45,6 +46,7 @@ const db = {
       return store('subscriptions',where.userId,row ? {...row,...update} : {id:'fixture_sub',...create});
     },
   },
+  extensionEvent: { async createMany({ data }) { checkoutEvents.push(...data); } },
 };
 for(const name of ['subscriptionSyncAttempt','subscriptionDowngradeAttempt','subscriptionCancellationAttempt'])
   db[name]={findUnique:async()=>null,deleteMany:async()=>({count:0})};
@@ -99,7 +101,7 @@ const stripe = {
 const processMock = {env:{...env,STRIPE_WEBHOOK_SECRET:signing}};
 const globals = {process:processMock, crypto:{randomUUID}, Date};
 const deps = {'node:crypto':require('node:crypto'),'@/auth':{auth:async()=>({user})},'@/lib/prisma':{prisma:db},'@/lib/stripe':{stripe},
-  'next/server':{NextResponse:Response},'@/lib/pricing':load('lib/pricing.ts')};
+  'next/server':{NextResponse:Response, after: fn => after.push(fn)},'@/lib/pricing':load('lib/pricing.ts')};
 deps['@/lib/checkout-session']=load('lib/checkout-session.ts',deps,globals);
 const payment=load('app/api/stripe/checkout/route.ts',deps,globals);
 const webhook=load('app/api/stripe/webhook/route.ts',deps,globals);
@@ -128,13 +130,18 @@ async function delivered(type, object, signed=true) {
       if(name==='react') return {useEffect(){},useRef(value){return {current:value};},useState(value){return [value,()=>{}];}};
       if(name==='react/jsx-runtime') return {jsx,jsxs:jsx,Fragment:'fragment'};
       if(name==='@/lib/hosted-checkout-client') return client;
+      if(name==='@/lib/i18n') return load('lib/i18n/index.ts');
       throw Error('Unexpected dependency '+name);
     },
   });
-  const button = entry.exports.default({plan:'yearly',lang:'en',children:'Choose annual Pro'}).props.children[0];
+  const button = entry.exports.default({plan:'yearly',lang:'en',campaign:'value_moment',children:'Choose annual Pro'}).props.children[0];
   assert.equal(button.type,'button');
   await Promise.all([button.props.onClick(),button.props.onClick()]);
   assert.equal(navigation,checkoutURL);assert.equal(sessions,1);assert.equal(customers,1);
+  await Promise.all(after.splice(0).map(fn => fn()));
+  assert.equal(checkoutEvents.length,1);
+  assert.equal(checkoutEvents[0].action,'funnel:checkout_started:extension:checkout:value_moment');
+  assert.equal(checkoutEvents[0].id,`funnel:checkout_started:${user.id}:${read('attempts',user.id).key}`);
   assert.equal(read('subscriptions',user.id),null);
   await assert.rejects(client.requestHostedCheckout('yearly','en'),/checkout_unconfirmed/);
   assert.equal(sessions,1);

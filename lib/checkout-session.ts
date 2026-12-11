@@ -4,7 +4,7 @@ import { stripe } from '@/lib/stripe';
 import { PRICES, formatPrice, founderPriceLabel, type Currency } from '@/lib/pricing';
 import { FOUNDER_COUPON_ID, founderSeatsLeft, getProPriceId } from '@/lib/founder-offer';
 import type Stripe from 'stripe';
-import { checkoutURL, type CheckoutPlan } from '@/lib/checkout-contract';
+import { checkoutURL, type CheckoutPlan, VALUE_OFFER_CAMPAIGN } from '@/lib/checkout-contract';
 import type { Prisma } from '@prisma/client';
 
 export { checkoutURL };
@@ -67,10 +67,13 @@ function getFounderSubmitMessage(plan: 'monthly' | 'yearly', lang: 'es' | 'en', 
 
 
 export const validCheckoutKey = (v: unknown): v is string => typeof v === 'string' && /^[\w-]{1,128}$/.test(v);
-export function validCheckoutInput(v: unknown): v is { plan: CheckoutPlan; lang: 'es' | 'en' } {
+export function validCheckoutInput(v: unknown): v is {
+  plan: CheckoutPlan; lang: 'es' | 'en'; campaign?: typeof VALUE_OFFER_CAMPAIGN;
+} {
   if (!v || typeof v !== 'object' || Array.isArray(v)) return false;
   const r = v as Record<string, unknown>;
-  return Object.keys(r).length === 2 && Object.hasOwn(r, 'plan') && Object.hasOwn(r, 'lang')
+  const expectedKeys = Object.hasOwn(r, 'campaign') && r.campaign === VALUE_OFFER_CAMPAIGN ? 3 : 2;
+  return Object.keys(r).length === expectedKeys && Object.hasOwn(r, 'plan') && Object.hasOwn(r, 'lang')
     && ['monthly', 'yearly', 'business_monthly', 'business_yearly'].includes(r.plan as string)
     && ['es', 'en'].includes(r.lang as string);
 }

@@ -41,16 +41,17 @@ test('two available days show a localized notice and the UTC reset date', () => 
 test('exhausted plans show an accurate localized CTA and request an authenticated checkout', async () => {
   for (const [feature,lang,label] of [['daily-ideas','es','Prueba Pro 7 días gratis'],['video-batch','en','Try Pro free for 7 days']]) {
     const { card, container } = popup(), messages = [];
-    const panel = card.mount(container, quota, feature, lang, async message => { messages.push(message);return {opened:true}; });
+    const panel = card.mount(container, quota, feature, lang, async message => {
+      messages.push([message.type, message.lang]);
+      return message.type === 'GET_FOUNDER_OFFER' ? { active: false } : { opened: true };
+    });
     const [heading, description, button] = panel.children;
     assert.equal(panel.dataset.extensionQuota, feature);
     assert.ok(heading.textContent);
     assert.match(description.textContent, /2027-01-01 UTC/);
     assert.equal(button.textContent,label);
     await button.listeners.click();
-    assert.equal(messages.length,1);
-    assert.equal(messages[0].type,'QUOTA_CHECKOUT');
-    assert.equal(messages[0].lang,lang);
+    assert.deepEqual(messages.sort(), [['GET_FOUNDER_OFFER', lang], ['QUOTA_CHECKOUT', lang]]);
   }
   const { card, container } = popup();
   const panel = card.mount(container, { ...quota, trialEligible: false }, 'video-batch', 'es', async () => ({opened:false}));

@@ -242,7 +242,8 @@ async function getExtensionIdentity() {
       await chrome.storage.local.set({ ytv_user: user });
       await close(); check();
       if (data.expiresAt <= Date.now()) throw Error('No se pudo confirmar la cuenta.');
-      identityReadReceipts.set(user, { token, revision: original.revision, expiresAt: data.expiresAt });
+      identityReadReceipts.set(user, { token, revision: original.revision, expiresAt: data.expiresAt,
+        trialEligible: data.trialEligible === true });
       return user;
     } finally { if (closed && tokenMutationOriginal === writer) tokenMutationOriginal = null; }
   })();
@@ -410,6 +411,66 @@ async function getFounderOffer(msg, sender) {
     }
   } catch { /* Leave the regular upgrade available if the offer lookup fails. */ }
   return { active: false };
+}
+
+const VALUE_OFFER_COOLDOWN = 7 * 24 * 60 * 60_000;
+let valueOfferUpdates = Promise.resolve();
+
+async function updateValueOffer(msg, sender) {
+  const caller = dailyIdeasCaller(sender);
+  const { moment, lang, event } = msg;
+  if (!caller || caller.popup || moment !== 'seo_quick_wins' || !lang || uiLocale(lang) !== lang) return null;
+  const claim = msg.type === 'CLAIM_VALUE_OFFER';
+  const identity = claim ? await getExtensionIdentity() : null;
+  const receipt = identity && identityReadReceipts.get(identity);
+  if (claim && (!receipt || identity.isPro !== false)) return null;
+
+  // Serialize the read and write across tabs. Telemetry runs after the local update.
+  const result = valueOfferUpdates.then(async () => {
+    const revision = identityRevision;
+    const { ytv_token: token, ytv_user: user } = await chrome.storage.local.get(['ytv_token', 'ytv_user']);
+    if (!/^[a-f0-9]{64}$/.test(token ?? '') || !user?.id || user.isPro !== false
+      || (claim && (identity.id !== user.id || receipt.token !== token || receipt.revision !== revision
+        || receipt.expiresAt <= Date.now()))) return null;
+    const key = 'ytv_value_offer:' + moment + ':' + user.id;
+    const state = (await chrome.storage.local.get(key))[key];
+    if (revision !== identityRevision || await getToken() !== token || revision !== identityRevision) return null;
+    const now = Date.now();
+    const dismissals = state?.dismissals ?? 0;
+    if (claim) {
+      if (dismissals >= 2 || (state?.at !== undefined && now - state.at < VALUE_OFFER_COOLDOWN)) return null;
+      const ref = crypto.randomUUID();
+      await chrome.storage.local.set({ [key]: { ref, lang, at: now, dismissals } });
+      return revision === identityRevision ? { ref, trialEligible: receipt.trialEligible === true } : null;
+    }
+
+    if (!state?.ref || state.ref !== msg.ref || state.lang !== lang || state.dismissed) return null;
+    if (event === 'release' && !state.shown) {
+      await chrome.storage.local.set({ [key]: { dismissals } });
+      return null;
+    }
+    if (event === 'value_offer_shown' && !state.shown) {
+      await chrome.storage.local.set({ [key]: { ...state, shown: true } });
+    } else if (event === 'value_offer_dismissed' && state.shown) {
+      await chrome.storage.local.set({ [key]: { ...state, dismissals: dismissals + 1, dismissed: true } });
+    } else if (event !== 'value_offer_clicked' || !state.shown) {
+      return null;
+    }
+    return { token, ref: state.ref };
+  });
+  valueOfferUpdates = result.catch(() => null);
+  const update = await result;
+  if (claim || !update) return update;
+  await trackExtensionEvent(update.token, { event, moment, lang, ref: update.ref }).catch(() => {});
+  return null;
+}
+
+function trackExtensionEvent(token, body) {
+  return apiFetch(API_BASE + '/api/track', {
+    method: 'POST', credentials: 'omit', cache: 'no-store', timeoutMs: 3000, maxResponseBytes: 4096,
+    headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+    body: JSON.stringify({ ...body, source: 'extension' }),
+  });
 }
 
 let reviewUpdates = Promise.resolve();
@@ -1147,16 +1208,13 @@ chrome.runtime.onInstalled?.addListener(({ reason }) => {
 });
 
 async function handleMessage(msg,sender) {
+  if (msg.type === 'CLAIM_VALUE_OFFER' || msg.type === 'UPDATE_VALUE_OFFER') return updateValueOffer(msg, sender);
   if (msg.type === 'TRACK_UPGRADE') {
     try {
       if (!dailyIdeasCaller(sender)) return { ok: true };
       const token = await getToken();
       if (typeof token !== 'string' || !/^[a-f0-9]{64}$/.test(token)) return { ok: true };
-      await apiFetch(API_BASE + '/api/track', {
-        method: 'POST', credentials: 'omit', cache: 'no-store', timeoutMs: 3000, maxResponseBytes: 4096,
-        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
-        body: JSON.stringify({ event: msg.event, source: 'extension', feature: msg.feature, ref: msg.ref }),
-      });
+      await trackExtensionEvent(token, { event: msg.event, feature: msg.feature, ref: msg.ref });
     } catch {
       // A best-effort event is independent of the extension UI.
     }

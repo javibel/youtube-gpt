@@ -44,7 +44,10 @@ export async function POST(request: Request) {
       check(); const result = await checkoutOriginal(owner, input, key, currency, checkOwner); check();
       if (!result.ok) return { body: { error: result.error }, status: result.status };
       const { ok: _ok, ...receipt } = result;
-      if (receipt.mode === 'stripe') trackCheckoutStarted(owner.userId, key, request.headers.has('authorization') ? 'extension' : 'web');
+      if (receipt.mode === 'stripe') {
+        const fromExtension = request.headers.has('authorization');
+        trackCheckoutStarted(owner.userId, key, fromExtension ? 'extension' : 'web', fromExtension ? undefined : body.campaign);
+      }
       // Keyed callers bind the Stripe URL to the submitted plan and request.
       if (suppliedKey === null) {
         const { key: _key, plan: _plan, lang: _lang, ...legacy } = receipt;

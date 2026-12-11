@@ -45,7 +45,7 @@ export async function readExtensionMe(original: ExtensionMeSession, readRef: str
   const check = () => { retained(original); beforeStep(); };
   check();
   const subscription = await prisma.subscription.findUnique({ where: { userId: own.owner.id },
-    select: { status: true, stripeCustomerId: true, currentPeriodEnd: true } });
+    select: { status: true, stripeCustomerId: true, currentPeriodEnd: true, stripePriceId: true } });
   check();
   // This fresh read can only revoke the original grant, never select another
   // owner or renew the token horizon captured by the incoming credential.
@@ -54,7 +54,9 @@ export async function readExtensionMe(original: ExtensionMeSession, readRef: str
   if (!eligible(current, own.token) || !current || current.id !== own.tokenId
     || current.userId !== own.owner.id || current.user.email !== own.owner.email
     || current.expiresAt.getTime() !== own.expires) throw Error('Extension identity unconfirmed');
+  const isPro = hasPaidAccess(subscription);
   const result = { readRef, userId: own.owner.id, name: own.owner.name, email: own.owner.email,
-    isPro: hasPaidAccess(subscription), ...(current.user.lang ? { lang: current.user.lang } : {}), expiresAt: own.expires };
+    isPro, trialEligible: !isPro && !subscription?.stripePriceId,
+    ...(current.user.lang ? { lang: current.user.lang } : {}), expiresAt: own.expires };
   check(); return result;
 }

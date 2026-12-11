@@ -214,5 +214,17 @@
   },
   "close": {
     "message": "Fechar"
+  },
+  "valueOfferTitle": {
+    "message": "Vá mais longe com o Pro"
+  },
+  "valueOfferSeo": {
+    "message": "Veja métricas avançadas de vídeo sem o limite de dias do plano Free e analise canais em detalhes."
+  },
+  "valueOfferCta": {
+    "message": "Ver o plano Pro"
+  },
+  "valueOfferDismiss": {
+    "message": "Fechar a oferta Pro"
   }
 }

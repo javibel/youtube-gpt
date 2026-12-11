@@ -351,7 +351,7 @@ async function renderShellTab() {
     if (shellRendered.page !== key) {
       shellRendered.page = key;
       renderShellPageTab(pane);
-    }
+    } else maybeMountScorecardOffer(pane, scorecardDisplays.get(pane)?.data);
   } else if (shellState.tab === 'channel') {
     if (!shellRendered.channel) renderShellChannelTab(pane); // sets the flag on success
   } else if (shellState.tab === 'ideas') {
@@ -503,7 +503,22 @@ async function renderShellScorecard(body) {
   mountScorecardView(d,body,[body.querySelector('.ytv-shell-scorecard')]);
   observeScorecardScope(d,document.body);
   wireShellScorecard(body, d, videoId, loggedIn);
+  maybeMountScorecardOffer(body, d);
 }
+
+function maybeMountScorecardOffer(body, data) {
+  if (typeof extensionValueOffer === 'undefined' || !scorecardViewCurrent(data)) return;
+  const wins = body.querySelector('.ytv-shell-scorecard')?.querySelector('.ytv-wins-section');
+  const isVisible = () => !document.hidden && shellState.open && shellState.tab === 'page' && scorecardViewCurrent(data)
+    && !wins?.closest('.ytv-sc-tabpanel-hidden');
+  void extensionValueOffer.mount(wins, data, uiLanguage, isVisible, sendMsg);
+}
+
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden || !shellState.open || shellState.tab !== 'page') return;
+  const pane = shellEls()?.pane('page');
+  if (pane) maybeMountScorecardOffer(pane, scorecardDisplays.get(pane)?.data);
+});
 
 // Extracted from the old injectVideoPanel pill-click handler — wires the expanded scorecard.
 function wireShellScorecard(root, scorecardData, videoId, loggedIn) {
@@ -516,6 +531,7 @@ function wireShellScorecard(root, scorecardData, videoId, loggedIn) {
       const target = tabBtn.dataset.sctab;
       detail.querySelectorAll('.ytv-sc-tab').forEach((b) => b.classList.toggle('ytv-sc-tab-active', b === tabBtn));
       detail.querySelectorAll('.ytv-sc-tabpanel').forEach((p) => { p.classList.toggle('ytv-sc-tabpanel-hidden', p.dataset.scpanel !== target); });
+      if (target === 'resumen') maybeMountScorecardOffer(root, scorecardData);
     });
   });
 

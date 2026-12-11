@@ -1,13 +1,13 @@
-import { checkoutURL, type CheckoutPlan } from '@/lib/checkout-contract';
+import { checkoutURL, type CheckoutPlan, type VALUE_OFFER_CAMPAIGN } from '@/lib/checkout-contract';
 
-export async function requestHostedCheckout(plan: CheckoutPlan, lang: 'es' | 'en'): Promise<string> {
+export async function requestHostedCheckout(plan: CheckoutPlan, lang: 'es' | 'en', campaign?: typeof VALUE_OFFER_CAMPAIGN): Promise<string> {
   const key = crypto.randomUUID();
   const response = await fetch('/api/stripe/checkout', {
     method: 'POST',
     cache: 'no-store',
     redirect: 'error',
     headers: { 'Content-Type': 'application/json', 'Idempotency-Key': key },
-    body: JSON.stringify({ plan, lang }),
+    body: JSON.stringify({ plan, lang, campaign }),
   });
   if (!response.ok) throw Error(response.status === 409 ? 'already_subscribed' : response.status === 403 ? 'verification_required' : 'checkout_unconfirmed');
   const receipt = await response.json();

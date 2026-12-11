@@ -3,14 +3,15 @@
 import { t } from '@/lib/i18n';
 import type { Lang } from '@/lib/language';
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
-import { type CheckoutPlan } from '@/lib/checkout-contract';
+import { type CheckoutPlan, type VALUE_OFFER_CAMPAIGN } from '@/lib/checkout-contract';
 import { hostedCheckoutError, requestHostedCheckout } from '@/lib/hosted-checkout-client';
 
-export default function PricingCheckout({ plan, lang, locale = lang, auto, className, style, children }: {
+export default function PricingCheckout({ plan, lang, locale = lang, auto, campaign, className, style, children }: {
   plan: CheckoutPlan;
   lang: 'es' | 'en';
   locale?: Lang;
   auto?: boolean;
+  campaign?: typeof VALUE_OFFER_CAMPAIGN;
   className?: string;
   style?: CSSProperties;
   children: ReactNode;
@@ -22,7 +23,7 @@ export default function PricingCheckout({ plan, lang, locale = lang, auto, class
     inFlight.current = true;
     setBusy(true);
     setError('');
-    try { window.location.href = await requestHostedCheckout(plan, lang); }
+    try { window.location.href = await requestHostedCheckout(plan, lang, campaign); }
     catch (error) { setError(hostedCheckoutError(error, lang)); }
     finally { inFlight.current = false; setBusy(false); }
   }

@@ -20,6 +20,7 @@ export default function PageViewTracker() {
         funnel = {
           source: params.get('utm_source') ?? (previousPath ? 'web' : undefined),
           medium: params.get('utm_medium'),
+          campaign: params.get('utm_campaign'),
           feature: params.get('utm_content'),
           ref: params.get('ytv_funnel'),
         };

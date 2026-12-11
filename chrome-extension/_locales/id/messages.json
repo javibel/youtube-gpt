@@ -214,5 +214,17 @@
   },
   "close": {
     "message": "Tutup"
+  },
+  "valueOfferTitle": {
+    "message": "Dapatkan lebih banyak dengan Pro"
+  },
+  "valueOfferSeo": {
+    "message": "Lihat metrik video lanjutan tanpa batas hari paket Free dan analisis channel secara mendalam."
+  },
+  "valueOfferCta": {
+    "message": "Lihat paket Pro"
+  },
+  "valueOfferDismiss": {
+    "message": "Tutup penawaran Pro"
   }
 }

@@ -214,5 +214,17 @@
   },
   "close": {
     "message": "बंद करें"
+  },
+  "valueOfferTitle": {
+    "message": "Pro के साथ आगे बढ़ें"
+  },
+  "valueOfferSeo": {
+    "message": "Free प्लान की दिन-सीमा के बिना वीडियो के उन्नत आँकड़े देखें और चैनलों का गहराई से विश्लेषण करें।"
+  },
+  "valueOfferCta": {
+    "message": "Pro प्लान देखें"
+  },
+  "valueOfferDismiss": {
+    "message": "Pro ऑफ़र बंद करें"
   }
 }

@@ -214,5 +214,17 @@
   },
   "close": {
     "message": "Close"
+  },
+  "valueOfferTitle": {
+    "message": "Go further with Pro"
+  },
+  "valueOfferSeo": {
+    "message": "Explore advanced video metrics without the Free day limit and get in-depth channel analysis."
+  },
+  "valueOfferCta": {
+    "message": "See the Pro plan"
+  },
+  "valueOfferDismiss": {
+    "message": "Dismiss Pro offer"
   }
 }

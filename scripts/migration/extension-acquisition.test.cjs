@@ -29,7 +29,7 @@ test('only a new install opens the tagged extension welcome tab', async () => {
   assert.match(tabs[0].searchParams.get('install_ref'), /^[a-f0-9-]{36}$/);
 });
 
-test('the tracking route writes a deduplicated install, upgrade and invite events', async () => {
+test('the tracking route writes install, upgrade, invite and valid authenticated value-offer events', async () => {
   const pages = new Map(), events = [];
   const prisma = {
     pageView: {
@@ -60,7 +60,20 @@ test('the tracking route writes a deduplicated install, upgrade and invite event
     await post({ event, source: 'extension', feature: 'daily-ideas' }, true);
   }
   await post({ event: 'payment', source: 'extension', feature: 'checkout' }, true);
-  assert.deepEqual(events.map(event => event.action), ['funnel:upgrade_clicked:extension:daily-ideas', 'funnel:invite_clicked:extension:daily-ideas']);
+  const stages = ['value_offer_shown', 'value_offer_clicked', 'value_offer_dismissed'];
+  const offer = { event: stages[0], source: 'extension', moment: 'seo_quick_wins', lang: 'hi', ref };
+  await post(offer, false);
+  for (const invalid of [{ lang: 'xx' }, { moment: 'unknown' }, { source: 'web' }, { ref: 'invalid' }]) {
+    await post({ ...offer, ...invalid }, true);
+  }
+  for (const event of stages) await post({ ...offer, event }, true);
+  assert.deepEqual(events.map(event => event.action), [
+    'funnel:upgrade_clicked:extension:daily-ideas', 'funnel:invite_clicked:extension:daily-ideas',
+    ...stages.map(stage => `funnel:${stage}:extension:seo_quick_wins:hi`),
+  ]);
+  assert.deepEqual(events.slice(2).map(event => event.id), stages.map(stage => `funnel:${stage}:owner:${ref}`));
+  await post({ path: '/pricing', funnel: { source: 'extension', campaign: 'value_moment' } });
+  assert.equal(pages.get(undefined).funnelContext.campaign, 'value_moment');
 });
 
 test('first quota day, exhaustion and initiated checkout are idempotent', async () => {

@@ -40,11 +40,15 @@ for (const fixture of [
   { lang: 'es', currency: 'eur', seats: 8, monthly: '4,99€', yearly: '49,99€' },
   { lang: 'en', currency: 'usd', seats: 8, monthly: '$4.99', yearly: '$49.99' },
   { lang: 'pt', currency: 'usd', seats: 8, monthly: '$4.99', yearly: '$49.99' },
+  { lang: 'hi', currency: 'usd', seats: 8, monthly: '$4.99', yearly: '$49.99', valueOffer: true },
+  { lang: 'es', currency: 'eur', seats: 0, monthly: '9,99€', yearly: '99,99€', valueOffer: true, signedOut: true },
 ]) {
-  test('pricing page renders real availability: ' + fixture.lang + '/' + fixture.seats, async () => {
-    const { seats, lang, currency, monthly, yearly } = fixture;
+  test('pricing renders availability and the selected checkout: ' + JSON.stringify(fixture), async () => {
+    const { seats, lang, currency, monthly, yearly, valueOffer, signedOut } = fixture;
     const Link = ({ href, children }) => React.createElement('a', { href }, children);
-    const PricingCheckout = ({ plan, children }) => React.createElement('button', { 'data-plan': plan }, children);
+    const PricingCheckout = ({ plan, campaign, auto, children }) => React.createElement('button', {
+      'data-plan': plan, 'data-campaign': campaign, 'data-auto': auto,
+    }, children);
     const deps = {
       'react/jsx-runtime': jsx, 'next/link': Link,
       '@/components/icons': icons, '@/lib/pricing': pricing, '@/lib/checkout-contract': contract,
@@ -56,7 +60,7 @@ for (const fixture of [
     const PricingSection = view('components/PricingSection.tsx', deps);
     const PricingPage = view('app/pricing/page.tsx', {
       ...deps, 'next/navigation': { redirect() { throw Error('Unexpected redirect'); } },
-      '@/auth': { auth: async () => ({ user: { id: 'fixture' } }) },
+      '@/auth': { auth: async () => signedOut ? null : ({ user: { id: 'fixture' } }) },
       '@/lib/plans': { getUserPlan: async () => 'free' },
       '@/lib/founder-offer': { founderSeatsLeft: async () => seats },
       '@/lib/server-lang': { getServerLang: () => lang },
@@ -64,11 +68,20 @@ for (const fixture of [
       '@/components/PricingComparisonTable': empty, '@/components/PricingFAQ': empty,
       '@/components/LangToggle': empty, '@/lib/i18n/metadata': {},
     });
-    const html = renderToStaticMarkup(await PricingPage({ searchParams: Promise.resolve({ lang }) }));
+    const campaign = valueOffer ? { checkout: 'monthly', utm_source: 'extension', utm_campaign: 'value_moment' } : {};
+    const html = renderToStaticMarkup(await PricingPage({ searchParams: Promise.resolve({ lang, ...campaign }) }));
     assert(html.includes(monthly) && html.includes(yearly));
-    assert(html.includes('data-plan="monthly"') && html.includes('data-plan="yearly"'));
+    if (signedOut) {
+      assert.match(html, /href="\/login\?utm_source=extension&amp;utm_campaign=value_moment&amp;lang=es"/);
+    } else {
+      assert(html.includes('data-plan="monthly"') && html.includes('data-plan="yearly"'));
+    }
+    if (valueOffer) {
+      assert.match(html, /id="pricing-pro"/);
+      if (!signedOut) assert.match(html, /data-plan="monthly" data-campaign="value_moment" data-auto="false"/);
+    }
     if (seats > 0) {
-      assert(html.includes({ es: 'Quedan 8 de 20 plazas', en: '8 of 20 spots left', pt: 'Restam 8 de 20 vagas' }[lang]));
+      assert(html.includes(load('lib/i18n/index.ts').t(lang, 'founderSeats', { left: seats, total: 20 })));
       assert.match(html, /<del[^>]*>(?:9,99€|\$9\.99)<\/del>/);
       assert.match(html, /<del[^>]*>(?:99,99€|\$99\.99)<\/del>/);
     } else {

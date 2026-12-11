@@ -214,5 +214,17 @@
   },
   "close": {
     "message": "Fermer"
+  },
+  "valueOfferTitle": {
+    "message": "Allez plus loin avec Pro"
+  },
+  "valueOfferSeo": {
+    "message": "Accédez aux statistiques vidéo avancées sans la limite de jours du forfait Free et analysez les chaînes en détail."
+  },
+  "valueOfferCta": {
+    "message": "Voir le forfait Pro"
+  },
+  "valueOfferDismiss": {
+    "message": "Fermer l’offre Pro"
   }
 }

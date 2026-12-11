@@ -22,7 +22,8 @@ function node(className=''){return{className,isConnected:true,children:[],_html:
 function view(){const messages=[],gates=[],timers=new Map(),listeners={},observers=[];let serial=0,elapsed=0,offset=0,title='Original title',description='Original description',tags=['one'],id=videoId;
  const ctx=vm.createContext({Date:new Proxy(Date,{get(t,k,r){return k==='now'?()=>Date.now()+offset:Reflect.get(t,k,r);}}),performance:{now:()=>elapsed},location:{href:'https://studio.youtube.com/video/'+videoId+'/edit'},chrome:{storage:{onChanged:{addListener:f=>listeners.token=f}}},document:{addEventListener:(n,f)=>listeners[n]=f},MutationObserver:class{constructor(f){this.f=f;observers.push(this);}observe(){}disconnect(){this.disconnected=true;}},setTimeout(f,ms){const n=++serial;timers.set(n,{f,ms});return n;},clearTimeout:n=>timers.delete(n),sendMsg:msg=>{messages.push(msg);const g=deferred();gates.push(g);return g.promise;},t:(es,en)=>es,escapeHtml:x=>String(x).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;'),scoreColor:()=> '#22c55e',fmtNum:x=>String(x),fmtDuration:x=>String(x),fmtAge:()=> 'age',renderLoading:x=>'Loading:'+x,renderError:x=>'Error:'+x,getStudioTitle:()=>title,getStudioDescription:()=>description,getStudioTags:()=>tags,getStudioVideoId:()=>id,SELECTORS:{studio:{videoRowTitle:'.title'}},window:{open(){}}});
  const source=content.slice(content.indexOf('const scorecardDisplays = new Map()'),content.indexOf('async function renderShellScorecard'));
- vm.runInContext(source+'\n'+functions(['renderShellScorecard','renderScorecard','renderScorecardExpanded','renderStudioScore','renderStudioChecks','renderSerpPreview','STUDIO_CHECK_LABELS','renderQuickWins'])+'\nglobalThis.start=readScorecardView;globalThis.current=scorecardViewCurrent;globalThis.mount=mountScorecardView;',ctx);
+ Object.assign(ctx,{shellEls:()=>null,shellState:{open:true,tab:'page'},uiLanguage:'es'});
+ vm.runInContext(source+'\n'+functions(['webHref','renderShellScorecard','maybeMountScorecardOffer','renderScorecard','renderScorecardExpanded','renderStudioScore','renderStudioChecks','renderSerpPreview','STUDIO_CHECK_LABELS','renderQuickWins'])+'\nglobalThis.start=readScorecardView;globalThis.current=scorecardViewCurrent;globalThis.mount=mountScorecardView;',ctx);
  return{ctx,messages,gates,timers,listeners,observers,edit(){title='New title';},otherVideo(){id=otherId;},deadline(){elapsed=60000;for(const t of [...timers.values()])t.f();},expire(){offset=60000;for(const t of [...timers.values()])t.f();}};
 }
 async function run(){const results=[],test=async(name,fn)=>{const n=all.length;try{await fn();results.push({name,status:'PASS'});}catch(e){results.push({name,status:'FAIL',error:e.stack});}finally{for(const h of all.slice(n))await drain(h);}};
@@ -57,6 +58,25 @@ async function run(){const results=[],test=async(name,fn)=>{const n=all.length;t
  await test('all SCORECARD callers use the private view path; scoped list cleanup',async()=>{assert.equal((content.match(/sendMsg\(\{type:'SCORECARD'/g)??[]).length,1);assert(!/sendMsg\(\{ type: 'SCORECARD'/.test(content));assert(content.includes('badgeFor.forEach'));assert(!functions(['renderScorecard','renderScorecardExpanded','renderStudioScorecardBadge']).includes('outlierTooltip('));});
  for(const page of ['video','shorts'])await test('actual '+page+' panel discards changed video with unchanged URL',async()=>{const v=view(),body=node();Object.assign(v.ctx,{getPageType:()=>page,getVideoId:v.ctx.getStudioVideoId,getShortsVideoId:v.ctx.getStudioVideoId});const p=v.ctx.renderShellScorecard(body);v.otherVideo();v.gates[0].resolve(sample('key'));await p;assert(!body.innerHTML.includes('ytv-shell-scorecard'));});
  await test('actual panel mounts null data and removes only its native card on a Short change',async()=>{const v=view(),body=node();v.ctx.document.body=body;Object.assign(v.ctx,{getPageType:()=> 'shorts',getShortsVideoId:v.ctx.getStudioVideoId,shellLoggedOutCta:()=> '',wireShellScorecard(){},maybeShowReviewPrompt(){}});const p=v.ctx.renderShellScorecard(body);v.gates[0].resolve(missing('key','public'));await p;assert(body.querySelector('.ytv-shell-scorecard'));assert(body.innerHTML.includes('—'));v.otherVideo();v.observers[0].f();assert.equal(body.querySelector('.ytv-shell-scorecard'),null);assert.equal(v.messages.length,1);});
+ await test('the actual watch panel exposes the offer only alongside actionable Quick Wins',async()=>{
+  const v=view(),body=node(),offers=[];
+  v.ctx.document.body=body;
+  Object.assign(v.ctx,{getPageType:()=> 'video',getVideoId:v.ctx.getStudioVideoId,wireShellScorecard(){},
+   extensionValueOffer:{mount(wins,data,lang,isVisible){if(wins)offers.push({wins,data,lang,isVisible});}}});
+  const first=v.ctx.renderShellScorecard(body);
+  v.gates[0].resolve(sample('no-wins'));
+  await first;
+  assert.equal(offers.length,0);
+  const second=v.ctx.renderShellScorecard(body), improved=sample('with-wins',{score:92});
+  improved.checks[0].ok=false;
+  v.gates[1].resolve(improved);
+  await second;
+  assert.equal(offers.length,1);assert.equal(offers[0].lang,'es');assert.equal(offers[0].data.score,92);
+  offers[0].wins.closest=()=>null;
+  assert.equal(offers[0].isVisible(),true);
+  v.ctx.document.hidden=true;
+  assert.equal(offers[0].isVisible(),false);
+ });
  return{status:results.every(x=>x.status==='PASS')?'PASS':'FAIL',scope:'SCORECARD native background producer/serial queue/key/HTTP/Chrome/token/negative journal and private view receipts/watch/Studio row/editor/expiry/null metrics/heuristic labels. Closed HTTP/SQL/Chrome/DOM; no native browser/real Google/model/spend/operative freshness/consent/recovery authority.',results};
 }
 module.exports={worker,sample,missing,run};if(require.main===module){const timer=setTimeout(()=>process.exit(1),120000);run().then(r=>{clearTimeout(timer);console.log(JSON.stringify(r,null,2));if(r.status!=='PASS')process.exitCode=1;},e=>{clearTimeout(timer);console.error(e.stack);process.exitCode=1;});}

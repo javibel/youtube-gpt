@@ -1,5 +1,7 @@
 'use client';
 import { admitSessionCookieWriter, markSessionCookiePost, releaseUnissuedSessionCookieWriter, sessionCookieWriterBusy } from '@/lib/session-cookie-writer';
+import { valueOfferPath } from '@/lib/checkout-contract';
+import { LANGUAGES } from '@/lib/language';
 
 export type GoogleSigninAttempt = Readonly<{ kind: 'google' }>;
 export type GoogleSigninOutcome = Readonly<{ status: 'ready-for-redirect'; url: string } | { status: 'not-issued' | 'unconfirmed' }>;
@@ -45,6 +47,7 @@ export function retireGoogleSigninProgress(attempt: GoogleSigninAttempt) { const
 
 function callbackTarget(value: string) {
   if (value === '/dashboard' || value === '/dashboard#invite-creator') return value;
+  if (LANGUAGES.some(lang => value === valueOfferPath('/pricing', lang))) return value;
   // Captured referral routing is optional and restricts this request only. It
   // cannot establish account identity, attribution consent or OAuth authority.
   if (!/^\/dashboard\?ref=[a-zA-Z0-9_-]{1,20}$/.test(value)) return;

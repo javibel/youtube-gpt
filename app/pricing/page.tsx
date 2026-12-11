@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { auth } from '@/auth';
 import { getUserPlan } from '@/lib/plans';
-import { parseCheckoutPlan, signupForPlan } from '@/lib/checkout-contract';
+import { isValueOfferCampaign, parseCheckoutPlan, signupForPlan } from '@/lib/checkout-contract';
 import { founderSeatsLeft } from '@/lib/founder-offer';
 import PricingSection from '@/components/PricingSection';
 import PricingComparisonTable from '@/components/PricingComparisonTable';
@@ -18,16 +18,19 @@ export async function generateMetadata(): Promise<Metadata> {
   return localizedMetadata('/pricing', await getServerLang(), 'pricing', 'plansDescription');
 }
 
-export default async function PricingPage({ searchParams }: { searchParams: Promise<{ checkout?: string; lang?: string }> }) {
+export default async function PricingPage({ searchParams }: {
+  searchParams: Promise<{ checkout?: string; utm_source?: string; utm_campaign?: string }>;
+}) {
   const [query, session, lang] = await Promise.all([searchParams, auth(), getServerLang()]);
   const checkout = parseCheckoutPlan(query.checkout);
+  const valueOffer = isValueOfferCampaign(query.utm_source, query.utm_campaign);
   const user = session?.user as { id?: string; requiresVerification?: boolean } | undefined;
-  if (checkout && !user?.id) redirect(signupForPlan(checkout, lang));
+  if (checkout && !user?.id && !valueOffer) redirect(signupForPlan(checkout, lang));
   const [accountPlan, founderSeats] = await Promise.all([
     user?.id ? getUserPlan(user.id) : undefined,
     founderSeatsLeft(),
   ]);
-  const autoCheckout = user?.requiresVerification ? null : checkout;
+  const autoCheckout = user?.requiresVerification || valueOffer ? null : checkout;
 
   return (
     <main className="min-h-screen" style={{ background: 'var(--yv-bg-0)' }}>
@@ -61,7 +64,7 @@ export default async function PricingPage({ searchParams }: { searchParams: Prom
         </Link>
         <LangToggle />
       </div>
-      <PricingSection lang={lang} accountPlan={accountPlan} checkout={autoCheckout}
+      <PricingSection lang={lang} accountPlan={accountPlan} checkout={autoCheckout} valueOffer={valueOffer}
         founderSeats={!accountPlan || accountPlan === 'free' ? founderSeats : 0} />
 
       {/* Trust badges */}

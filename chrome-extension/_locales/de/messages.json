@@ -214,5 +214,17 @@
   },
   "close": {
     "message": "Schließen"
+  },
+  "valueOfferTitle": {
+    "message": "Entdecke mehr mit Pro"
+  },
+  "valueOfferSeo": {
+    "message": "Sieh dir erweiterte Videokennzahlen ohne Begrenzung der Nutzungstage an und analysiere Kanäle im Detail."
+  },
+  "valueOfferCta": {
+    "message": "Pro-Tarif ansehen"
+  },
+  "valueOfferDismiss": {
+    "message": "Pro-Angebot schließen"
   }
 }

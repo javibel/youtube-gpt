@@ -14,6 +14,17 @@ export function parseCheckoutPlan(value: unknown): CheckoutPlan | null {
 
 import type { Lang } from '@/lib/language';
 
+export const VALUE_OFFER_CAMPAIGN = 'value_moment';
+
+export function isValueOfferCampaign(source: unknown, campaign: unknown) {
+  return source === 'extension' && campaign === VALUE_OFFER_CAMPAIGN;
+}
+
+export function valueOfferPath(page: '/pricing' | '/login', lang: Lang) {
+  const campaign = 'utm_source=extension&utm_campaign=' + VALUE_OFFER_CAMPAIGN + '&lang=' + lang;
+  return page === '/pricing' ? '/pricing?checkout=monthly&' + campaign + '#pricing-pro' : '/login?' + campaign;
+}
+
 export function checkoutPage(plan: CheckoutPlan, lang: Lang) {
   return '/pricing?checkout=' + plan + '&lang=' + lang;
 }

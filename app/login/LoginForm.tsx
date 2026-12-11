@@ -9,8 +9,9 @@ import { beginCredentials, claimCredentialsNavigation, observeCredentialsOrigina
 import LangToggle from '@/components/LangToggle';
 import { t as translate } from '@/lib/i18n';
 import PasswordInput from '@/components/PasswordInput';
+import { valueOfferPath } from '@/lib/checkout-contract';
 
-export default function LoginForm({ inviteCreator = false }: { inviteCreator?: boolean }) {
+export default function LoginForm({ inviteCreator = false, valueOffer = false }: { inviteCreator?: boolean; valueOffer?: boolean }) {
   const { status } = useSession();
   const lang = useLocale();
   const context = useRef({});
@@ -30,8 +31,8 @@ export default function LoginForm({ inviteCreator = false }: { inviteCreator?: b
   const [showTotp, setShowTotp] = useState(false);
   if (selection.current.email !== email || selection.current.password !== password || selection.current.totp !== totp || selection.current.lang !== lang) selection.current = { email, password, totp, lang };
   const rendered = selection.current;
-  const dashboard = inviteCreator ? '/dashboard#invite-creator' : '/dashboard';
-  const google = useGoogleSignin(rendered, dashboard, !loading && status !== 'loading', () => mounted.current && selection.current === rendered && !loading);
+  const destination = valueOffer ? valueOfferPath('/pricing', lang) : inviteCreator ? '/dashboard#invite-creator' : '/dashboard';
+  const google = useGoogleSignin(rendered, destination, !loading && status !== 'loading', () => mounted.current && selection.current === rendered && !loading);
   useEffect(() => { mounted.current = true; const unsubscribe = subscribeSessionCookieWriter(() => setCookieBusy(sessionCookieWriterBusy())); return () => { mounted.current = false; unsubscribe(); observer.current?.retire(); if (command.current) retireCredentialsProgress(command.current.attempt); }; }, []);
 
   useEffect(() => {
@@ -44,7 +45,7 @@ export default function LoginForm({ inviteCreator = false }: { inviteCreator?: b
 
   const applyOutcome = (attempt: CredentialsAttempt, outcome: CredentialsOutcome) => {
     const target = claimCredentialsNavigation(attempt, context.current, outcome);
-    if (target === '/dashboard') window.location.href = dashboard;
+    if (target === '/dashboard') window.location.href = destination;
     else if (target) {
       setDenied(true); setPending(false); setShowTotp(true);
       setError(t('Email, contraseña o código incorrectos. Vuelve a abrir el formulario para intentarlo de nuevo.', 'Incorrect email, password, or code. Reopen the form to try again.'));
@@ -171,7 +172,8 @@ export default function LoginForm({ inviteCreator = false }: { inviteCreator?: b
               <div role="alert" className="yv-note yv-note--error">
                 {error}
                 {pending && command.current?.frame === rendered && <button type="button" disabled={loading} onClick={() => void observeOwn()}>{t('Consultar solicitud pendiente', 'Check pending request')}</button>}
-                {denied && <button type="button" onClick={() => { if (mounted.current) window.location.href = '/login?credentials=1'; }}>{t('Volver a abrir el formulario', 'Reopen form')}</button>}
+                {denied && <button type="button" onClick={() => { if (mounted.current) window.location.href = valueOffer
+                  ? valueOfferPath('/login', lang) + '&credentials=1' : '/login?credentials=1'; }}>{t('Volver a abrir el formulario', 'Reopen form')}</button>}
               </div>
             )}
 

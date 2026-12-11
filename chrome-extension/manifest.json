@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "__MSG_appName__",
-  "version": "2.15.0",
+  "version": "2.16.0",
   "description": "__MSG_appDesc__",
   "default_locale": "en",
   "permissions": [
@@ -36,6 +36,7 @@
         "localization.js",
         "upgrade-tracking.js",
         "upgrade-card.js",
+        "value-offer.js",
         "review-prompt.js",
         "content.js"
       ],

@@ -5,12 +5,12 @@ import { StarIcon } from '@/components/icons';
 import PriceTag from '@/components/PriceTag';
 import type { CSSProperties } from 'react';
 import type { PlanType } from '@/lib/plans';
-import { signupForPlan, type CheckoutPlan } from '@/lib/checkout-contract';
+import { signupForPlan, valueOfferPath, VALUE_OFFER_CAMPAIGN, type CheckoutPlan } from '@/lib/checkout-contract';
 import PricingCheckout from '@/components/PricingCheckout';
 import { FOUNDER_PRICES, FOUNDER_SEAT_LIMIT, PRICES } from '@/lib/pricing';
 
-export default function PricingSection({ lang, accountPlan, checkout, founderSeats = 0 }: {
-  lang: Lang; accountPlan?: PlanType; checkout?: CheckoutPlan | null; founderSeats?: number;
+export default function PricingSection({ lang, accountPlan, checkout, founderSeats = 0, valueOffer = false }: {
+  lang: Lang; accountPlan?: PlanType; checkout?: CheckoutPlan | null; founderSeats?: number; valueOffer?: boolean;
 }) {
   const Check = ({ color = 'text-zinc-500' }: { color?: string }) => (
     <svg className={`shrink-0 mt-0.5 ${color}`} width={16} height={16} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.4}><path d="M5 13l4 4L19 7" /></svg>
@@ -19,9 +19,10 @@ export default function PricingSection({ lang, accountPlan, checkout, founderSea
   const actionClass = 'btn-offset w-full px-5 py-3 text-sm font-display block text-center';
   const currentLabel = translate(lang, 'currentPlan');
   function action(plan: CheckoutPlan, label: string, className = actionClass, style?: CSSProperties) {
-    if (!accountPlan) return <Link href={signupForPlan(plan, lang)} className={className} style={style}>{label}</Link>;
+    if (!accountPlan) return <Link href={valueOffer ? valueOfferPath('/login', lang) : signupForPlan(plan, lang)}
+      className={className} style={style}>{label}</Link>;
     if (accountPlan === 'free') return <PricingCheckout plan={plan} lang={legacyLang(lang)} locale={lang} auto={checkout === plan}
-      className={className} style={style}>{label}</PricingCheckout>;
+      campaign={valueOffer ? VALUE_OFFER_CAMPAIGN : undefined} className={className} style={style}>{label}</PricingCheckout>;
     const matches = plan.startsWith('business') ? accountPlan === 'business' : accountPlan === 'pro';
     return matches && !plan.endsWith('yearly') ? <p className="text-sm text-center font-display">{currentLabel}</p> : null;
   }
@@ -98,7 +99,7 @@ export default function PricingSection({ lang, accountPlan, checkout, founderSea
           </div>
 
           {/* Pro */}
-          <div className="yv-glass yv-glass--brand p-8 relative">
+          <div id="pricing-pro" className="yv-glass yv-glass--brand p-8 relative">
             {founderSeats > 0 ? (
               <p className="mb-4 rounded-lg px-3 py-2 text-sm font-semibold" style={{ background: 'rgba(232,77,91,0.12)', color: 'var(--yv-brand-lift)' }}>
                 {translate(lang, 'founderPrice')} <PriceTag amount={FOUNDER_PRICES.monthly} lang={legacyLang(lang)} />

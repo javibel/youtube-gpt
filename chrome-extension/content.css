@@ -1840,6 +1840,9 @@
   gap: 8px !important;
 }
 .ytv-shell-cta p { margin: 0 !important; font-size: 12px !important; color: #d1d5db !important; line-height: 1.45 !important; }
+.ytv-shell-cta.ytv-value-offer { position: relative; margin-top: 8px; padding-right: 42px !important; }
+.ytv-value-offer a { align-self: flex-start; }
+.ytv-value-offer button { position: absolute; top: 8px; right: 8px; }
 
 /* Shell scorecard: no pill collapse — always shows the full detail */
 .ytv-shell-scorecard .ytv-sc-pill-static {
