@@ -10,6 +10,7 @@ vm.runInNewContext(code,{module:entry,exports:entry.exports,require:n=>{
  if(n==='@/components/LangProvider')return{useLang:()=>assert.fail('VideoCard receives language')};
  if(n==='@/components/icons')return{ImageIcon:()=>null,LinkIcon:()=>null,VideoIcon:()=>null};
  if(n==='@/lib/i18n'||n==='@/lib/i18n/tools')return{t:(_lang,key)=>key,toolText:(_lang,key)=>key};
+ if(n==='@/lib/i18n/tools/check-labels')return{toolCheckLabel:(lang,_key,fallback)=>fallback[lang]};
  if(n==='@/lib/language')return{legacyLang:lang=>lang==='es'?'es':'en'};
  if(n.startsWith('@/components/'))return{default:()=>null};throw Error(n);
 }},{filename:file});

@@ -143,6 +143,13 @@ const templates: Record<LocalizedLang, readonly string[]> = {
     "{topic}: passo a passo para iniciantes",
     "{topic}: o que aprendi na prática",
     "{topic}: o que conferir antes de começar",
+    "{topic}: o básico em poucos minutos",
+    "{topic}: como praticar pela primeira vez",
+    "{topic}: perguntas de quem está começando",
+    "{topic}: o que testar e o que observar",
+    "{topic}: do primeiro passo ao primeiro resultado",
+    "{topic}: duas abordagens comparadas",
+    "{topic}: ferramentas para começar",
   ],
   hi: [
     "{topic}: शुरुआत कहाँ से करें?",
@@ -150,6 +157,13 @@ const templates: Record<LocalizedLang, readonly string[]> = {
     "{topic}: नए लोगों के लिए आसान गाइड",
     "{topic}: अपने अनुभव से मैंने क्या सीखा",
     "{topic}: शुरू करने से पहले क्या देखें?",
+    "{topic}: कुछ मिनटों में ज़रूरी बातें",
+    "{topic}: पहली बार अभ्यास कैसे करें",
+    "{topic}: शुरुआती लोगों के सवाल",
+    "{topic}: क्या आज़माएँ और क्या देखें",
+    "{topic}: पहले कदम से पहले नतीजे तक",
+    "{topic}: दो तरीकों की तुलना",
+    "{topic}: शुरुआत के लिए ज़रूरी साधन",
   ],
   id: [
     "{topic}: mulai dari mana?",
@@ -157,6 +171,13 @@ const templates: Record<LocalizedLang, readonly string[]> = {
     "{topic}: panduan langkah demi langkah untuk pemula",
     "{topic}: pelajaran dari pengalaman saya",
     "{topic}: yang perlu dicek sebelum mulai",
+    "{topic}: dasar-dasarnya dalam beberapa menit",
+    "{topic}: cara berlatih untuk pertama kali",
+    "{topic}: pertanyaan yang sering muncul saat memulai",
+    "{topic}: apa yang perlu dicoba dan diperhatikan",
+    "{topic}: dari langkah awal sampai hasil pertama",
+    "{topic}: membandingkan dua pendekatan",
+    "{topic}: perlengkapan untuk memulai",
   ],
   fr: [
     "{topic} : par où commencer ?",
@@ -164,6 +185,13 @@ const templates: Record<LocalizedLang, readonly string[]> = {
     "{topic} : guide pas à pas pour débuter",
     "{topic} : ce que j’ai appris en pratique",
     "{topic} : les points à vérifier avant de commencer",
+    "{topic} : les bases en quelques minutes",
+    "{topic} : comment s’exercer pour la première fois",
+    "{topic} : les questions des débutants",
+    "{topic} : les points à tester et à observer",
+    "{topic} : du premier pas au premier résultat",
+    "{topic} : deux méthodes comparées",
+    "{topic} : les outils pour démarrer",
   ],
   de: [
     "{topic}: So gelingt der Einstieg",
@@ -171,6 +199,13 @@ const templates: Record<LocalizedLang, readonly string[]> = {
     "{topic}: Schritt-für-Schritt-Anleitung für Einsteiger",
     "{topic}: Das habe ich in der Praxis gelernt",
     "{topic}: Was du vor dem Start prüfen solltest",
+    "{topic}: Die Grundlagen in wenigen Minuten",
+    "{topic}: So übst du zum ersten Mal",
+    "{topic}: Fragen zum Einstieg",
+    "{topic}: Das kannst du testen und beobachten",
+    "{topic}: Vom ersten Schritt zum ersten Ergebnis",
+    "{topic}: Zwei Ansätze im Vergleich",
+    "{topic}: Werkzeuge für den Einstieg",
   ],
 };
 
@@ -181,6 +216,8 @@ export function titleIdeaNiche(lang: Lang, niche: Niche): string {
 
 export function titleIdeas(lang: Lang, niche: Niche): string[] {
   if (lang === 'en' || lang === 'es') return generateTitleIdeas(niche, lang);
-  const topic = topics[lang][niche.slug]?.[1];
-  return topic ? templates[lang].map(template => template.replace('{topic}', topic)) : generateTitleIdeas(niche, 'en');
+  const subjects = topics[lang][niche.slug];
+  return subjects
+    ? [...subjects].reverse().flatMap(topic => templates[lang].map(template => template.replace('{topic}', topic)))
+    : generateTitleIdeas(niche, 'en');
 }

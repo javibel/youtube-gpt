@@ -1,20 +1,23 @@
 'use client';
 
 import { useState } from 'react';
-import { useLang } from '@/components/LangProvider';
+import { toolText } from '@/lib/i18n/tools';
+import type { Lang } from '@/lib/language';
+import { useLocale } from '@/components/LangProvider';
 import { CheckIcon } from '@/components/icons';
 
-export default function CopyButton({ snippet }: { snippet: string }) {
-  const lang = useLang();
-  const t = (es: string, en: string) => lang === 'en' ? en : es;
+export default function CopyButton({ snippet, lang }: { snippet: string; lang?: Lang }) {
+  const locale = useLocale();
   const [copied, setCopied] = useState(false);
 
   return (
     <button
-      onClick={() => {
-        navigator.clipboard.writeText(snippet);
-        setCopied(true);
-        setTimeout(() => setCopied(false), 2000);
+      onClick={async () => {
+        try {
+          await navigator.clipboard.writeText(snippet);
+          setCopied(true);
+          setTimeout(() => setCopied(false), 2000);
+        } catch { setCopied(false); }
       }}
       className="font-mono-jb text-[13px] px-3 py-1 rounded-lg transition"
       style={{
@@ -23,7 +26,7 @@ export default function CopyButton({ snippet }: { snippet: string }) {
         color: copied ? '#00FFA3' : 'var(--yv-text-2)',
       }}
     >
-      {copied ? <span className="inline-flex items-center gap-1">{t('Copiado', 'Copied')} <CheckIcon size={12} /></span> : t('Copiar código', 'Copy code')}
+      {copied ? <span className="inline-flex items-center gap-1">{toolText(lang ?? locale, 'copied')} <CheckIcon size={12} /></span> : toolText(lang ?? locale, 'copy')}
     </button>
   );
 }

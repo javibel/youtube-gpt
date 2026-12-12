@@ -1,28 +1,18 @@
 import type { Metadata } from 'next';
+import { toolAlternates } from '@/lib/tool-routes';
 import PublicNav from '@/components/PublicNav';
 import CopyButton from './CopyButton';
+import { embedSnippet } from './EmbedSnippet';
 import { BoltIcon, ResponsiveIcon, LinkIcon } from '@/components/icons';
 
 export const metadata: Metadata = {
   title: 'Embeddable YouTube SEO Score Widget',
   description:
     'Add a free YouTube SEO analyzer to your website with one line of HTML. Responsive, no API key required.',
-  alternates: { canonical: 'https://ytubviral.com/embed' },
+  alternates: { canonical: toolAlternates('embed')['x-default'] },
 };
 
-// The attribution line below the iframe lives in the HOST page's HTML (a link inside the iframe
-// does NOT pass SEO authority). Keyword-rich anchors → real backlinks to ytubviral.com.
-const snippet = `<iframe
-  src="https://ytubviral.com/embed/seo-score"
-  width="100%"
-  height="400"
-  frameborder="0"
-  style="border-radius:12px;border:1px solid #222;"
-></iframe>
-<p style="font:13px sans-serif;color:#888;text-align:center;margin-top:6px">
-  Free <a href="https://ytubviral.com/seo-score">YouTube SEO Score</a> by
-  <a href="https://ytubviral.com">YTubViral</a>
-</p>`;
+const snippet = embedSnippet();
 
 export default function EmbedPage() {
   return (

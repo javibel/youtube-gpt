@@ -76,6 +76,72 @@ export default {
           "Bei gleich vielen Impressionen entspricht ein Prozentpunkt einem zusätzlichen Klick pro 100 Impressionen. Vergleiche ähnliche Zugriffsquellen."
         ]
       ]
+    },
+    "title-analyzer": {
+      "title": "YouTube-Titel-Analyse",
+      "description": "Prüfe deinen YouTube-Titel vor der Veröffentlichung und sieh in der Vorschau, wo er abgeschnitten werden könnte.",
+      "guide": "Gib den Titel ein. Prüfe die Bewertung und die einzelnen Kriterien und lies den Titel in der schmalen Vorschau.",
+      "faq": [
+        [
+          "Sagt der Score die CTR voraus?",
+          "Er fasst redaktionelle Kriterien zusammen. Vergleiche damit Entwürfe und prüfe nach der Veröffentlichung die tatsächliche CTR in YouTube Studio."
+        ]
+      ]
+    },
+    "thumbnail-preview": {
+      "title": "YouTube-Thumbnail-Vorschau",
+      "description": "Sieh dein YouTube-Thumbnail in zwei Größen und prüfe, ob Motiv und Text klar erkennbar bleiben.",
+      "guide": "Wähle ein Bild von deinem Gerät und vergleiche die kompakte mit der großen Vorschau. Prüfe den Kontrast und streiche schlecht lesbaren Text.",
+      "faq": [
+        [
+          "Kann ich mein Thumbnail mit Suchergebnissen vergleichen?",
+          "Die Vorschau im Browser ist kostenlos. Für den Vergleich mit aktuellen Suchergebnissen brauchst du ein Konto und einen Pro-Tarif."
+        ]
+      ]
+    },
+    "best-time": {
+      "title": "Beste Uhrzeit zum Posten auf YouTube",
+      "description": "Finde Veröffentlichungszeiten anhand deiner Zuschauer und der bisherigen Videos auf deinem Kanal.",
+      "guide": "Schau in YouTube Studio unter Analytics, wann deine Zuschauer auf YouTube sind. Teste eine Uhrzeit und vergleiche ähnliche Videos im gleichen Zeitraum nach Veröffentlichung.",
+      "faq": [
+        [
+          "Wie erhalte ich eine Empfehlung für meinen Kanal?",
+          "Öffne das Tool, melde dich an und verbinde deinen Kanal. Die Übersicht basiert auf früheren Videos. Prüfe, wie viele Videos pro Zeitfenster berücksichtigt wurden."
+        ]
+      ]
+    },
+    "trends": {
+      "title": "YouTube-Trends nach Land",
+      "description": "Entdecke beliebte YouTube-Videos nach Land und recherchiere Themen für deinen Kanal.",
+      "guide": "Wähle eine Region und vergleiche Titel, Themen und Aufrufe pro Stunde. Suche nach einem Aspekt, zu dem du aus eigener Erfahrung etwas beitragen kannst.",
+      "faq": [
+        [
+          "Was sind Aufrufe pro Stunde?",
+          "Der Wert teilt die gesamten Aufrufe durch die geschätzte Zeit seit der Veröffentlichung in Stunden. Er zeigt das bisherige Durchschnittstempo."
+        ]
+      ]
+    },
+    "embed": {
+      "title": "YouTube-SEO-Widget für deine Website",
+      "description": "Bette den YouTube SEO Checker mit einem HTML-Abschnitt auf deiner Website ein.",
+      "guide": "Kopiere den Code auf eine Seite oder in einen HTML-Block deines Editors. Überprüfe nach der Veröffentlichung die Anzeige am Handy und am Computer.",
+      "faq": [
+        [
+          "Brauchen Besucher ein Konto?",
+          "Besucher können einen öffentlichen Link einfügen, den Score im Widget sehen und die vollständige Analyse auf YTubViral öffnen."
+        ]
+      ]
+    },
+    "generate": {
+      "title": "YouTube-Tag-Generator mit KI",
+      "description": "Erstelle Vorschläge für YouTube-Tags mit der Chrome-Erweiterung von YTubViral. Der Web-Generator hilft bei Titeln und Beschreibungen.",
+      "guide": "Installiere die Erweiterung, melde dich an und öffne die Creator-Tools auf YouTube. Beschreibe das Video und wähle passende Tags. Nutze den Web-Generator für Titel und Beschreibungen.",
+      "faq": [
+        [
+          "Kann ich den Generator kostenlos ausprobieren?",
+          "Für das kostenlose Konto steht ein begrenztes Kontingent zur Verfügung. Prüfe die Vorschläge, bevor du sie in YouTube Studio übernimmst."
+        ]
+      ]
     }
   },
   "ui": {

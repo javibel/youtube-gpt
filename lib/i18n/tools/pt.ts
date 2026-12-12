@@ -76,6 +76,72 @@ export default {
           "Com as mesmas impressões, um ponto percentual significa um clique a mais a cada 100 impressões. Compare fontes de tráfego semelhantes."
         ]
       ]
+    },
+    "title-analyzer": {
+      "title": "Analisador de títulos para YouTube",
+      "description": "Avalie o rascunho do título do vídeo e veja onde ele pode ser cortado antes de publicar.",
+      "guide": "Digite ou cole o título. Confira a nota, leia as verificações e veja como o texto aparece em um espaço menor.",
+      "faq": [
+        [
+          "A nota prevê o CTR?",
+          "Ela resume critérios editoriais. Compare rascunhos aqui e acompanhe o CTR real no YouTube Studio depois de publicar."
+        ]
+      ]
+    },
+    "thumbnail-preview": {
+      "title": "Prévia de thumbnail do YouTube",
+      "description": "Veja sua thumbnail do YouTube em dois tamanhos para conferir se o assunto e o texto ficam legíveis.",
+      "guide": "Selecione uma imagem do seu dispositivo e compare a prévia compacta com a maior. Confira o contraste e corte os textos pequenos demais.",
+      "faq": [
+        [
+          "Posso comparar a thumbnail com vídeos da busca?",
+          "A prévia no navegador é gratuita. A comparação com resultados em tempo real exige login e plano Pro."
+        ]
+      ]
+    },
+    "best-time": {
+      "title": "Melhor horário para postar no YouTube",
+      "description": "Escolha quando postar no YouTube usando os dados de público e o desempenho anterior do canal.",
+      "guide": "No YouTube Studio, consulte em Analytics quando os espectadores estão no YouTube. Escolha um horário e compare vídeos similares após o mesmo tempo de publicação.",
+      "faq": [
+        [
+          "Como vejo os melhores horários do meu canal?",
+          "Abra a ferramenta, faça login e conecte o canal. O mapa usa o desempenho dos vídeos anteriores. Confira quantos vídeos há em cada horário."
+        ]
+      ]
+    },
+    "trends": {
+      "title": "Tendências do YouTube por país",
+      "description": "Veja vídeos populares do YouTube por país para pesquisar temas para seu canal.",
+      "guide": "Escolha uma região e compare títulos, temas e visualizações por hora. Busque um ponto de vista que aproveite sua experiência.",
+      "faq": [
+        [
+          "O que são visualizações por hora?",
+          "É o total de visualizações dividido pelo tempo aproximado desde a publicação, em horas. O número mostra a média acumulada."
+        ]
+      ]
+    },
+    "embed": {
+      "title": "Widget de SEO do YouTube para seu site",
+      "description": "Adicione o analisador de SEO do YouTube ao seu site com um trecho de HTML.",
+      "guide": "Copie o código em uma página ou em um bloco HTML do seu editor. Depois de publicar, confira como ele aparece no celular e no computador.",
+      "faq": [
+        [
+          "Meu público precisa se cadastrar?",
+          "Os visitantes podem colar um link público, ver a nota no widget e abrir a análise completa no YTubViral."
+        ]
+      ]
+    },
+    "generate": {
+      "title": "Gerador de tags YouTube com IA",
+      "description": "Gere sugestões de tags para YouTube na extensão do Chrome do YTubViral e prepare títulos e descrições no gerador web.",
+      "guide": "Instale a extensão, entre na sua conta e abra as ferramentas de criação no YouTube. Descreva o vídeo e aproveite as tags que fazem sentido para o tema. Use o gerador web para títulos e descrições.",
+      "faq": [
+        [
+          "Posso testar o gerador grátis?",
+          "A conta gratuita tem uma cota limitada. Revise as sugestões antes de usar as tags no YouTube Studio."
+        ]
+      ]
     }
   },
   "ui": {

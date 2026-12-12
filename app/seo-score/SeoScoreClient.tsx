@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { useSession } from 'next-auth/react';
+import { toolCheckLabel } from '@/lib/i18n/tools/check-labels';
 import { toolText } from '@/lib/i18n/tools';
 import { legacyLang, type Lang } from '@/lib/language';
 import { t as translate } from '@/lib/i18n';
@@ -170,7 +171,7 @@ function VideoCard({ video, lang, expanded, onToggle }: { video: VideoScore; lan
                   )}
                 </div>
                 <div className="flex-1 min-w-0">
-                  <p className="text-white text-sm font-display font-medium">{check.label[fallback]}</p>
+                  <p className="text-white text-sm font-display font-medium">{toolCheckLabel(lang, check.key, check.label)}</p>
                   <p className="text-[13px] font-mono-jb mt-0.5" style={{ color: 'var(--yv-text-3)' }}>{check.detail[fallback]}</p>
                 </div>
                 {check.weight > 0 && (

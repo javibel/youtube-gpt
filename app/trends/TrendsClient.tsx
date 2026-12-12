@@ -3,6 +3,8 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useSession } from 'next-auth/react';
 import DashboardShell from '@/components/DashboardShell';
+import { legacyLang, type Lang as Locale } from '@/lib/language';
+import { toolText } from '@/lib/i18n/tools';
 import { useLang } from '@/components/LangProvider';
 import PublicNav from '@/components/PublicNav';
 import ExitIntentPopup from '@/components/ExitIntentPopup';
@@ -116,27 +118,40 @@ function vphColor(vph: number): string {
   return '#9ca3af';
 }
 
-function PublicTrends({ lang }: { lang: Lang }) {
+const LOCAL_REGION: Record<Locale, string> = { en: 'US', es: 'ES', pt: 'BR', hi: 'IN', id: 'ID', fr: 'FR', de: 'DE' };
+
+export function PublicTrends({ locale, embedded = false }: { locale: Locale; embedded?: boolean }) {
+  const lang = legacyLang(locale);
   const t = (es: string, en: string) => lang === 'en' ? en : es;
   const [items, setItems] = useState<{ videoId: string; title: string; channelTitle: string; thumbnail: string; publishedAt: string; categoryLabel: { es: string; en: string }; views: number; likes: number; comments: number; vph: number; durationSec: number }[]>([]);
   const [loading, setLoading] = useState(true);
-  const [region, setRegion] = useState('US');
+  const [region, setRegion] = useState(embedded ? LOCAL_REGION[locale] : 'US');
+  const [loadError, setLoadError] = useState(false);
+  const regions = embedded ? [...REGIONS, { code: 'ID' }] : REGIONS.slice(0, 6);
+  const displayNames = new Intl.DisplayNames(locale, { type: 'region' });
 
   useEffect(() => {
+    const controller = new AbortController();
     setLoading(true);
-    fetch(`/api/youtube/trending-public?region=${region}`)
-      .then(r => r.json())
-      .then(data => { if (data.items) setItems(data.items); })
-      .catch(() => {})
-      .finally(() => setLoading(false));
+    setItems([]);
+    setLoadError(false);
+    fetch('/api/youtube/trending-public?region=' + region, { signal: controller.signal })
+      .then(async response => {
+        if (!response.ok) throw new Error('trending lookup failed');
+        return response.json();
+      })
+      .then(data => { if (!controller.signal.aborted && Array.isArray(data.items)) setItems(data.items); })
+      .catch(() => { if (!controller.signal.aborted) setLoadError(true); })
+      .finally(() => { if (!controller.signal.aborted) setLoading(false); });
+    return () => controller.abort();
   }, [region]);
 
   return (
-    <div className="min-h-screen" style={{ background: 'var(--yv-light)', color: 'var(--yv-text-1)' }}>
-      <PublicNav />
-      <ExitIntentPopup lang={lang} />
+    <div className={embedded ? undefined : "min-h-screen"} style={embedded ? undefined : { background: "var(--yv-light)", color: "var(--yv-text-1)" }}>
+      {!embedded && <><PublicNav /><ExitIntentPopup lang={lang} /></>}
 
-      <div className="max-w-5xl mx-auto px-6 py-10">
+      <div className={embedded ? undefined : "max-w-5xl mx-auto px-6 py-10"}>
+        {!embedded && <>
         <header className="mb-8">
           <p className="font-mono-jb text-[13px] tracking-[0.3em] uppercase mb-2" style={{ color: 'var(--yv-brand)' }}>
             {t('TENDENCIAS YOUTUBE · EN VIVO', 'YOUTUBE TRENDS · LIVE')}
@@ -161,12 +176,14 @@ function PublicTrends({ lang }: { lang: Lang }) {
             {t('Gratis →', 'Free →')}
           </span>
         </a>
+        </>}
 
-        <div className="flex flex-wrap gap-2 mb-6">
-          {REGIONS.slice(0, 6).map(r => (
+        <div role="group" aria-label={toolText(locale, 'trendRegion')} className="flex flex-wrap gap-2 mb-6">
+          {regions.map(r => (
             <button
               key={r.code}
               onClick={() => setRegion(r.code)}
+              aria-pressed={region === r.code}
               className="px-3 py-1.5 rounded-lg font-mono-jb text-[13px] transition"
               style={{
                 background: region === r.code ? 'rgba(232,77,91,0.15)' : 'rgba(255,255,255,0.03)',
@@ -174,15 +191,17 @@ function PublicTrends({ lang }: { lang: Lang }) {
                 color: region === r.code ? '#e84d5b' : 'var(--yv-text-3)',
               }}
             >
-              {r.label[lang]}
+              {embedded || !('label' in r) ? displayNames.of(r.code) : r.label[lang]}
             </button>
           ))}
         </div>
 
         {loading ? (
-          <div className="flex justify-center py-20">
+          <div role="status" aria-label={toolText(locale, 'trendLoading')} className="flex justify-center py-20">
             <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
           </div>
+        ) : loadError || items.length === 0 ? (
+          <p role="status" className="text-sm">{toolText(locale, loadError ? 'networkError' : 'trendEmpty')}</p>
         ) : (
           <div className="space-y-3">
             {items.map((item, i) => (
@@ -200,18 +219,19 @@ function PublicTrends({ lang }: { lang: Lang }) {
                 <div className="flex-1 min-w-0">
                   <p className="font-display font-bold text-sm text-white truncate group-hover:text-[#e84d5b] transition">{item.title}</p>
                   <p className="font-mono-jb text-[13px] mt-0.5" style={{ color: 'var(--yv-text-3)' }}>
-                    {item.channelTitle} · {item.categoryLabel[lang]}
+                    {item.channelTitle}{!embedded && ' · ' + item.categoryLabel[lang]}
                   </p>
                 </div>
                 <div className="flex-shrink-0 text-right hidden sm:block">
                   <p className="font-mono-jb text-[13px] font-bold" style={{ color: vphColor(item.vph) }}>{fmtNum(item.vph)}/h</p>
-                  <p className="font-mono-jb text-[13px]" style={{ color: 'var(--yv-text-4)' }}>{fmtNum(item.views)} views</p>
+                  <p className="font-mono-jb text-[13px]" style={{ color: 'var(--yv-text-4)' }}>{fmtNum(item.views)} {toolText(locale, 'views')}</p>
                 </div>
               </a>
             ))}
           </div>
         )}
 
+        {!embedded && <>
         <div className="yv-glass yv-glass--brand mt-10 p-8 text-center">
           <p className="font-mono-jb text-[12px] tracking-[0.3em] uppercase mb-3" style={{ color: 'var(--yv-brand-lift)' }}>
             {t('VERSIÓN LIMITADA', 'LIMITED VERSION')}
@@ -231,6 +251,7 @@ function PublicTrends({ lang }: { lang: Lang }) {
         </div>
 
         <ExtensionInstallBanner lang={lang} />
+        </>}
       </div>
     </div>
   );
@@ -349,7 +370,7 @@ export default function TrendsClient() {
   }
 
   if (status === 'unauthenticated') {
-    return <PublicTrends lang={lang} />;
+    return <PublicTrends locale={lang} />;
   }
 
   return (

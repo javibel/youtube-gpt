@@ -76,6 +76,72 @@ export default {
           "À impressions constantes, un point correspond à un clic supplémentaire pour 100 impressions. Comparez des sources de trafic similaires."
         ]
       ]
+    },
+    "title-analyzer": {
+      "title": "Analyseur de titres YouTube",
+      "description": "Vérifiez un brouillon de titre YouTube et voyez où il risque d’être tronqué avant la publication.",
+      "guide": "Saisissez ou collez le titre. Lisez le score et les vérifications, puis regardez l’aperçu dans un espace réduit.",
+      "faq": [
+        [
+          "Le score prédit-il le CTR ?",
+          "Il résume des critères éditoriaux. Comparez vos brouillons, puis consultez le CTR mesuré dans YouTube Studio après publication."
+        ]
+      ]
+    },
+    "thumbnail-preview": {
+      "title": "Aperçu de miniature YouTube",
+      "description": "Prévisualisez une miniature YouTube dans deux tailles pour vérifier que le sujet et le texte restent lisibles.",
+      "guide": "Choisissez une image sur votre appareil. Comparez les formats compact et grand, vérifiez le contraste et retirez le texte trop petit.",
+      "faq": [
+        [
+          "Peut-on comparer une miniature aux résultats de recherche ?",
+          "L’aperçu dans le navigateur est gratuit. La comparaison avec les résultats en direct nécessite un compte et une offre Pro."
+        ]
+      ]
+    },
+    "best-time": {
+      "title": "Meilleure heure pour publier sur YouTube",
+      "description": "Choisissez une heure de publication à partir de votre audience et des résultats des vidéos précédentes.",
+      "guide": "Dans YouTube Studio, ouvrez Analytics et repérez quand vos spectateurs sont sur YouTube. Essayez un créneau et comparez des vidéos similaires sur la même durée après publication.",
+      "faq": [
+        [
+          "Comment obtenir un horaire personnalisé ?",
+          "Ouvrez l’outil, connectez-vous et associez votre chaîne. La carte se fonde sur vos anciennes vidéos. Vérifiez le nombre de vidéos par créneau avant de conclure."
+        ]
+      ]
+    },
+    "trends": {
+      "title": "Tendances YouTube par pays",
+      "description": "Explorez les vidéos YouTube populaires par pays et trouvez des sujets à creuser pour votre chaîne.",
+      "guide": "Choisissez une région, puis comparez les titres, les sujets et les vues par heure. Cherchez un angle que vous pouvez traiter à partir de votre expérience.",
+      "faq": [
+        [
+          "Que veut dire « vues par heure » ?",
+          "Le chiffre divise les vues totales par les heures approximatives écoulées depuis la publication. Il représente le rythme moyen depuis la mise en ligne."
+        ]
+      ]
+    },
+    "embed": {
+      "title": "Widget SEO YouTube pour votre site",
+      "description": "Intégrez l’analyseur SEO YouTube à votre site avec un extrait HTML.",
+      "guide": "Collez le code dans une page ou un bloc HTML de votre éditeur. Une fois la page publiée, vérifiez l’affichage du widget sur mobile et ordinateur.",
+      "faq": [
+        [
+          "Faut-il un compte pour utiliser le widget ?",
+          "Les visiteurs peuvent coller un lien public, lire le score dans le widget et ouvrir l’analyse complète sur YTubViral."
+        ]
+      ]
+    },
+    "generate": {
+      "title": "Générateur de tags YouTube avec IA",
+      "description": "Générez des suggestions de tags YouTube avec l’extension Chrome YTubViral. Le générateur web permet de préparer des titres et des descriptions.",
+      "guide": "Installez l’extension, connectez-vous et ouvrez les outils de création sur YouTube. Décrivez le sujet de la vidéo et gardez les tags pertinents. Utilisez le générateur web pour les titres et les descriptions.",
+      "faq": [
+        [
+          "Peut-on essayer le générateur gratuitement ?",
+          "Le compte gratuit inclut un quota limité. Relisez les suggestions avant de les utiliser dans YouTube Studio."
+        ]
+      ]
     }
   },
   "ui": {

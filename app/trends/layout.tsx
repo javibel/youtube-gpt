@@ -1,10 +1,11 @@
 import type { Metadata } from 'next';
+import { toolAlternates } from '@/lib/tool-routes';
 
 export const metadata: Metadata = {
   title: 'YouTube Trending Videos Right Now — YTubViral',
   description:
     'See what\'s going viral on YouTube right now. Top 20 trending videos updated every 30 minutes with views per hour, engagement stats, and category breakdowns.',
-  alternates: { canonical: 'https://ytubviral.com/trends' },
+  alternates: { canonical: toolAlternates('trends')['x-default'] },
   openGraph: {
     title: 'YouTube Trending Videos Right Now',
     description: 'Top 20 trending videos updated every 30 minutes. See what\'s exploding on YouTube.',

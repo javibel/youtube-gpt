@@ -76,6 +76,72 @@ export default {
           "Con las mismas impresiones, un punto porcentual son un clic extra por cada 100 impresiones. Compara fuentes de tráfico similares."
         ]
       ]
+    },
+    "title-analyzer": {
+      "title": "Analizador de títulos de YouTube",
+      "description": "Revisa el borrador de un título de YouTube y comprueba dónde podría cortarse antes de publicar.",
+      "guide": "Escribe o pega el título. Revisa las comprobaciones y lee la vista previa en el espacio reducido.",
+      "faq": [
+        [
+          "¿Predice la puntuación el CTR?",
+          "Es una lista de criterios editoriales. Úsala para comparar borradores y consulta el CTR real en YouTube Studio después de publicar."
+        ]
+      ]
+    },
+    "thumbnail-preview": {
+      "title": "Vista previa de miniaturas de YouTube",
+      "description": "Previsualiza una miniatura de YouTube a dos tamaños y comprueba si el motivo principal y el texto se distinguen.",
+      "guide": "Selecciona una imagen de tu equipo y compara la vista compacta con la grande. Revisa el contraste y quita el texto que cueste leer.",
+      "faq": [
+        [
+          "¿Puedo comparar mi miniatura con resultados de búsqueda?",
+          "La vista previa en el navegador es gratuita. Para comparar con resultados en directo, inicia sesión con un plan Pro."
+        ]
+      ]
+    },
+    "best-time": {
+      "title": "Mejor hora para publicar en YouTube",
+      "description": "Elige cuándo publicar con los datos de audiencia y el rendimiento de vídeos anteriores de tu canal.",
+      "guide": "En YouTube Studio, consulta en Estadísticas cuándo están conectados tus espectadores. Elige una franja y compara vídeos similares durante el mismo periodo tras publicarlos.",
+      "faq": [
+        [
+          "¿Cómo consigo una recomendación para mi canal?",
+          "Abre la herramienta, inicia sesión y conecta tu canal de YouTube. El mapa usa vídeos anteriores. Comprueba el tamaño de la muestra de cada franja antes de decidir."
+        ]
+      ]
+    },
+    "trends": {
+      "title": "Tendencias de YouTube por país",
+      "description": "Explora vídeos populares de YouTube por país e identifica temas que puedas investigar para tu canal.",
+      "guide": "Elige una región y compara títulos, temas y vistas por hora. Busca un enfoque que puedas aportar desde tu experiencia.",
+      "faq": [
+        [
+          "¿Qué son las vistas por hora?",
+          "Es el total de vistas dividido por las horas aproximadas desde la publicación. Refleja el ritmo medio desde el estreno."
+        ]
+      ]
+    },
+    "embed": {
+      "title": "Widget SEO de YouTube para tu web",
+      "description": "Inserta el analizador SEO de YouTube en tu sitio con un fragmento HTML.",
+      "guide": "Copia el código en una página o bloque HTML de tu editor. Tras publicarla, comprueba el ancho del widget en el móvil y el ordenador.",
+      "faq": [
+        [
+          "¿Mis visitantes necesitan una cuenta?",
+          "Pueden pegar el enlace de un vídeo público, ver la puntuación en el widget y abrir las comprobaciones en YTubViral."
+        ]
+      ]
+    },
+    "generate": {
+      "title": "Generador de etiquetas para YouTube con IA",
+      "description": "Genera borradores de etiquetas en la extensión de Chrome de YTubViral. El generador web también permite preparar títulos y descripciones.",
+      "guide": "Instala la extensión, inicia sesión y abre sus herramientas para creadores en YouTube. Describe el vídeo y selecciona las etiquetas que encajen con el tema. Usa el generador web para títulos y descripciones.",
+      "faq": [
+        [
+          "¿Puedo probar el generador gratis?",
+          "La cuenta gratuita incluye un cupo limitado. Revisa las etiquetas generadas antes de usarlas en YouTube Studio."
+        ]
+      ]
     }
   },
   "ui": {

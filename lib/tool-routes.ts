@@ -4,6 +4,7 @@ export const TOOL_ORIGIN = 'https://ytubviral.com';
 export const TOOL_SLUGS = [
   'seo-score', 'youtube-money-calculator', 'youtube-title-ideas',
   'engagement-rate-calculator', 'ctr-calculator',
+  'title-analyzer', 'thumbnail-preview', 'best-time', 'trends', 'embed', 'generate',
 ] as const;
 
 export type ToolSlug = typeof TOOL_SLUGS[number];

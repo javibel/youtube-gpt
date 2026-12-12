@@ -1,13 +1,17 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { isLang } from '@/lib/language';
-import { toolCopy } from '@/lib/i18n/tools';
+import { toolCopy, toolText } from '@/lib/i18n/tools';
 import { isToolSlug, toolAlternates, toolPath, TOOL_ORIGIN } from '@/lib/tool-routes';
 import LocalizedToolPage from '@/components/LocalizedToolPage';
 import { PublicSeoScore } from '@/app/seo-score/SeoScoreClient';
 import CtrCalculatorClient from '@/app/ctr-calculator/CtrCalculatorClient';
 import EngagementRateClient from '@/app/engagement-rate-calculator/EngagementRateClient';
 import MoneyCalculatorClient from '@/app/youtube-money-calculator/MoneyCalculatorClient';
+import TitleAnalyzerClient from '@/app/title-analyzer/TitleAnalyzerClient';
+import { PublicTrends } from '@/app/trends/TrendsClient';
+import { LocalizedEmbedSnippet } from '@/app/embed/EmbedSnippet';
+import LocalThumbnailPreview from '@/components/LocalThumbnailPreview';
 import LocalizedTitleIdeas from '@/components/LocalizedTitleIdeas';
 
 type Props = {
@@ -45,6 +49,15 @@ export default async function ToolPage({ params, searchParams }: Props) {
       {tool === 'ctr-calculator' && <CtrCalculatorClient embedded />}
       {tool === 'engagement-rate-calculator' && <EngagementRateClient embedded />}
       {tool === 'youtube-money-calculator' && <MoneyCalculatorClient embedded />}
+      {tool === 'title-analyzer' && <TitleAnalyzerClient embedded />}
+      {tool === 'trends' && <PublicTrends locale={lang} embedded />}
+      {tool === 'embed' && <LocalizedEmbedSnippet lang={lang} label={toolCopy(lang, 'seo-score').title} />}
+      {tool === 'thumbnail-preview' && <LocalThumbnailPreview lang={lang} />}
+      {(tool === 'best-time' || tool === 'thumbnail-preview' || tool === 'generate') && (
+        <a className="yv-chip inline-flex px-4 py-2 text-sm" href={'/' + tool + '?lang=' + lang}>
+          {toolText(lang, 'openTool')}
+        </a>
+      )}
       {tool === 'youtube-title-ideas' && <LocalizedTitleIdeas lang={lang} choice={typeof niche === 'string' ? niche : undefined} />}
     </LocalizedToolPage>
   );

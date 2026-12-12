@@ -33,6 +33,11 @@ const GROUPS: Group[] = [
     subtitleEn: 'No signup, no card — results in your browser as you type.',
     tools: [
       {
+        href: '/thumbnail-preview', icon: '/icons/thumbnail.webp', tagEs: 'GRATIS', tagEn: 'FREE', free: true,
+        titleEs: 'Vista previa de miniaturas', titleEn: 'Thumbnail Preview',
+        descEs: 'Previsualiza tu miniatura a dos tamaños.', descEn: 'Preview your thumbnail at two sizes.',
+      },
+      {
         href: '/title-analyzer', icon: '/icons/title.webp', tagEs: 'GRATIS', tagEn: 'FREE', free: true,
         titleEs: 'Analizador de Títulos', titleEn: 'Title Analyzer',
         descEs: 'Puntúa cualquier título de YouTube de 0 a 100 con consejos de CTR y SEO al instante, antes de publicar.',
@@ -226,32 +231,32 @@ export default function ToolsContent() {
                   const slug = tool.href.slice(1);
                   const localized = isToolSlug(slug) ? { href: toolPath(lang, slug), ...toolCopy(lang, slug) } : null;
                   return (
-                  <a
-                    key={tool.href}
-                    href={localized?.href ?? tool.href}
-                    className="group p-6 rounded-xl transition"
-                    style={{ background: 'rgba(255,255,255,0.02)', border: '1px solid var(--yv-border)' }}
-                  >
-                    <div className="flex items-start justify-between mb-3">
-                      <img src={tool.icon} alt="" width={40} height={40} className="object-contain" />
-                      <span
-                        className="font-mono-jb text-[11px] tracking-wider font-bold px-2 py-0.5 rounded"
-                        style={{
-                          background: tool.free ? 'rgba(0,255,163,0.1)' : 'rgba(232,77,91,0.1)',
-                          color: tool.free ? '#00FFA3' : '#e84d5b',
-                          border: tool.free ? '1px solid rgba(0,255,163,0.3)' : '1px solid rgba(232,77,91,0.3)',
-                        }}
-                      >
-                        {t(tool.tagEs, tool.tagEn)}
-                      </span>
-                    </div>
-                    <h3 className="font-display font-bold text-lg text-white mb-2 group-hover:text-[#e84d5b] transition">
-                      {localized?.title ?? t(tool.titleEs, tool.titleEn)}
-                    </h3>
-                    <p className="font-mono-jb text-[13px] leading-relaxed" style={{ color: 'var(--yv-text-3)' }}>
-                      {localized?.description ?? t(tool.descEs, tool.descEn)}
-                    </p>
-                  </a>
+                    <a
+                      key={tool.href}
+                      href={localized?.href ?? tool.href}
+                      className="group p-6 rounded-xl transition"
+                      style={{ background: 'rgba(255,255,255,0.02)', border: '1px solid var(--yv-border)' }}
+                    >
+                      <div className="flex items-start justify-between mb-3">
+                        <img src={tool.icon} alt="" width={40} height={40} className="object-contain" />
+                        <span
+                          className="font-mono-jb text-[11px] tracking-wider font-bold px-2 py-0.5 rounded"
+                          style={{
+                            background: tool.free ? 'rgba(0,255,163,0.1)' : 'rgba(232,77,91,0.1)',
+                            color: tool.free ? '#00FFA3' : '#e84d5b',
+                            border: tool.free ? '1px solid rgba(0,255,163,0.3)' : '1px solid rgba(232,77,91,0.3)',
+                          }}
+                        >
+                          {t(tool.tagEs, tool.tagEn)}
+                        </span>
+                      </div>
+                      <h3 className="font-display font-bold text-lg text-white mb-2 group-hover:text-[#e84d5b] transition">
+                        {localized?.title ?? t(tool.titleEs, tool.titleEn)}
+                      </h3>
+                      <p className="font-mono-jb text-[13px] leading-relaxed" style={{ color: 'var(--yv-text-3)' }}>
+                        {localized?.description ?? t(tool.descEs, tool.descEn)}
+                      </p>
+                    </a>
                   );
                 })}
               </div>

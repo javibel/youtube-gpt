@@ -1,10 +1,11 @@
 import type { Metadata } from 'next';
+import { toolAlternates } from '@/lib/tool-routes';
 
 export const metadata: Metadata = {
   title: 'Free YouTube Title Analyzer — Score Your Title 0-100 | YTubViral',
   description:
     'Type your YouTube video title and get an instant 0-100 score with concrete tips to improve CTR and SEO. Free, no signup, works before you publish.',
-  alternates: { canonical: 'https://ytubviral.com/title-analyzer' },
+  alternates: { canonical: toolAlternates('title-analyzer')['x-default'] },
   openGraph: {
     title: 'Free YouTube Title Analyzer',
     description: 'Score any YouTube title from 0-100 with instant CTR & SEO tips. Free, no signup.',

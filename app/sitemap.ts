@@ -21,9 +21,6 @@ const LASTMOD: Record<string, string> = {
   '/': '2026-08-26',            // hero + grid 2x5 + copy (25-26/08)
   '/pricing': '2026-08-26',     // 1 competidor monitorizado gratis
   '/signup': '2026-08-26',      // atribución / copy
-  '/title-analyzer': '2026-08-26',
-  '/youtube-title-ideas': '2026-07-05',
-  '/embed': '2026-07-05',
 };
 const lastmod = (route: string) => new Date(LASTMOD[route] ?? REDESIGN_2026_08);
 
@@ -89,8 +86,6 @@ export default function sitemap(): MetadataRoute.Sitemap {
     { url: `${BASE_URL}/extension`, lastModified: lastmod('/extension'), changeFrequency: 'monthly', priority: 0.7 },
     { url: `${BASE_URL}/gear`, lastModified: lastmod('/gear'), changeFrequency: 'monthly', priority: 0.7 },
     { url: `${BASE_URL}/launch`, lastModified: lastmod('/launch'), changeFrequency: 'weekly', priority: 0.9 },
-    { url: `${BASE_URL}/trends`, lastModified: lastmod('/trends'), changeFrequency: 'daily', priority: 0.9 },
-    { url: `${BASE_URL}/title-analyzer`, lastModified: lastmod('/title-analyzer'), changeFrequency: 'monthly', priority: 0.9 },
     { url: `${BASE_URL}/youtube-title-study`, lastModified: lastmod('/youtube-title-study'), changeFrequency: 'yearly', priority: 0.8 },
     ...TOPIC_SLUGS.map((slug) => ({
       url: `${BASE_URL}/youtube-title-study/${slug}`,
@@ -104,7 +99,6 @@ export default function sitemap(): MetadataRoute.Sitemap {
       changeFrequency: 'monthly' as const,
       priority: 0.7,
     })),
-    { url: `${BASE_URL}/embed`, lastModified: lastmod('/embed'), changeFrequency: 'monthly', priority: 0.7 },
     { url: `${BASE_URL}/tools`, lastModified: lastmod('/tools'), changeFrequency: 'weekly', priority: 0.9 },
     { url: `${BASE_URL}/pricing`, lastModified: lastmod('/pricing'), changeFrequency: 'monthly', priority: 0.9 },
     { url: `${BASE_URL}/signup`, lastModified: lastmod('/signup'), changeFrequency: 'monthly', priority: 0.9 },

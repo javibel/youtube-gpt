@@ -76,6 +76,72 @@ export default {
           "At the same impression count, one percentage point means one additional click per 100 impressions. Compare similar traffic sources before drawing conclusions."
         ]
       ]
+    },
+    "title-analyzer": {
+      "title": "YouTube Title Analyzer",
+      "description": "Check a draft YouTube title before publishing and preview where it may be cut off.",
+      "guide": "Paste or type your title. Review the score and the individual checks, then read the preview at a narrow width.",
+      "faq": [
+        [
+          "Does the score predict CTR?",
+          "It is an editorial checklist. Use it to compare drafts and verify the actual CTR in YouTube Studio after publishing."
+        ]
+      ]
+    },
+    "thumbnail-preview": {
+      "title": "YouTube Thumbnail Preview",
+      "description": "Preview a YouTube thumbnail at two sizes to check whether the main subject and text are still clear.",
+      "guide": "Choose a local image, then compare the compact and large previews. Check the contrast and remove text that becomes hard to read.",
+      "faq": [
+        [
+          "Can I compare my thumbnail with search results?",
+          "The browser preview is free. Comparison with live results requires signing in and a Pro plan."
+        ]
+      ]
+    },
+    "best-time": {
+      "title": "Best Time to Post on YouTube",
+      "description": "Learn how to choose a posting time using your YouTube channel’s audience and past video results.",
+      "guide": "In YouTube Studio, open Analytics and look for when your viewers are on YouTube. Pick a slot to test, then compare similar uploads over the same period after publication.",
+      "faq": [
+        [
+          "How do I get a personalized schedule?",
+          "Open the channel tool, sign in and connect your YouTube channel. The heatmap uses past video data. Check how many videos fall in each time slot before drawing conclusions."
+        ]
+      ]
+    },
+    "trends": {
+      "title": "YouTube Trends by Country",
+      "description": "Explore popular YouTube videos by country and find topics to research for your channel.",
+      "guide": "Choose a region and compare titles, topics and views per hour. Look for an angle you can cover from your own experience.",
+      "faq": [
+        [
+          "What does views per hour mean?",
+          "It is total views divided by estimated hours since publishing. It describes the average pace so far and does not measure current hourly growth."
+        ]
+      ]
+    },
+    "embed": {
+      "title": "Free YouTube SEO Widget",
+      "description": "Embed the YouTube SEO checker on your website using an HTML snippet.",
+      "guide": "Copy the HTML into a page or an HTML block in your site editor. Check the frame on mobile and desktop after publishing.",
+      "faq": [
+        [
+          "Do visitors need an account?",
+          "Visitors can paste a public video link to get an SEO score in the widget and open the full checklist on YTubViral."
+        ]
+      ]
+    },
+    "generate": {
+      "title": "YouTube Tag Generator with AI",
+      "description": "Generate draft tags in the YTubViral Chrome extension, or draft titles and descriptions in the web generator.",
+      "guide": "Install the extension, sign in and open its creator tools on YouTube. Describe your video and keep the suggested tags that match the topic. Use the web generator for titles and descriptions.",
+      "faq": [
+        [
+          "Can I try the generator for free?",
+          "A free account gives you a limited quota. Review the generated tags before using them in YouTube Studio."
+        ]
+      ]
     }
   },
   "ui": {

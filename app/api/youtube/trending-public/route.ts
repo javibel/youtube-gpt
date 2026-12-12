@@ -22,7 +22,7 @@ const CATEGORY_MAP: Record<string, { es: string; en: string }> = {
 const REGION_TO_HL: Record<string, string> = {
   ES: 'es', MX: 'es', AR: 'es', CO: 'es',
   US: 'en', GB: 'en', CA: 'en',
-  BR: 'pt', FR: 'fr', DE: 'de', JP: 'ja', IN: 'hi',
+  BR: 'pt', FR: 'fr', DE: 'de', JP: 'ja', IN: 'hi', ID: 'id',
 };
 
 export async function GET(request: Request) {

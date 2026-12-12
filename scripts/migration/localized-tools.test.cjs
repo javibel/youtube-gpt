@@ -18,9 +18,15 @@ const titles = {
   'youtube-title-ideas': ['YouTube Title Ideas by Niche', 'Ideas de títulos para YouTube por nicho', 'Ideias de títulos para YouTube por nicho', 'YouTube वीडियो के लिए टाइटल आइडिया', 'Ide Judul Video YouTube per Niche', 'Idées de titres YouTube par thématique', 'YouTube-Titel-Ideen nach Nische'],
   'engagement-rate-calculator': ['YouTube Engagement Rate Calculator', 'Calculadora de tasa de engagement de YouTube', 'Calculadora de taxa de engajamento do YouTube', 'YouTube एंगेजमेंट रेट कैलकुलेटर', 'Kalkulator Engagement Rate YouTube', 'Calculateur de taux d’engagement YouTube', 'YouTube Engagement-Rate-Rechner'],
   'ctr-calculator': ['YouTube CTR Calculator', 'Calculadora de CTR de YouTube', 'Calculadora de CTR do YouTube', 'YouTube CTR कैलकुलेटर', 'Kalkulator CTR YouTube', 'Calculateur de CTR YouTube', 'YouTube CTR-Rechner'],
+  'title-analyzer': ["YouTube Title Analyzer","Analizador de títulos de YouTube","Analisador de títulos para YouTube","YouTube टाइटल एनालाइज़र","Cek Judul Video YouTube","Analyseur de titres YouTube","YouTube-Titel-Analyse"],
+  'thumbnail-preview': ["YouTube Thumbnail Preview","Vista previa de miniaturas de YouTube","Prévia de thumbnail do YouTube","YouTube थंबनेल प्रीव्यू","Pratinjau Thumbnail YouTube","Aperçu de miniature YouTube","YouTube-Thumbnail-Vorschau"],
+  'best-time': ["Best Time to Post on YouTube","Mejor hora para publicar en YouTube","Melhor horário para postar no YouTube","YouTube पर वीडियो डालने का सही समय","Waktu Terbaik Upload YouTube","Meilleure heure pour publier sur YouTube","Beste Uhrzeit zum Posten auf YouTube"],
+  'trends': ["YouTube Trends by Country","Tendencias de YouTube por país","Tendências do YouTube por país","देश के हिसाब से YouTube ट्रेंड्स","Tren YouTube per Negara","Tendances YouTube par pays","YouTube-Trends nach Land"],
+  'embed': ["Free YouTube SEO Widget","Widget SEO de YouTube para tu web","Widget de SEO do YouTube para seu site","वेबसाइट के लिए YouTube SEO विजेट","Widget Cek SEO YouTube untuk Situs Web","Widget SEO YouTube pour votre site","YouTube-SEO-Widget für deine Website"],
+  'generate': ["YouTube Tag Generator with AI","Generador de etiquetas para YouTube con IA","Gerador de tags YouTube com IA","AI YouTube टैग जनरेटर","Generator Tag YouTube dengan AI","Générateur de tags YouTube avec IA","YouTube-Tag-Generator mit KI"],
 };
 const langs = ['en', 'es', 'pt', 'hi', 'id', 'fr', 'de'];
-const applyHeaders = { 'accept-language': 'id', cookie: 'ytubviral_lang=fr' };
+const applyHeaders = { 'accept-language': 'id', cookie: 'ytubviral_lang=fr', 'user-agent': 'Googlebot' };
 
 const none = () => null;
 const cache = new Map();
@@ -89,7 +95,9 @@ for (const [slug, localizedTitles] of Object.entries(titles)) {
   for (const [index, lang] of langs.entries()) {
     test(`/${lang}/${slug} delivers localized HTML, canonical, alternates and both CTAs`, async () => {
       const path = `/${lang}/${slug}`;
-      assert.equal(request(path + '?lang=es').headers.get('location'), null);
+      const response = request(path + '?lang=es');
+      assert.equal(response.status, 200);
+      assert.equal(response.headers.get('location'), null);
       assert.equal(await getServerLang(), lang);
 
       const props = { params: Promise.resolve({ lang, tool: slug }), searchParams: Promise.resolve({ niche: 'cocina' }) };
@@ -101,6 +109,7 @@ for (const [slug, localizedTitles] of Object.entries(titles)) {
       assert(html.includes(localizedTitles[index]));
       assert.equal(html.match(/<h1\b/g)?.length, 1);
       assert(html.includes('<summary'));
+      if (slug === 'youtube-title-ideas') assert.equal(html.match(/<li>/g)?.length, 24);
       assert(html.includes(`chromewebstore.google.com/detail/`));
       assert(html.includes(`utm_source=tool_${slug}&amp;utm_campaign=${lang}`));
       assert(html.includes(`href="/signup?lang=${lang}&amp;utm_source=tool_${slug}`));
@@ -108,16 +117,18 @@ for (const [slug, localizedTitles] of Object.entries(titles)) {
       if (localHTTP) {
         const response = await fetch('http://127.0.0.1:4300' + path + '?lang=es', { headers: applyHeaders, redirect: 'manual' });
         assert.equal(response.status, 200);
-        const document = await response.text();
+        const document = (await response.text()).replace(/&amp;/g, '&').replace(/&#x27;/g, "'");
         assert(document.includes(`<html lang="${lang === 'pt' ? 'pt-BR' : lang}"`));
         assert(document.includes(`<title>${localizedTitles[index]} | YTubViral</title>`));
         assert(document.includes(`rel="canonical" href="${origin + path}"`));
         for (const [code, url] of Object.entries(expectedAlternates(slug))) {
-          assert(document.includes(`rel="alternate" hrefLang="${code}" href="${url}"`));
+          assert(document.toLowerCase().includes(`rel="alternate" hreflang="${code}" href="${url}"`));
         }
       }
     });
   }
+
+  if (['thumbnail-preview', 'best-time', 'generate', 'trends', 'embed'].includes(slug)) continue;
 
   test(`/${slug} still negotiates language and renders in Spanish and English`, async () => {
     const oldPage = load(`app/${slug}/page`).default;
@@ -141,6 +152,7 @@ test('sitemap serializes one entry per canonical and reciprocal alternates', asy
   for (const slug of Object.keys(titles)) {
     const alternates = expectedAlternates(slug);
     for (const lang of langs) {
+      assert(xml.includes('<xhtml:link rel="alternate" hreflang="' + lang + '" href="' + alternates[lang] + '"'));
       const matches = entries.filter(entry => entry.url === alternates[lang]);
       assert.equal(matches.length, 1);
       assert.deepEqual(matches[0].alternates.languages, alternates);
@@ -154,6 +166,21 @@ test('sitemap serializes one entry per canonical and reciprocal alternates', asy
     for (const slug of Object.keys(titles)) {
       for (const lang of langs) assert(body.includes(`<loc>${origin}/${lang}/${slug}</loc>`));
     }
+  }
+});
+
+const routesManifest = resolve(root, '.next/routes-manifest.json');
+
+test('Next compiler registers the localized route alongside existing paths', {
+  skip: !existsSync(routesManifest),
+}, () => {
+  const manifest = JSON.parse(readFileSync(routesManifest, 'utf8'));
+  const pattern = manifest.dynamicRoutes.find(route => route.page === '/[lang]/[tool]');
+  assert(pattern, 'Expected the new route in the compiled manifest');
+  const matcher = new RegExp(pattern.regex);
+  for (const slug of Object.keys(titles)) {
+    for (const lang of langs) assert(matcher.test('/' + lang + '/' + slug));
+    assert(manifest.staticRoutes.some(route => route.page === '/' + slug));
   }
 });
 

@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { toolAlternates } from '@/lib/tool-routes';
 import { Suspense } from 'react';
 import TrendsClient from './TrendsClient';
 
@@ -6,7 +7,7 @@ export const metadata: Metadata = {
   title: "What's Viral on YouTube Right Now — Live Trends",
   description:
     'The 20 most explosive YouTube videos right now across 12 countries. Updated every 30 minutes. Filter by region, category, language and duration. Free.',
-  alternates: { canonical: 'https://ytubviral.com/trends' },
+  alternates: { canonical: toolAlternates('trends')['x-default'] },
 };
 
 export default function TrendsPage() {

@@ -1,7 +1,9 @@
 'use client';
 
 import { useState, useMemo } from 'react';
-import { useLang } from '@/components/LangProvider';
+import { toolCheckLabel } from '@/lib/i18n/tools/check-labels';
+import { toolText } from '@/lib/i18n/tools';
+import { useLocale } from '@/components/LangProvider';
 import PublicNav from '@/components/PublicNav';
 import ExitIntentPopup from '@/components/ExitIntentPopup';
 import FreeToolsCrossLinks from '@/components/FreeToolsCrossLinks';
@@ -54,8 +56,9 @@ const FAQ = [
   },
 ];
 
-export default function TitleAnalyzerClient() {
-  const lang = useLang();
+export default function TitleAnalyzerClient({ embedded = false }: { embedded?: boolean }) {
+  const locale = useLocale();
+  const lang = locale === 'es' ? 'es' : 'en';
   const t = (es: string, en: string) => (lang === 'en' ? en : es);
   const [title, setTitle] = useState('');
 
@@ -66,11 +69,11 @@ export default function TitleAnalyzerClient() {
   const previewTitle = trimmed.length > 70 ? trimmed.slice(0, 69) + '…' : trimmed;
 
   return (
-    <div className="min-h-screen grain" style={{ background: 'var(--ink)', color: 'var(--text)' }}>
-      <PublicNav />
+    <div className={embedded ? undefined : "min-h-screen grain"} style={embedded ? undefined : { background: "var(--ink)", color: "var(--text)" }}>
+      {!embedded && <PublicNav />}
 
-      <div className="max-w-3xl mx-auto px-6 py-12">
-        <header className="mb-10">
+      <div className={embedded ? undefined : "max-w-3xl mx-auto px-6 py-12"}>
+        {!embedded && <header className="mb-10">
           <p className="font-mono-jb text-[13px] tracking-[0.3em] uppercase mb-3" style={{ color: 'var(--yv-brand)' }}>
             {t('HERRAMIENTA GRATIS', 'FREE TOOL')}
           </p>
@@ -83,7 +86,7 @@ export default function TitleAnalyzerClient() {
               'Type your video title and get an instant 0-100 score with concrete tips to improve CTR and SEO. No signup, no card — before you publish.'
             )}
           </p>
-        </header>
+        </header>}
 
         {/* Input */}
         <div className="mb-6">
@@ -91,24 +94,24 @@ export default function TitleAnalyzerClient() {
             type="text"
             value={title}
             onChange={e => setTitle(e.target.value)}
-            placeholder={t('Escribe el título de tu vídeo...', 'Type your video title...')}
+            placeholder={toolText(locale, 'titleInput')}
+            aria-label={toolText(locale, 'titleInput')}
             className="w-full px-4 py-3.5 rounded-xl text-base font-mono-jb"
-            autoFocus
             style={{ background: 'var(--yv-surface)', border: '1px solid var(--yv-border)', color: 'var(--yv-text)', outline: 'none' }}
             onFocus={e => { e.target.style.borderColor = 'var(--yv-brand)'; }}
             onBlur={e => { e.target.style.borderColor = 'var(--yv-border)'; }}
           />
           <div className="flex items-center justify-between mt-2 px-1">
             <span className="font-mono-jb text-[12px]" style={{ color: trimmed.length > 70 ? '#e84d5b' : 'var(--yv-text-4)' }}>
-              {trimmed.length} {t('caracteres', 'characters')}
+              {trimmed.length} {toolText(locale, 'characters')}
             </span>
             <span className="font-mono-jb text-[12px]" style={{ color: 'var(--yv-text-4)' }}>
-              {t('Recomendado: 40-70', 'Recommended: 40-70')}
+              {!embedded && t('Recomendado: 40-70', 'Recommended: 40-70')}
             </span>
           </div>
         </div>
 
-        {!result && (
+        {!embedded && !result && (
           <div className="text-center py-16">
             <div className="mb-4"><img src="/icons/title.webp" alt="" width={56} height={56} className="inline-block object-contain" /></div>
             <p className="font-mono-jb text-sm" style={{ color: 'var(--yv-text-2)' }}>
@@ -126,7 +129,7 @@ export default function TitleAnalyzerClient() {
                 style={{ background: scoreBg(result.score), border: `1px solid ${scoreColor(result.score)}33` }}
               >
                 <span className="text-4xl font-bold font-mono-jb" style={{ color: scoreColor(result.score) }}>{result.score}</span>
-                <span className="font-mono-jb text-[12px]" style={{ color: scoreColor(result.score), opacity: 0.8 }}>/100 · {scoreLabel(result.score, lang)}</span>
+                <span className="font-mono-jb text-[12px]" style={{ color: scoreColor(result.score), opacity: 0.8 }}>/100 · {embedded ? toolText(locale, result.score >= 70 ? 'good' : result.score >= 40 ? 'needsWork' : 'poor') : scoreLabel(result.score, lang)}</span>
               </div>
 
               {/* Vista previa estilo búsqueda YouTube */}
@@ -135,7 +138,7 @@ export default function TitleAnalyzerClient() {
                   <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="var(--yv-text-4)" strokeWidth="1.5"><polygon points="5 3 19 12 5 21 5 3" /></svg>
                 </div>
                 <div className="min-w-0">
-                  <p className="font-mono-jb text-[11px] mb-1" style={{ color: 'var(--yv-text-4)' }}>{t('Así se verá en búsqueda', 'How it looks in search')}</p>
+                  <p className="font-mono-jb text-[11px] mb-1" style={{ color: 'var(--yv-text-4)' }}>{toolText(locale, 'searchPreview')}</p>
                   <p className="text-white text-sm font-medium leading-snug" style={{ display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
                     {previewTitle || t('(vacío)', '(empty)')}
                   </p>
@@ -157,7 +160,7 @@ export default function TitleAnalyzerClient() {
                       )}
                     </div>
                     <div className="flex-1 min-w-0">
-                      <p className="text-white text-sm font-display font-medium">{lang === 'en' ? c.label.en : c.label.es}</p>
+                      <p className="text-white text-sm font-display font-medium">{toolCheckLabel(locale, c.key, c.label)}</p>
                       {!full && (c.tip.es || c.tip.en) && (
                         <p className="text-[13px] font-mono-jb mt-0.5" style={{ color: 'var(--yv-text-3)' }}>{lang === 'en' ? c.tip.en : c.tip.es}</p>
                       )}
@@ -171,7 +174,7 @@ export default function TitleAnalyzerClient() {
             </div>
 
             {/* CTA AI */}
-            <div className="mb-12 p-8 rounded-xl text-center" style={{ background: 'linear-gradient(135deg, rgba(232,77,91,0.06), rgba(0,229,255,0.04))', border: '1px solid rgba(232,77,91,0.2)' }}>
+            {!embedded && <div className="mb-12 p-8 rounded-xl text-center" style={{ background: 'linear-gradient(135deg, rgba(232,77,91,0.06), rgba(0,229,255,0.04))', border: '1px solid rgba(232,77,91,0.2)' }}>
               <p className="font-display font-bold text-white text-xl mb-2">
                 {t('¿Quieres que la IA escriba títulos de 90+ por ti?', 'Want AI to write 90+ titles for you?')}
               </p>
@@ -181,11 +184,12 @@ export default function TitleAnalyzerClient() {
               <a href="/signup" className="btn-offset inline-flex px-8 py-3.5 text-sm font-display font-bold">
                 {t('Crear cuenta gratis →', 'Create free account →')}
               </a>
-            </div>
+            </div>}
           </>
         )}
 
         {/* Contenido educativo (SEO) */}
+        {!embedded && <>
         <section className="mt-4 border-t pt-10" style={{ borderColor: 'var(--yv-border)' }}>
           <h2 className="font-display font-bold text-2xl text-white mb-4">
             {t('Qué hace bueno a un título de YouTube', 'What makes a great YouTube title')}
@@ -240,9 +244,10 @@ export default function TitleAnalyzerClient() {
           {/* Cross-linking interno (SEO Fase 1) — fuente única en FreeToolsCrossLinks */}
           <FreeToolsCrossLinks current="/title-analyzer" lang={lang} />
         </section>
+        </>}
       </div>
 
-      <ExitIntentPopup lang={lang} />
+      {!embedded && <ExitIntentPopup lang={lang} />}
     </div>
   );
 }

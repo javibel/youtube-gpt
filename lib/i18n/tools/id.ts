@@ -76,6 +76,72 @@ export default {
           "Jika impresi tetap, satu poin persentase berarti satu klik tambahan per 100 impresi. Bandingkan sumber traffic yang serupa."
         ]
       ]
+    },
+    "title-analyzer": {
+      "title": "Cek Judul Video YouTube",
+      "description": "Periksa judul video YouTube sebelum tayang dan lihat bagian yang mungkin terpotong di pratinjau.",
+      "guide": "Ketik atau tempel judul. Lihat skor dan setiap pemeriksaan, lalu baca pratinjau pada ruang yang sempit.",
+      "faq": [
+        [
+          "Apakah skor ini memprediksi CTR?",
+          "Skor mengikuti kriteria editorial. Gunakan untuk membandingkan draf, lalu lihat CTR sebenarnya di YouTube Studio setelah tayang."
+        ]
+      ]
+    },
+    "thumbnail-preview": {
+      "title": "Pratinjau Thumbnail YouTube",
+      "description": "Lihat thumbnail YouTube dalam dua ukuran untuk memastikan subjek dan teks tetap jelas.",
+      "guide": "Pilih gambar dari perangkat dan bandingkan pratinjau kecil dan besar. Periksa kontras dan buang teks yang sulit terbaca.",
+      "faq": [
+        [
+          "Bisakah thumbnail dibandingkan dengan hasil pencarian?",
+          "Pratinjau di browser gratis. Perbandingan dengan hasil pencarian langsung memerlukan akun dan paket Pro."
+        ]
+      ]
+    },
+    "best-time": {
+      "title": "Waktu Terbaik Upload YouTube",
+      "description": "Pilih waktu upload YouTube berdasarkan data penonton dan performa video lama di channel.",
+      "guide": "Buka Analytics di YouTube Studio dan lihat kapan penontonmu membuka YouTube. Coba satu jadwal dan bandingkan video serupa pada umur tayang yang sama.",
+      "faq": [
+        [
+          "Bagaimana melihat jadwal khusus untuk channel saya?",
+          "Buka alat, masuk, dan hubungkan channel. Peta waktu memakai data video sebelumnya. Cek jumlah video di setiap slot sebelum menarik kesimpulan."
+        ]
+      ]
+    },
+    "trends": {
+      "title": "Tren YouTube per Negara",
+      "description": "Lihat video YouTube populer berdasarkan negara dan cari topik yang bisa dibahas di channelmu.",
+      "guide": "Pilih wilayah dan bandingkan judul, topik, serta jumlah penayangan per jam. Cari sudut pandang yang bisa kamu jelaskan dari pengalamanmu sendiri.",
+      "faq": [
+        [
+          "Apa arti penayangan per jam?",
+          "Angka ini membagi total penayangan dengan perkiraan jumlah jam sejak video tayang. Ini adalah kecepatan rata-rata sejauh ini."
+        ]
+      ]
+    },
+    "embed": {
+      "title": "Widget Cek SEO YouTube untuk Situs Web",
+      "description": "Pasang cek SEO YouTube di situs web dengan potongan HTML.",
+      "guide": "Salin kode ke halaman atau blok HTML di editor situs. Setelah terbit, periksa tampilan widget di ponsel dan komputer.",
+      "faq": [
+        [
+          "Apakah pengunjung perlu mendaftar?",
+          "Pengunjung bisa menempel tautan publik untuk melihat skor SEO di widget dan membuka daftar pemeriksaan di YTubViral."
+        ]
+      ]
+    },
+    "generate": {
+      "title": "Generator Tag YouTube dengan AI",
+      "description": "Buat saran tag YouTube dengan ekstensi Chrome YTubViral, atau susun judul dan deskripsi dengan generator web.",
+      "guide": "Pasang ekstensi, masuk, dan buka alat kreator di YouTube. Jelaskan topik video dan pilih tag yang sesuai. Gunakan generator web untuk judul dan deskripsi.",
+      "faq": [
+        [
+          "Bisa dicoba gratis?",
+          "Akun gratis memiliki kuota terbatas. Tinjau saran tag sebelum memasukkannya di YouTube Studio."
+        ]
+      ]
     }
   },
   "ui": {
