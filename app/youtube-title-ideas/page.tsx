@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { toolAlternates } from '@/lib/tool-routes';
 import PublicNav from '@/components/PublicNav';
 import { NICHES } from '@/lib/niches-data';
 import { getLegacyServerLang } from '@/lib/server-lang';
@@ -7,7 +8,7 @@ export const metadata: Metadata = {
   title: 'Ideas de títulos virales para YouTube por nicho | YTubViral',
   description:
     'Cientos de ideas de títulos virales para YouTube organizadas por nicho: gaming, cocina, fitness, finanzas y más. Gratis, sin registro.',
-  alternates: { canonical: 'https://ytubviral.com/youtube-title-ideas' },
+  alternates: { canonical: toolAlternates('youtube-title-ideas')['x-default'] },
   openGraph: {
     title: 'Ideas de títulos virales para YouTube por nicho',
     description: 'Ideas de títulos listas para usar, organizadas por nicho. Gratis, sin registro.',

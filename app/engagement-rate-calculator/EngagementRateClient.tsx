@@ -1,24 +1,25 @@
 'use client';
 
 import { useState, useMemo } from 'react';
-import { useLang } from '@/components/LangProvider';
+import { toolText, type ToolMessage } from '@/lib/i18n/tools';
+import { useLocale } from '@/components/LangProvider';
 import PublicNav from '@/components/PublicNav';
 import ExitIntentPopup from '@/components/ExitIntentPopup';
 import FreeToolsCrossLinks from '@/components/FreeToolsCrossLinks';
 
 interface Tier {
   max: number;
-  label: { es: string; en: string };
+  label: ToolMessage;
   color: string;
 }
 
 // Engagement rate por vistas (likes + comentarios) / vistas. Rangos generales — no datos oficiales.
 const TIERS: Tier[] = [
-  { max: 2, label: { es: 'Bajo', en: 'Low' }, color: '#e84d5b' },
-  { max: 4, label: { es: 'Normal', en: 'Average' }, color: '#FFE800' },
-  { max: 6, label: { es: 'Bueno', en: 'Good' }, color: '#7CFF00' },
-  { max: 10, label: { es: 'Excelente', en: 'Excellent' }, color: '#22c55e' },
-  { max: Infinity, label: { es: 'Excepcional', en: 'Exceptional' }, color: '#00E5FF' },
+  { max: 2, label: 'low', color: '#e84d5b' },
+  { max: 4, label: 'average', color: '#FFE800' },
+  { max: 6, label: 'good', color: '#7CFF00' },
+  { max: 10, label: 'excellent', color: '#22c55e' },
+  { max: Infinity, label: 'exceptional', color: '#00E5FF' },
 ];
 
 function tierFor(rate: number): Tier {
@@ -30,9 +31,11 @@ function num(s: string): number {
   return isNaN(n) ? 0 : n;
 }
 
-export default function EngagementRateClient() {
-  const lang = useLang();
+export default function EngagementRateClient({ embedded = false }: { embedded?: boolean }) {
+  const locale = useLocale();
+  const lang = locale === 'es' ? 'es' : 'en';
   const t = (es: string, en: string) => (lang === 'en' ? en : es);
+  const label = (key: ToolMessage) => toolText(locale, key);
 
   const [views, setViews] = useState('');
   const [likes, setLikes] = useState('');
@@ -66,18 +69,18 @@ export default function EngagementRateClient() {
     },
   ];
 
-  const fields: { label: { es: string; en: string }; value: string; set: (v: string) => void; placeholder: { es: string; en: string }; autoFocus?: boolean }[] = [
-    { label: { es: 'Vistas', en: 'Views' }, value: views, set: setViews, placeholder: { es: 'Ej. 50000', en: 'e.g. 50000' }, autoFocus: true },
-    { label: { es: 'Likes', en: 'Likes' }, value: likes, set: setLikes, placeholder: { es: 'Ej. 1800', en: 'e.g. 1800' } },
-    { label: { es: 'Comentarios', en: 'Comments' }, value: comments, set: setComments, placeholder: { es: 'Ej. 200', en: 'e.g. 200' } },
+  const fields: { label: ToolMessage; value: string; set: (v: string) => void; placeholder: { es: string; en: string }; autoFocus?: boolean }[] = [
+    { label: 'views', value: views, set: setViews, placeholder: { es: 'Ej. 50000', en: 'e.g. 50000' }, autoFocus: true },
+    { label: 'likes', value: likes, set: setLikes, placeholder: { es: 'Ej. 1800', en: 'e.g. 1800' } },
+    { label: 'comments', value: comments, set: setComments, placeholder: { es: 'Ej. 200', en: 'e.g. 200' } },
   ];
 
   return (
-    <div className="min-h-screen grain" style={{ background: 'var(--ink)', color: 'var(--text)' }}>
-      <PublicNav />
+    <div className={embedded ? undefined : "min-h-screen grain"} style={embedded ? undefined : { background: "var(--ink)", color: "var(--text)" }}>
+      {!embedded && <PublicNav />}
 
-      <div className="max-w-3xl mx-auto px-6 py-12">
-        <header className="mb-10">
+      <div className={embedded ? undefined : "max-w-3xl mx-auto px-6 py-12"}>
+        {!embedded && <header className="mb-10">
           <p className="font-mono-jb text-[13px] tracking-[0.3em] uppercase mb-3" style={{ color: 'var(--yv-brand)' }}>
             {t('HERRAMIENTA GRATIS', 'FREE TOOL')}
           </p>
@@ -90,14 +93,14 @@ export default function EngagementRateClient() {
               'Enter a video\'s views, likes and comments to calculate its engagement rate and benchmark it against YouTube averages. No signup, instant.'
             )}
           </p>
-        </header>
+        </header>}
 
         {/* Inputs */}
         <div className="grid sm:grid-cols-3 gap-4 mb-6">
           {fields.map((f, i) => (
             <div key={i}>
               <label className="block font-mono-jb text-[12px] mb-2" style={{ color: 'var(--yv-text-3)' }}>
-                {lang === 'en' ? f.label.en : f.label.es}
+                {label(f.label)}
               </label>
               <input
                 type="text"
@@ -105,7 +108,7 @@ export default function EngagementRateClient() {
                 value={f.value}
                 onChange={e => f.set(e.target.value)}
                 placeholder={lang === 'en' ? f.placeholder.en : f.placeholder.es}
-                autoFocus={f.autoFocus}
+                aria-label={label(f.label)}
                 className="w-full px-4 py-3.5 rounded-xl text-base font-mono-jb"
                 style={{ background: 'var(--yv-surface)', border: '1px solid var(--yv-border)', color: 'var(--yv-text)', outline: 'none' }}
                 onFocus={e => { e.target.style.borderColor = 'var(--yv-brand)'; }}
@@ -115,7 +118,7 @@ export default function EngagementRateClient() {
           ))}
         </div>
 
-        {!result && (
+        {!embedded && !result && (
           <div className="text-center py-16">
             <div className="mb-4"><img src="/icons/community.webp" alt="" width={56} height={56} className="inline-block object-contain" /></div>
             <p className="font-mono-jb text-sm" style={{ color: 'var(--yv-text-2)' }}>
@@ -129,7 +132,7 @@ export default function EngagementRateClient() {
             <div className="rounded-xl p-6 mb-6 text-center" style={{ background: `${result.tier.color}1a`, border: `1px solid ${result.tier.color}33` }}>
               <span className="text-5xl font-bold font-mono-jb" style={{ color: result.tier.color }}>{result.rate.toFixed(2)}%</span>
               <p className="font-mono-jb text-sm mt-1" style={{ color: result.tier.color }}>
-                {t('Engagement rate', 'Engagement rate')} · {lang === 'en' ? result.tier.label.en : result.tier.label.es}
+                {label('engagement')} · {label(result.tier.label)}
               </p>
             </div>
 
@@ -146,16 +149,16 @@ export default function EngagementRateClient() {
               </div>
             </div>
 
-            <div className="rounded-xl p-5 mb-10" style={{ background: 'var(--yv-surface)', border: '1px solid var(--yv-border)' }}>
+            {!embedded && <div className="rounded-xl p-5 mb-10" style={{ background: 'var(--yv-surface)', border: '1px solid var(--yv-border)' }}>
               <p className="font-mono-jb text-[13px] leading-relaxed" style={{ color: 'var(--yv-text-2)' }}>
                 {t(
                   'Engagement = (likes + comentarios) ÷ vistas × 100. Pedir de forma natural likes y comentarios dentro del vídeo, y responder a los comentarios, es la palanca más rápida para subirlo.',
                   'Engagement = (likes + comments) ÷ views × 100. Naturally asking for likes and comments inside the video, and replying to comments, is the fastest lever to raise it.'
                 )}
               </p>
-            </div>
+            </div>}
 
-            <div className="mb-12 p-8 rounded-xl text-center" style={{ background: 'linear-gradient(135deg, rgba(232,77,91,0.06), rgba(0,229,255,0.04))', border: '1px solid rgba(232,77,91,0.2)' }}>
+            {!embedded && <div className="mb-12 p-8 rounded-xl text-center" style={{ background: 'linear-gradient(135deg, rgba(232,77,91,0.06), rgba(0,229,255,0.04))', border: '1px solid rgba(232,77,91,0.2)' }}>
               <p className="font-display font-bold text-white text-xl mb-2">
                 {t('Analiza el engagement de todo tu canal', 'Analyze engagement across your whole channel')}
               </p>
@@ -165,11 +168,12 @@ export default function EngagementRateClient() {
               <a href="/signup" className="btn-offset inline-flex px-8 py-3.5 text-sm font-display font-bold">
                 {t('Crear cuenta gratis →', 'Create free account →')}
               </a>
-            </div>
+            </div>}
           </>
         )}
 
         {/* Contenido educativo (SEO) */}
+        {!embedded && <>
         <section className="mt-4 border-t pt-10" style={{ borderColor: 'var(--yv-border)' }}>
           <h2 className="font-display font-bold text-2xl text-white mb-4">
             {t('Qué es el engagement rate y por qué importa', 'What engagement rate is and why it matters')}
@@ -208,9 +212,10 @@ export default function EngagementRateClient() {
 
           <FreeToolsCrossLinks current="/engagement-rate-calculator" lang={lang} />
         </section>
+        </>}
       </div>
 
-      <ExitIntentPopup lang={lang} />
+      {!embedded && <ExitIntentPopup lang={lang} />}
     </div>
   );
 }

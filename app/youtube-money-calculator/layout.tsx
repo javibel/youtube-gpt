@@ -1,10 +1,11 @@
 import type { Metadata } from 'next';
+import { toolAlternates } from '@/lib/tool-routes';
 
 export const metadata: Metadata = {
   title: 'Free YouTube Money Calculator — Estimate Earnings by Views & Niche | YTubViral',
   description:
     'Estimate how much a YouTube channel earns from AdSense based on monthly views and niche. Free, no signup, instant per-niche RPM ranges.',
-  alternates: { canonical: 'https://ytubviral.com/youtube-money-calculator' },
+  alternates: { canonical: toolAlternates('youtube-money-calculator')['x-default'] },
   openGraph: {
     title: 'Free YouTube Money Calculator',
     description: 'Estimate YouTube AdSense earnings by views and niche. Free, no signup, instant.',

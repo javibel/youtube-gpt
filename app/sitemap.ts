@@ -3,6 +3,8 @@ import { BLOG_POSTS } from '@/lib/blog-data';
 import { LEARN_GUIDES } from '@/lib/learn-data';
 import { ALL_GEAR_SLUGS } from '@/lib/gear-data';
 import { NICHES } from '@/lib/niches-data';
+import { LANGUAGES } from '@/lib/language';
+import { TOOL_SLUGS, toolAlternates, toolPath } from '@/lib/tool-routes';
 import { TOPIC_SLUGS } from '@/lib/title-study-data';
 
 const BASE_URL = 'https://ytubviral.com';
@@ -71,6 +73,11 @@ export default function sitemap(): MetadataRoute.Sitemap {
       priority: 0.8,
     },
     ...blogEntries,
+    ...TOOL_SLUGS.flatMap(slug => LANGUAGES.map(lang => ({
+      url: BASE_URL + toolPath(lang, slug),
+      lastModified: new Date('2026-12-12'),
+      alternates: { languages: toolAlternates(slug) },
+    }))),
     ...featurePages,
     ...gearEntries,
     ...LEARN_GUIDES.map((g) => ({
@@ -83,7 +90,6 @@ export default function sitemap(): MetadataRoute.Sitemap {
     { url: `${BASE_URL}/gear`, lastModified: lastmod('/gear'), changeFrequency: 'monthly', priority: 0.7 },
     { url: `${BASE_URL}/launch`, lastModified: lastmod('/launch'), changeFrequency: 'weekly', priority: 0.9 },
     { url: `${BASE_URL}/trends`, lastModified: lastmod('/trends'), changeFrequency: 'daily', priority: 0.9 },
-    { url: `${BASE_URL}/seo-score`, lastModified: lastmod('/seo-score'), changeFrequency: 'weekly', priority: 0.9 },
     { url: `${BASE_URL}/title-analyzer`, lastModified: lastmod('/title-analyzer'), changeFrequency: 'monthly', priority: 0.9 },
     { url: `${BASE_URL}/youtube-title-study`, lastModified: lastmod('/youtube-title-study'), changeFrequency: 'yearly', priority: 0.8 },
     ...TOPIC_SLUGS.map((slug) => ({
@@ -92,10 +98,6 @@ export default function sitemap(): MetadataRoute.Sitemap {
       changeFrequency: 'yearly' as const,
       priority: 0.7,
     })),
-    { url: `${BASE_URL}/ctr-calculator`, lastModified: lastmod('/ctr-calculator'), changeFrequency: 'monthly', priority: 0.9 },
-    { url: `${BASE_URL}/youtube-money-calculator`, lastModified: lastmod('/youtube-money-calculator'), changeFrequency: 'monthly', priority: 0.9 },
-    { url: `${BASE_URL}/engagement-rate-calculator`, lastModified: lastmod('/engagement-rate-calculator'), changeFrequency: 'monthly', priority: 0.9 },
-    { url: `${BASE_URL}/youtube-title-ideas`, lastModified: lastmod('/youtube-title-ideas'), changeFrequency: 'weekly', priority: 0.8 },
     ...NICHES.map((n) => ({
       url: `${BASE_URL}/youtube-title-ideas/${n.slug}`,
       lastModified: lastmod(`/youtube-title-ideas/${n.slug}`),

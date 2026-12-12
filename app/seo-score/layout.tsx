@@ -1,10 +1,11 @@
 import type { Metadata } from 'next';
+import { toolAlternates } from '@/lib/tool-routes';
 
 export const metadata: Metadata = {
   title: 'Free YouTube SEO Score Checker — Analyze Any Video | YTubViral',
   description:
     'Paste any YouTube video URL and get an instant SEO score from 0-100 with specific recommendations to improve rankings. Free, no signup required.',
-  alternates: { canonical: 'https://ytubviral.com/seo-score' },
+  alternates: { canonical: toolAlternates('seo-score')['x-default'] },
   openGraph: {
     title: 'Free YouTube SEO Score Checker',
     description: 'Paste any YouTube video URL and get an instant SEO score with recommendations. Free.',

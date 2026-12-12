@@ -1,10 +1,11 @@
 import type { Metadata } from 'next';
+import { toolAlternates } from '@/lib/tool-routes';
 
 export const metadata: Metadata = {
   title: 'Free YouTube Engagement Rate Calculator — Benchmark Your Video | YTubViral',
   description:
     'Calculate your YouTube engagement rate from views, likes and comments, and benchmark it against YouTube averages. Free, no signup, instant.',
-  alternates: { canonical: 'https://ytubviral.com/engagement-rate-calculator' },
+  alternates: { canonical: toolAlternates('engagement-rate-calculator')['x-default'] },
   openGraph: {
     title: 'Free YouTube Engagement Rate Calculator',
     description: 'Calculate and benchmark your YouTube engagement rate instantly. Free, no signup.',

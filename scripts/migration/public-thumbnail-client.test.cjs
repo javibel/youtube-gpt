@@ -9,6 +9,8 @@ vm.runInNewContext(code,{module:entry,exports:entry.exports,require:n=>{
  if(n==='next-auth/react')return{useSession:()=>assert.fail('VideoCard needs no session')};
  if(n==='@/components/LangProvider')return{useLang:()=>assert.fail('VideoCard receives language')};
  if(n==='@/components/icons')return{ImageIcon:()=>null,LinkIcon:()=>null,VideoIcon:()=>null};
+ if(n==='@/lib/i18n'||n==='@/lib/i18n/tools')return{t:(_lang,key)=>key,toolText:(_lang,key)=>key};
+ if(n==='@/lib/language')return{legacyLang:lang=>lang==='es'?'es':'en'};
  if(n.startsWith('@/components/'))return{default:()=>null};throw Error(n);
 }},{filename:file});
 const detail={es:'Aumenta el contraste del texto para que destaque en pantallas pequeñas. Conserva un único mensaje claro.',en:'Increase text contrast so it stands out on small screens. Keep one clear message.'};

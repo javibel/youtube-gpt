@@ -2,6 +2,7 @@
 
 import { useLocale, useSetLang } from './LangProvider';
 import { isLang, LANGUAGES, LANGUAGE_NAMES } from '@/lib/language';
+import { localizedToolRoute, toolPath } from '@/lib/tool-routes';
 import { t } from '@/lib/i18n';
 
 export default function LangToggle({ disabled, reload = true }: { disabled?: boolean; reload?: boolean }) {
@@ -18,7 +19,13 @@ export default function LangToggle({ disabled, reload = true }: { disabled?: boo
         // Keep attribution and invite parameters on the localized server render.
         const url = new URL(window.location.href);
         if (reload) {
-          url.searchParams.set('lang', selected);
+          const tool = localizedToolRoute(url.pathname);
+          if (tool) {
+            url.pathname = toolPath(selected, tool.slug);
+            url.searchParams.delete('lang');
+          } else {
+            url.searchParams.set('lang', selected);
+          }
           window.location.assign(url);
         } else if (url.searchParams.has('lang')) {
           url.searchParams.set('lang', selected);

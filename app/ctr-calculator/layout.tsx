@@ -1,10 +1,11 @@
 import type { Metadata } from 'next';
+import { toolAlternates } from '@/lib/tool-routes';
 
 export const metadata: Metadata = {
   title: 'Free YouTube CTR Calculator — Benchmark Your Click-Through Rate | YTubViral',
   description:
     'Calculate your YouTube CTR from impressions and clicks, and instantly benchmark it against YouTube averages. Free, no signup, instant results.',
-  alternates: { canonical: 'https://ytubviral.com/ctr-calculator' },
+  alternates: { canonical: toolAlternates('ctr-calculator')['x-default'] },
   openGraph: {
     title: 'Free YouTube CTR Calculator',
     description: 'Calculate and benchmark your YouTube click-through rate instantly. Free, no signup.',

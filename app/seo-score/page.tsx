@@ -1,11 +1,15 @@
 import type { Metadata } from 'next';
 import { Suspense } from 'react';
 import { getServerLang } from '@/lib/server-lang';
+import { toolAlternates } from '@/lib/tool-routes';
 import { localizedMetadata } from '@/lib/i18n/metadata';
 import SeoScoreClient from './SeoScoreClient';
 
 export async function generateMetadata(): Promise<Metadata> {
-  return localizedMetadata('/seo-score', await getServerLang(), 'videoSeo', 'heroDescription');
+  return {
+    ...localizedMetadata('/seo-score', await getServerLang(), 'videoSeo', 'heroDescription'),
+    alternates: { canonical: toolAlternates('seo-score')['x-default'] },
+  };
 }
 
 export default function SeoScorePage() {

@@ -1,7 +1,8 @@
 'use client';
 
 import { useState, useMemo } from 'react';
-import { useLang } from '@/components/LangProvider';
+import { toolText, type ToolMessage } from '@/lib/i18n/tools';
+import { useLocale } from '@/components/LangProvider';
 import PublicNav from '@/components/PublicNav';
 import ExitIntentPopup from '@/components/ExitIntentPopup';
 import FreeToolsCrossLinks from '@/components/FreeToolsCrossLinks';
@@ -10,18 +11,18 @@ type Lang = 'es' | 'en';
 
 interface Tier {
   max: number;
-  label: { es: string; en: string };
+  label: ToolMessage;
   color: string;
 }
 
 // Benchmarks de CTR de impresiones en YouTube (rangos ampliamente citados por YouTube Creator Academy:
 // la mayoría de canales están entre 2% y 10%). No son datos oficiales por nicho — son rangos generales.
 const TIERS: Tier[] = [
-  { max: 2, label: { es: 'Bajo', en: 'Low' }, color: '#e84d5b' },
-  { max: 4, label: { es: 'Normal', en: 'Average' }, color: '#FFE800' },
-  { max: 6, label: { es: 'Bueno', en: 'Good' }, color: '#7CFF00' },
-  { max: 10, label: { es: 'Excelente', en: 'Excellent' }, color: '#22c55e' },
-  { max: Infinity, label: { es: 'Excepcional', en: 'Exceptional' }, color: '#00E5FF' },
+  { max: 2, label: 'low', color: '#e84d5b' },
+  { max: 4, label: 'average', color: '#FFE800' },
+  { max: 6, label: 'good', color: '#7CFF00' },
+  { max: 10, label: 'excellent', color: '#22c55e' },
+  { max: Infinity, label: 'exceptional', color: '#00E5FF' },
 ];
 
 function tierFor(ctr: number): Tier {
@@ -33,9 +34,11 @@ function fmt(n: number): string {
   return n.toLocaleString('en-US', { maximumFractionDigits: 0 });
 }
 
-export default function CtrCalculatorClient() {
-  const lang = useLang();
+export default function CtrCalculatorClient({ embedded = false }: { embedded?: boolean }) {
+  const locale = useLocale();
+  const lang = locale === 'es' ? 'es' : 'en';
   const t = (es: string, en: string) => (lang === 'en' ? en : es);
+  const label = (key: ToolMessage) => toolText(locale, key);
 
   const [impressions, setImpressions] = useState('');
   const [clicks, setClicks] = useState('');
@@ -71,11 +74,11 @@ export default function CtrCalculatorClient() {
   ];
 
   return (
-    <div className="min-h-screen grain" style={{ background: 'var(--ink)', color: 'var(--text)' }}>
-      <PublicNav />
+    <div className={embedded ? undefined : "min-h-screen grain"} style={embedded ? undefined : { background: "var(--ink)", color: "var(--text)" }}>
+      {!embedded && <PublicNav />}
 
-      <div className="max-w-3xl mx-auto px-6 py-12">
-        <header className="mb-10">
+      <div className={embedded ? undefined : "max-w-3xl mx-auto px-6 py-12"}>
+        {!embedded && <header className="mb-10">
           <p className="font-mono-jb text-[13px] tracking-[0.3em] uppercase mb-3" style={{ color: 'var(--yv-brand)' }}>
             {t('HERRAMIENTA GRATIS', 'FREE TOOL')}
           </p>
@@ -88,22 +91,22 @@ export default function CtrCalculatorClient() {
               'Enter your impressions and clicks to calculate your CTR (click-through rate) and instantly benchmark it against YouTube averages. No signup, no card.'
             )}
           </p>
-        </header>
+        </header>}
 
         {/* Inputs */}
         <div className="grid sm:grid-cols-2 gap-4 mb-6">
           <div>
             <label className="block font-mono-jb text-[12px] mb-2" style={{ color: 'var(--yv-text-3)' }}>
-              {t('Impresiones', 'Impressions')}
+              {label('impressions')}
             </label>
             <input
               type="text"
               inputMode="numeric"
+              aria-label={label('impressions')}
               value={impressions}
               onChange={e => setImpressions(e.target.value)}
-              placeholder={t('Ej. 10000', 'e.g. 10000')}
+              placeholder={'10000'}
               className="w-full px-4 py-3.5 rounded-xl text-base font-mono-jb"
-              autoFocus
               style={{ background: 'var(--yv-surface)', border: '1px solid var(--yv-border)', color: 'var(--yv-text)', outline: 'none' }}
               onFocus={e => { e.target.style.borderColor = 'var(--yv-brand)'; }}
               onBlur={e => { e.target.style.borderColor = 'var(--yv-border)'; }}
@@ -111,14 +114,15 @@ export default function CtrCalculatorClient() {
           </div>
           <div>
             <label className="block font-mono-jb text-[12px] mb-2" style={{ color: 'var(--yv-text-3)' }}>
-              {t('Clics (vistas desde impresiones)', 'Clicks (views from impressions)')}
+              {label('clicks')}
             </label>
             <input
               type="text"
               inputMode="numeric"
+              aria-label={label('clicks')}
               value={clicks}
               onChange={e => setClicks(e.target.value)}
-              placeholder={t('Ej. 500', 'e.g. 500')}
+              placeholder={'500'}
               className="w-full px-4 py-3.5 rounded-xl text-base font-mono-jb"
               style={{ background: 'var(--yv-surface)', border: '1px solid var(--yv-border)', color: 'var(--yv-text)', outline: 'none' }}
               onFocus={e => { e.target.style.borderColor = 'var(--yv-brand)'; }}
@@ -127,7 +131,7 @@ export default function CtrCalculatorClient() {
           </div>
         </div>
 
-        {!result && (
+        {!embedded && !result && (
           <div className="text-center py-16">
             <div className="mb-4"><img src="/icons/target.webp" alt="" width={56} height={56} className="inline-block object-contain" /></div>
             <p className="font-mono-jb text-sm" style={{ color: 'var(--yv-text-2)' }}>
@@ -142,7 +146,7 @@ export default function CtrCalculatorClient() {
             <div className="rounded-xl p-6 mb-6 text-center" style={{ background: `${result.tier.color}1a`, border: `1px solid ${result.tier.color}33` }}>
               <span className="text-5xl font-bold font-mono-jb" style={{ color: result.tier.color }}>{result.ctr.toFixed(2)}%</span>
               <p className="font-mono-jb text-sm mt-1" style={{ color: result.tier.color }}>
-                CTR · {lang === 'en' ? result.tier.label.en : result.tier.label.es}
+                CTR · {label(result.tier.label)}
               </p>
             </div>
 
@@ -160,17 +164,18 @@ export default function CtrCalculatorClient() {
             </div>
 
             {/* Insight accionable */}
-            <div className="rounded-xl p-5 mb-10" style={{ background: 'var(--yv-surface)', border: '1px solid var(--yv-border)' }}>
+            {!embedded && <div className="rounded-xl p-5 mb-10" style={{ background: 'var(--yv-surface)', border: '1px solid var(--yv-border)' }}>
               <p className="font-mono-jb text-[13px] leading-relaxed" style={{ color: 'var(--yv-text-2)' }}>
                 {t(
                   `Con ${fmt(result.imp)} impresiones, cada punto de CTR que ganes son ~${fmt(result.extraPerPoint)} clics extra. Mejorar la miniatura y el título es la palanca más rápida para subir el CTR.`,
                   `With ${fmt(result.imp)} impressions, every CTR point you gain is ~${fmt(result.extraPerPoint)} extra clicks. Improving your thumbnail and title is the fastest lever to raise CTR.`
                 )}
               </p>
-            </div>
+            </div>}
 
             {/* CTA */}
-            <div className="mb-12 p-8 rounded-xl text-center" style={{ background: 'linear-gradient(135deg, rgba(232,77,91,0.06), rgba(0,229,255,0.04))', border: '1px solid rgba(232,77,91,0.2)' }}>
+
+            {!embedded && <div className="mb-12 p-8 rounded-xl text-center" style={{ background: 'linear-gradient(135deg, rgba(232,77,91,0.06), rgba(0,229,255,0.04))', border: '1px solid rgba(232,77,91,0.2)' }}>
               <p className="font-display font-bold text-white text-xl mb-2">
                 {t('Sube tu CTR con A/B testing real', 'Raise your CTR with real A/B testing')}
               </p>
@@ -180,11 +185,12 @@ export default function CtrCalculatorClient() {
               <a href="/signup" className="btn-offset inline-flex px-8 py-3.5 text-sm font-display font-bold">
                 {t('Crear cuenta gratis →', 'Create free account →')}
               </a>
-            </div>
+            </div>}
           </>
         )}
 
         {/* Contenido educativo (SEO) */}
+        {!embedded && <>
         <section className="mt-4 border-t pt-10" style={{ borderColor: 'var(--yv-border)' }}>
           <h2 className="font-display font-bold text-2xl text-white mb-4">
             {t('Qué es el CTR y por qué importa', 'What CTR is and why it matters')}
@@ -223,9 +229,10 @@ export default function CtrCalculatorClient() {
 
           <FreeToolsCrossLinks current="/ctr-calculator" lang={lang} />
         </section>
+        </>}
       </div>
 
-      <ExitIntentPopup lang={lang} />
+      {!embedded && <ExitIntentPopup lang={lang} />}
     </div>
   );
 }

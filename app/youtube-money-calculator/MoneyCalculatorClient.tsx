@@ -1,14 +1,14 @@
 'use client';
 
 import { useState, useMemo } from 'react';
-import { useLang } from '@/components/LangProvider';
+import { toolText, type ToolMessage } from '@/lib/i18n/tools';
+import { useLocale } from '@/components/LangProvider';
 import PublicNav from '@/components/PublicNav';
 import ExitIntentPopup from '@/components/ExitIntentPopup';
 import FreeToolsCrossLinks from '@/components/FreeToolsCrossLinks';
 
 interface Niche {
-  id: string;
-  label: { es: string; en: string };
+  id: Extract<ToolMessage, 'finance' | 'business' | 'tech' | 'education' | 'health' | 'travel' | 'food' | 'gaming' | 'entertainment' | 'music' | 'other'>;
   low: number;  // RPM neto al creador (USD por 1000 vistas), rango bajo
   high: number; // rango alto
 }
@@ -16,17 +16,17 @@ interface Niche {
 // RPM netos al creador (tras el reparto de YouTube, ~55% para el creador) por nicho.
 // Rangos generales ampliamente citados — son ESTIMACIONES, no datos oficiales de YouTube.
 const NICHES: Niche[] = [
-  { id: 'finance', label: { es: 'Finanzas e inversión', en: 'Finance & investing' }, low: 7, high: 22 },
-  { id: 'business', label: { es: 'Negocios y marketing', en: 'Business & marketing' }, low: 6, high: 18 },
-  { id: 'tech', label: { es: 'Tecnología y software', en: 'Tech & software' }, low: 4, high: 14 },
-  { id: 'education', label: { es: 'Educación y tutoriales', en: 'Education & how-to' }, low: 4, high: 12 },
-  { id: 'health', label: { es: 'Salud y fitness', en: 'Health & fitness' }, low: 4, high: 11 },
-  { id: 'travel', label: { es: 'Viajes', en: 'Travel' }, low: 3, high: 8 },
-  { id: 'food', label: { es: 'Comida y cocina', en: 'Food & cooking' }, low: 3, high: 8 },
-  { id: 'gaming', label: { es: 'Gaming', en: 'Gaming' }, low: 2, high: 6 },
-  { id: 'entertainment', label: { es: 'Entretenimiento y vlogs', en: 'Entertainment & vlogs' }, low: 2, high: 5 },
-  { id: 'music', label: { es: 'Música', en: 'Music' }, low: 1, high: 4 },
-  { id: 'other', label: { es: 'Otro / general', en: 'Other / general' }, low: 2, high: 7 },
+  { id: 'finance', low: 7, high: 22 },
+  { id: 'business', low: 6, high: 18 },
+  { id: 'tech', low: 4, high: 14 },
+  { id: 'education', low: 4, high: 12 },
+  { id: 'health', low: 4, high: 11 },
+  { id: 'travel', low: 3, high: 8 },
+  { id: 'food', low: 3, high: 8 },
+  { id: 'gaming', low: 2, high: 6 },
+  { id: 'entertainment', low: 2, high: 5 },
+  { id: 'music', low: 1, high: 4 },
+  { id: 'other', low: 2, high: 7 },
 ];
 
 function money(n: number): string {
@@ -36,9 +36,11 @@ function money(n: number): string {
   return '$' + Math.round(n).toLocaleString('en-US');
 }
 
-export default function MoneyCalculatorClient() {
-  const lang = useLang();
+export default function MoneyCalculatorClient({ embedded = false }: { embedded?: boolean }) {
+  const locale = useLocale();
+  const lang = locale === 'es' ? 'es' : 'en';
   const t = (es: string, en: string) => (lang === 'en' ? en : es);
+  const label = (key: ToolMessage) => toolText(locale, key);
 
   const [views, setViews] = useState('');
   const [nicheId, setNicheId] = useState('other');
@@ -73,11 +75,11 @@ export default function MoneyCalculatorClient() {
   ];
 
   return (
-    <div className="min-h-screen grain" style={{ background: 'var(--ink)', color: 'var(--text)' }}>
-      <PublicNav />
+    <div className={embedded ? undefined : "min-h-screen grain"} style={embedded ? undefined : { background: "var(--ink)", color: "var(--text)" }}>
+      {!embedded && <PublicNav />}
 
-      <div className="max-w-3xl mx-auto px-6 py-12">
-        <header className="mb-10">
+      <div className={embedded ? undefined : "max-w-3xl mx-auto px-6 py-12"}>
+        {!embedded && <header className="mb-10">
           <p className="font-mono-jb text-[13px] tracking-[0.3em] uppercase mb-3" style={{ color: 'var(--yv-brand)' }}>
             {t('HERRAMIENTA GRATIS', 'FREE TOOL')}
           </p>
@@ -90,22 +92,22 @@ export default function MoneyCalculatorClient() {
               'Estimate how much a YouTube channel can earn from AdSense based on its monthly views and niche. No signup, no card, instant.'
             )}
           </p>
-        </header>
+        </header>}
 
         {/* Inputs */}
         <div className="grid sm:grid-cols-2 gap-4 mb-6">
           <div>
             <label className="block font-mono-jb text-[12px] mb-2" style={{ color: 'var(--yv-text-3)' }}>
-              {t('Vistas mensuales', 'Monthly views')}
+              {label('monthlyViews')}
             </label>
             <input
               type="text"
               inputMode="numeric"
+              aria-label={label('monthlyViews')}
               value={views}
               onChange={e => setViews(e.target.value)}
-              placeholder={t('Ej. 100000', 'e.g. 100000')}
+              placeholder={'100000'}
               className="w-full px-4 py-3.5 rounded-xl text-base font-mono-jb"
-              autoFocus
               style={{ background: 'var(--yv-surface)', border: '1px solid var(--yv-border)', color: 'var(--yv-text)', outline: 'none' }}
               onFocus={e => { e.target.style.borderColor = 'var(--yv-brand)'; }}
               onBlur={e => { e.target.style.borderColor = 'var(--yv-border)'; }}
@@ -113,9 +115,10 @@ export default function MoneyCalculatorClient() {
           </div>
           <div>
             <label className="block font-mono-jb text-[12px] mb-2" style={{ color: 'var(--yv-text-3)' }}>
-              {t('Nicho del canal', 'Channel niche')}
+              {label('niche')}
             </label>
             <select
+              aria-label={label('niche')}
               value={nicheId}
               onChange={e => setNicheId(e.target.value)}
               className="w-full px-4 py-3.5 rounded-xl text-base font-mono-jb"
@@ -123,14 +126,14 @@ export default function MoneyCalculatorClient() {
             >
               {NICHES.map(n => (
                 <option key={n.id} value={n.id} style={{ background: '#1a1a1c', color: '#fff' }}>
-                  {lang === 'en' ? n.label.en : n.label.es}
+                  {label(n.id)}
                 </option>
               ))}
             </select>
           </div>
         </div>
 
-        {!result && (
+        {!embedded && !result && (
           <div className="text-center py-16">
             <div className="mb-4"><img src="/icons/chart-up.webp" alt="" width={56} height={56} className="inline-block object-contain" /></div>
             <p className="font-mono-jb text-sm" style={{ color: 'var(--yv-text-2)' }}>
@@ -143,36 +146,24 @@ export default function MoneyCalculatorClient() {
           <>
             <div className="grid sm:grid-cols-2 gap-4 mb-6">
               <div className="rounded-xl p-6 text-center" style={{ background: 'rgba(34,197,94,0.10)', border: '1px solid rgba(34,197,94,0.3)' }}>
-                <p className="font-mono-jb text-[12px] mb-1" style={{ color: 'var(--yv-text-3)' }}>{t('Estimación mensual', 'Estimated monthly')}</p>
+                <p className="font-mono-jb text-[12px] mb-1" style={{ color: 'var(--yv-text-3)' }}>{label('monthly')}</p>
                 <span className="text-3xl font-bold font-mono-jb" style={{ color: '#22c55e' }}>
                   {money(result.monthLow)} – {money(result.monthHigh)}
                 </span>
               </div>
               <div className="rounded-xl p-6 text-center" style={{ background: 'rgba(0,229,255,0.08)', border: '1px solid rgba(0,229,255,0.3)' }}>
-                <p className="font-mono-jb text-[12px] mb-1" style={{ color: 'var(--yv-text-3)' }}>{t('Estimación anual', 'Estimated yearly')}</p>
+                <p className="font-mono-jb text-[12px] mb-1" style={{ color: 'var(--yv-text-3)' }}>{label('yearly')}</p>
                 <span className="text-3xl font-bold font-mono-jb" style={{ color: '#00E5FF' }}>
                   {money(result.yearLow)} – {money(result.yearHigh)}
                 </span>
               </div>
             </div>
 
-            <div className="rounded-xl p-5 mb-6" style={{ background: 'var(--yv-surface)', border: '1px solid var(--yv-border)' }}>
-              <p className="font-mono-jb text-[13px] leading-relaxed" style={{ color: 'var(--yv-text-2)' }}>
-                {t(
-                  `Basado en un RPM de ${niche.low}-${niche.high} $ por 1000 vistas para ${(lang === 'en' ? niche.label.en : niche.label.es).toLowerCase()}. Solo AdSense — los patrocinios, membresías y afiliados suelen sumar más que los anuncios.`,
-                  `Based on a $${niche.low}-${niche.high} RPM per 1,000 views for ${(lang === 'en' ? niche.label.en : niche.label.es).toLowerCase()}. AdSense only — sponsorships, memberships and affiliates usually add more than ads.`
-                )}
-              </p>
-            </div>
-
-            <p className="text-zinc-600 text-[12px] mb-10">
-              {t(
-                'Estimación orientativa basada en rangos generales de RPM por nicho. No es una predicción de tus ingresos reales, que dependen del país de tu audiencia, la temporada y el porcentaje de vistas monetizables.',
-                'Rough estimate based on general per-niche RPM ranges. It is not a prediction of your real earnings, which depend on your audience country, season and the share of monetizable views.'
-              )}
+            <p className="mb-6 text-sm" style={{ color: 'var(--yv-text-2)' }}>
+              RPM: {niche.low}–{niche.high} USD
             </p>
 
-            <div className="mb-12 p-8 rounded-xl text-center" style={{ background: 'linear-gradient(135deg, rgba(232,77,91,0.06), rgba(0,229,255,0.04))', border: '1px solid rgba(232,77,91,0.2)' }}>
+            {!embedded && <div className="mb-12 p-8 rounded-xl text-center" style={{ background: 'linear-gradient(135deg, rgba(232,77,91,0.06), rgba(0,229,255,0.04))', border: '1px solid rgba(232,77,91,0.2)' }}>
               <p className="font-display font-bold text-white text-xl mb-2">
                 {t('¿Quieres tus ingresos reales, no una estimación?', 'Want your real earnings, not an estimate?')}
               </p>
@@ -182,11 +173,12 @@ export default function MoneyCalculatorClient() {
               <a href="/signup" className="btn-offset inline-flex px-8 py-3.5 text-sm font-display font-bold">
                 {t('Crear cuenta gratis →', 'Create free account →')}
               </a>
-            </div>
+            </div>}
           </>
         )}
 
         {/* Contenido educativo (SEO) */}
+        {!embedded && <>
         <section className="mt-4 border-t pt-10" style={{ borderColor: 'var(--yv-border)' }}>
           <h2 className="font-display font-bold text-2xl text-white mb-4">
             {t('Cómo se calculan los ingresos de YouTube', 'How YouTube earnings are calculated')}
@@ -226,9 +218,10 @@ export default function MoneyCalculatorClient() {
 
           <FreeToolsCrossLinks current="/youtube-money-calculator" lang={lang} />
         </section>
+        </>}
       </div>
 
-      <ExitIntentPopup lang={lang} />
+      {!embedded && <ExitIntentPopup lang={lang} />}
     </div>
   );
 }

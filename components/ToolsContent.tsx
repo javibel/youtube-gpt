@@ -1,6 +1,8 @@
 'use client';
 
-import { useLang } from '@/components/LangProvider';
+import { useLocale } from '@/components/LangProvider';
+import { toolCopy } from '@/lib/i18n/tools';
+import { isToolSlug, toolPath } from '@/lib/tool-routes';
 import PublicNav from '@/components/PublicNav';
 
 interface Tool {
@@ -185,8 +187,8 @@ const GROUPS: Group[] = [
 ];
 
 export default function ToolsContent() {
-  const lang = useLang();
-  const t = (es: string, en: string) => lang === 'en' ? en : es;
+  const lang = useLocale();
+  const t = (es: string, en: string) => lang === 'es' ? es : en;
 
   return (
     <div className="min-h-screen grain" style={{ background: 'var(--ink)', color: 'var(--text)' }}>
@@ -220,10 +222,13 @@ export default function ToolsContent() {
                 </p>
               </div>
               <div className="grid md:grid-cols-2 gap-5">
-                {group.tools.map(tool => (
+                {group.tools.map(tool => {
+                  const slug = tool.href.slice(1);
+                  const localized = isToolSlug(slug) ? { href: toolPath(lang, slug), ...toolCopy(lang, slug) } : null;
+                  return (
                   <a
                     key={tool.href}
-                    href={tool.href}
+                    href={localized?.href ?? tool.href}
                     className="group p-6 rounded-xl transition"
                     style={{ background: 'rgba(255,255,255,0.02)', border: '1px solid var(--yv-border)' }}
                   >
@@ -241,13 +246,14 @@ export default function ToolsContent() {
                       </span>
                     </div>
                     <h3 className="font-display font-bold text-lg text-white mb-2 group-hover:text-[#e84d5b] transition">
-                      {t(tool.titleEs, tool.titleEn)}
+                      {localized?.title ?? t(tool.titleEs, tool.titleEn)}
                     </h3>
                     <p className="font-mono-jb text-[13px] leading-relaxed" style={{ color: 'var(--yv-text-3)' }}>
-                      {t(tool.descEs, tool.descEn)}
+                      {localized?.description ?? t(tool.descEs, tool.descEn)}
                     </p>
                   </a>
-                ))}
+                  );
+                })}
               </div>
             </section>
           ))}

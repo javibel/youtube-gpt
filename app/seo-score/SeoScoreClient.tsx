@@ -2,6 +2,8 @@
 
 import { useState, useEffect } from 'react';
 import { useSession } from 'next-auth/react';
+import { toolText } from '@/lib/i18n/tools';
+import { legacyLang, type Lang } from '@/lib/language';
 import { t as translate } from '@/lib/i18n';
 import { useLang, useLocale } from '@/components/LangProvider';
 import DashboardShell from '@/components/DashboardShell';
@@ -10,8 +12,6 @@ import ExtensionInstallBanner from '@/components/ExtensionInstallBanner';
 import PublicNav from '@/components/PublicNav';
 import { ImageIcon, LinkIcon, VideoIcon } from '@/components/icons';
 import PrivateVideoReviewPanel from '@/components/PrivateVideoReviewPanel';
-
-type Lang = 'es' | 'en';
 
 interface CheckItem {
   key: string;
@@ -41,7 +41,7 @@ function fmtNum(n: number | null | undefined): string {
 function fmtDate(iso: string | null | undefined, lang: Lang): string {
   if (!iso) return '';
   try {
-    return new Date(iso).toLocaleDateString(lang === 'en' ? 'en-US' : 'es-ES', { year: 'numeric', month: 'short', day: 'numeric' });
+    return new Date(iso).toLocaleDateString(lang === 'pt' ? 'pt-BR' : lang, { year: 'numeric', month: 'short', day: 'numeric' });
   } catch { return ''; }
 }
 
@@ -58,9 +58,9 @@ function scoreBg(score: number): string {
 }
 
 function scoreLabel(score: number, lang: Lang): string {
-  if (score >= 70) return lang === 'en' ? 'Good' : 'Bien';
-  if (score >= 40) return lang === 'en' ? 'Needs work' : 'Mejorable';
-  return lang === 'en' ? 'Poor' : 'Bajo';
+  if (score >= 70) return toolText(lang, 'good');
+  if (score >= 40) return toolText(lang, 'needsWork');
+  return toolText(lang, 'poor');
 }
 
 function VideoCard({ video, lang, expanded, onToggle }: { video: VideoScore; lang: Lang; expanded: boolean; onToggle: () => void }) {
@@ -69,7 +69,7 @@ function VideoCard({ video, lang, expanded, onToggle }: { video: VideoScore; lan
   const allScored = video.checklist.filter(c => c.weight > 0);
   const passed = allScored.filter(c => c.passed).length;
   const total = allScored.length;
-  const t = (es: string, en: string) => lang === 'en' ? en : es;
+  const fallback = legacyLang(lang);
 
   return (
     <div className="yv-card overflow-hidden transition-all p-0">
@@ -84,7 +84,7 @@ function VideoCard({ video, lang, expanded, onToggle }: { video: VideoScore; lan
           <p className="text-white font-display font-semibold text-sm truncate">{video.title || video.videoId}</p>
           <div className="flex items-center gap-3 mt-1">
             <span className="font-mono-jb text-[13px]" style={{ color: 'var(--yv-text-3)' }}>
-              {fmtNum(video.views)} {t('vistas', 'views')}
+              {fmtNum(video.views)} {toolText(lang, 'views')}
             </span>
             {video.publishedAt && (
               <span className="font-mono-jb text-[13px]" style={{ color: 'var(--yv-text-4)' }}>
@@ -92,7 +92,7 @@ function VideoCard({ video, lang, expanded, onToggle }: { video: VideoScore; lan
               </span>
             )}
             <span className="font-mono-jb text-[13px]" style={{ color: 'var(--yv-text-4)' }}>
-              {passed}/{total} {t('checks', 'checks')}
+              {passed}/{total} {toolText(lang, 'checkCount')}
             </span>
           </div>
         </div>
@@ -131,11 +131,11 @@ function VideoCard({ video, lang, expanded, onToggle }: { video: VideoScore; lan
                     <path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/>
                   </svg>
                   <span className="font-mono-jb text-[13px] tracking-wider text-purple-400 uppercase">
-                    {t('Consejo IA', 'AI Tip')}
+                    {toolText(lang, 'aiTip')}
                   </span>
                 </div>
                 <p className="text-sm font-mono-jb" style={{ color: 'var(--yv-text-2)' }}>
-                  {lang === 'en' ? aiTip.detail.en : aiTip.detail.es}
+                  {aiTip.detail[fallback]}
                 </p>
               </div>
             )}
@@ -148,11 +148,11 @@ function VideoCard({ video, lang, expanded, onToggle }: { video: VideoScore; lan
                 <div className="flex items-center gap-2 mb-1">
                   <ImageIcon size={14} />
                   <span className="font-mono-jb text-[13px] tracking-wider uppercase" style={{ color: thumbAi.passed ? '#22c55e' : '#e84d5b' }}>
-                    {t('Análisis de thumbnail (IA)', 'Thumbnail analysis (AI)')}
+                    {toolText(lang, 'thumbnailAi')}
                   </span>
                 </div>
                 <p className="text-sm font-mono-jb" style={{ color: 'var(--yv-text-2)' }}>
-                  {lang === 'en' ? thumbAi.detail.en : thumbAi.detail.es}
+                  {thumbAi.detail[fallback]}
                 </p>
               </div>
             )}
@@ -170,12 +170,12 @@ function VideoCard({ video, lang, expanded, onToggle }: { video: VideoScore; lan
                   )}
                 </div>
                 <div className="flex-1 min-w-0">
-                  <p className="text-white text-sm font-display font-medium">{lang === 'en' ? check.label.en : check.label.es}</p>
-                  <p className="text-[13px] font-mono-jb mt-0.5" style={{ color: 'var(--yv-text-3)' }}>{lang === 'en' ? check.detail.en : check.detail.es}</p>
+                  <p className="text-white text-sm font-display font-medium">{check.label[fallback]}</p>
+                  <p className="text-[13px] font-mono-jb mt-0.5" style={{ color: 'var(--yv-text-3)' }}>{check.detail[fallback]}</p>
                 </div>
                 {check.weight > 0 && (
                   <span className="flex-shrink-0 font-mono-jb text-[13px]" style={{ color: 'var(--yv-text-4)' }}>
-                    {t('peso', 'weight')}: {check.weight}
+                    {toolText(lang, 'weight')}: {check.weight}
                   </span>
                 )}
               </div>
@@ -187,8 +187,8 @@ function VideoCard({ video, lang, expanded, onToggle }: { video: VideoScore; lan
   );
 }
 
-function SeoScoreContent() {
-  const { data: session, status } = useSession();
+function SeoScoreContent({ embedded = false }: { embedded?: boolean }) {
+  const { status } = useSession();
   const lang = useLang();
   const locale = useLocale();
   const isAuthed = status === 'authenticated';
@@ -228,17 +228,17 @@ function SeoScoreContent() {
       const data = await res.json();
       if (!res.ok) {
         const msgs: Record<string, string> = {
-          invalid_url: t('URL no válida. Pega un enlace de YouTube.', 'Invalid URL. Paste a YouTube link.'),
-          video_not_found: t('Video no encontrado. Verifica el enlace.', 'Video not found. Check the link.'),
-          url_required: t('Pega un enlace de YouTube.', 'Paste a YouTube link.'),
+          invalid_url: toolText(locale, 'invalidUrl'),
+          video_not_found: toolText(locale, 'videoMissing'),
+          url_required: toolText(locale, 'invalidUrl'),
         };
-        setUrlError(msgs[data.error] || data.error || 'Error');
+        setUrlError(msgs[data.error] || toolText(locale, 'networkError'));
         return;
       }
       setUrlResult(data);
       setExpanded(data.videoId);
     } catch {
-      setUrlError(t('Error de conexión', 'Connection error'));
+      setUrlError(toolText(locale, 'networkError'));
     } finally {
       setUrlLoading(false);
     }
@@ -247,8 +247,8 @@ function SeoScoreContent() {
   const allScores = urlResult ? [urlResult] : [];
 
   return (
-    <div className="yv-page">
-      <div className="yv-page-header mb-10">
+    <div className={embedded ? undefined : "yv-page"}>
+      {!embedded && <div className="yv-page-header mb-10">
         <div className="yv-page-header__left">
           <span className="yv-page-header__eyebrow">{t('ANÁLISIS SEO', 'SEO ANALYSIS')}</span>
           <h1 className="yv-page-header__title">
@@ -262,7 +262,8 @@ function SeoScoreContent() {
             {translate(locale, 'videoSeoNotice')}
           </p>
         </div>
-      </div>
+      </div>}
+      {embedded && <p className="mb-4 text-sm" style={{ color: 'var(--yv-text-3)' }}>{translate(locale, 'videoSeoNotice')}</p>}
 
       <form onSubmit={handleUrlAnalyze} className="mb-8">
         {/* Apilado en móvil: en fila el botón se salía del viewport a 375px (E3) */}
@@ -301,7 +302,7 @@ function SeoScoreContent() {
 
       {isAuthed && <PrivateVideoReviewPanel />}
 
-      {!urlResult && !urlLoading && (
+      {!embedded && !urlResult && !urlLoading && (
         <div className="text-center py-20">
           <div className="mb-4"><img src="/icons/target.webp" alt="" width={56} height={56} className="inline-block object-contain" /></div>
           <p className="font-mono-jb text-sm" style={{ color: 'var(--yv-text-2)' }}>
@@ -315,7 +316,7 @@ function SeoScoreContent() {
           <VideoCard
             key={video.videoId}
             video={video}
-            lang={lang}
+            lang={locale}
             expanded={expanded === video.videoId}
             onToggle={() => setExpanded(expanded === video.videoId ? null : video.videoId)}
           />
@@ -326,26 +327,25 @@ function SeoScoreContent() {
         <div className="mt-6 flex justify-center">
           <button
             onClick={() => {
-              const text = lang === 'en'
-                ? `My YouTube video scored ${urlResult.score}/100 on SEO! Check yours free:`
-                : `Mi vídeo de YouTube tiene ${urlResult.score}/100 en SEO! Comprueba el tuyo gratis:`;
-              const shareUrl = `https://ytubviral.com/seo-score?url=https://youtube.com/watch?v=${urlResult.videoId}`;
+              const text = [translate(locale, 'videoSeo'), urlResult.score + '/100'].join(': ');
+              const shareUrl = new URL(window.location.pathname, window.location.origin);
+              shareUrl.searchParams.set('url', 'https://youtube.com/watch?v=' + urlResult.videoId);
               if (navigator.share) {
-                navigator.share({ text, url: shareUrl }).catch(() => {});
+                navigator.share({ text, url: shareUrl.href }).catch(() => {});
               } else {
-                window.open(`https://twitter.com/intent/tweet?text=${encodeURIComponent(text)}&url=${encodeURIComponent(shareUrl)}`, '_blank');
+                window.open(`https://twitter.com/intent/tweet?text=${encodeURIComponent(text)}&url=${encodeURIComponent(shareUrl.href)}`, '_blank');
               }
             }}
             className="flex items-center gap-2 px-5 py-2.5 font-mono-jb text-[13px] transition hover:brightness-110"
             style={{ borderRadius: 'var(--yv-radius-sm)', background: 'rgba(29,155,240,0.12)', boxShadow: 'inset 0 1px 0 rgba(29,155,240,.3)', color: '#1d9bf0' }}
           >
             <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg>
-            {t('Compartir mi score', 'Share my score')}
+            {toolText(locale, 'shareScore')}
           </button>
         </div>
       )}
 
-      {!isAuthed && urlResult && (
+      {!embedded && !isAuthed && urlResult && (
         <div className="yv-glass yv-glass--brand mt-10 p-8 text-center">
           <p className="font-mono-jb text-[13px] tracking-[0.3em] uppercase mb-3" style={{ color: 'var(--yv-brand-lift)' }}>
             {t('SOLO HAS VISTO UNA DE NUESTRAS HERRAMIENTAS', "YOU'VE ONLY SEEN ONE OF OUR TOOLS")}
@@ -370,6 +370,10 @@ function SeoScoreContent() {
       )}
     </div>
   );
+}
+
+export function PublicSeoScore() {
+  return <SeoScoreContent embedded />;
 }
 
 export default function SeoScoreClient() {

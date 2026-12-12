@@ -11,6 +11,8 @@ import { CREATOR_REFERRAL_COOKIE, CREATOR_REFERRAL_MAX_AGE, creatorReferralCode 
 // middleware.ts retains Edge support and avoids that unrelated startup work.
 // Do not import @/auth here: the existing authConfig preserves the cookie gates
 // without pulling Prisma or provider preparation into navigation.
+import { localizedToolRoute } from '@/lib/tool-routes';
+
 const { auth } = NextAuth(authConfig);
 
 const protectedRoutes = [
@@ -24,7 +26,7 @@ export default auth(function middleware(req: AuthRequest) {
   const path = req.nextUrl.pathname;
   const cookie = req.cookies.get(LANG_COOKIE)?.value;
   const requested = path.startsWith('/api/') ? null : req.nextUrl.searchParams.get('lang');
-  const lang = isLang(requested) ? requested : requestLanguage(req.headers, cookie);
+  const lang = localizedToolRoute(path)?.lang ?? (isLang(requested) ? requested : requestLanguage(req.headers, cookie));
   const forwarded = new Headers(req.headers);
   forwarded.set(LANG_HEADER, lang);
   const localize = (response: NextResponse) => {

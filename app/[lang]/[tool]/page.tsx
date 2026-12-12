@@ -1,0 +1,51 @@
+import type { Metadata } from 'next';
+import { notFound } from 'next/navigation';
+import { isLang } from '@/lib/language';
+import { toolCopy } from '@/lib/i18n/tools';
+import { isToolSlug, toolAlternates, toolPath, TOOL_ORIGIN } from '@/lib/tool-routes';
+import LocalizedToolPage from '@/components/LocalizedToolPage';
+import { PublicSeoScore } from '@/app/seo-score/SeoScoreClient';
+import CtrCalculatorClient from '@/app/ctr-calculator/CtrCalculatorClient';
+import EngagementRateClient from '@/app/engagement-rate-calculator/EngagementRateClient';
+import MoneyCalculatorClient from '@/app/youtube-money-calculator/MoneyCalculatorClient';
+import LocalizedTitleIdeas from '@/components/LocalizedTitleIdeas';
+
+type Props = {
+  params: Promise<{ lang: string; tool: string }>;
+  searchParams: Promise<{ niche?: string | string[] }>;
+};
+
+async function resolveTool(params: Props['params']) {
+  const { lang, tool } = await params;
+  if (!isLang(lang) || !isToolSlug(tool)) notFound();
+  return { lang, tool };
+}
+
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const { lang, tool } = await resolveTool(params);
+  const { title, description } = toolCopy(lang, tool);
+  const canonical = TOOL_ORIGIN + toolPath(lang, tool);
+  return {
+    title,
+    description,
+    alternates: { canonical, languages: toolAlternates(tool) },
+    openGraph: { title, description, url: canonical, type: 'website', siteName: 'YTubViral' },
+    twitter: { title, description, card: 'summary_large_image' },
+  };
+}
+
+export default async function ToolPage({ params, searchParams }: Props) {
+  const { lang, tool } = await resolveTool(params);
+
+  const niche = tool === 'youtube-title-ideas' ? (await searchParams).niche : undefined;
+
+  return (
+    <LocalizedToolPage lang={lang} slug={tool}>
+      {tool === 'seo-score' && <PublicSeoScore />}
+      {tool === 'ctr-calculator' && <CtrCalculatorClient embedded />}
+      {tool === 'engagement-rate-calculator' && <EngagementRateClient embedded />}
+      {tool === 'youtube-money-calculator' && <MoneyCalculatorClient embedded />}
+      {tool === 'youtube-title-ideas' && <LocalizedTitleIdeas lang={lang} choice={typeof niche === 'string' ? niche : undefined} />}
+    </LocalizedToolPage>
+  );
+}
