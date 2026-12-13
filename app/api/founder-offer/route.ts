@@ -17,5 +17,5 @@ export async function GET(request: Request) {
   // The Stripe count is cached server-side. The optional label varies by country.
   const referrals = params.get('creator_referrals') === '1' ? { creatorReferralsEnabled: CREATOR_REFERRALS_ENABLED } : {};
   return Response.json({ seatsLeft, active, ...display, ...referrals,
-    ...(params.get('terms') === '1' ? { regularPrice: formatPrice(PRICES.pro.monthly, currency, lang === 'es' ? 'es' : 'en') } : {}) }, { headers: { 'Cache-Control': 'no-store' } });
+    ...(params.get('terms') === '1' ? { regularPrice: formatPrice(PRICES.pro.monthly[currency], currency, lang === 'es' ? 'es' : 'en') } : {}) }, { headers: { 'Cache-Control': 'no-store' } });
 }
