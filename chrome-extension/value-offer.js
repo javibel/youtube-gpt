@@ -21,6 +21,7 @@ const extensionValueOffer = (() => {
     const ref = offer?.ref;
     if (!ref) { attempted.delete(attempt); return; }
     const update = event => send({ type: 'UPDATE_VALUE_OFFER', ...request, ref, event }).catch(() => {});
+    const prices = await send({ type: 'GET_FOUNDER_OFFER', lang }).catch(() => null);
     if (!wins.isConnected || !isVisible()) {
       await update('release');
       attempted.delete(attempt);
@@ -45,7 +46,20 @@ const extensionValueOffer = (() => {
     link.rel = 'noopener noreferrer';
     link.textContent = offer.trialEligible
       ? text('tryPro', 'Try Pro free for 7 days') : text('valueOfferCta', 'See the Pro plan');
-    link.addEventListener('click', () => void update('value_offer_clicked'));
+    const price = prices?.active === true && prices.monthlyLabel || prices?.regularPrice;
+    let busy = false;
+    link.addEventListener('click', async event => {
+      if (!price || !event) return void update('value_offer_clicked');
+      event.preventDefault();
+      if (busy) return;
+      busy = true;
+      void update('value_offer_clicked');
+      try {
+        const result = await send({ type: 'VALUE_CHECKOUT', ...request, ref });
+        if (!result?.opened) throw Error('checkout_unconfirmed');
+      } catch { window.open(link.href, '_blank', 'noopener,noreferrer'); }
+      finally { busy = false; }
+    });
     link.addEventListener('auxclick', event => { if (event.button === 1) void update('value_offer_clicked'); });
     const dismiss = doc.createElement('button');
     dismiss.type = 'button';
@@ -56,7 +70,16 @@ const extensionValueOffer = (() => {
       card.remove();
       void update('value_offer_dismissed');
     });
-    card.append(title, description, link, dismiss);
+    card.append(title, description);
+    if (price) {
+      const rate = doc.createElement('p'), terms = doc.createElement('p');
+      rate.textContent = prices.active ? price : extensionLocale.text('monthlyPrice', '{price}/month', { price });
+      terms.textContent = (offer.trialEligible ? text('proTrial', '7 days free. Cancel before day 7 to avoid charges.') + ' ' : '')
+        + text('proRenew', 'Renews monthly. Cancel anytime.');
+      card.append(rate, terms);
+      if (moment === 'popup' || !offer.trialEligible) link.textContent = text('proStart', 'Try Pro');
+    } else link.textContent = text('valueOfferCta', 'See the Pro plan');
+    card.append(link, dismiss);
     if (moment === 'popup' && [offer.quota?.ideas, offer.quota?.videos].every(n => Number.isInteger(n) && n >= 0)) {
       const quota = doc.createElement('p');
       quota.textContent = extensionLocale.text('popupRemaining', 'Days left this month · Ideas {ideas} · Metrics {videos}', offer.quota);
@@ -68,12 +91,6 @@ const extensionValueOffer = (() => {
     else wins.after(card);
     void update('value_offer_shown');
 
-    void send({ type: 'GET_FOUNDER_OFFER', lang }).then(founderOffer => {
-      if (!card.isConnected || founderOffer?.active !== true || !founderOffer.monthlyLabel) return;
-      const founder = doc.createElement('p');
-      founder.textContent = founderOffer.monthlyLabel;
-      card.insertBefore(founder, link);
-    }).catch(() => {});
     return card;
   }
 

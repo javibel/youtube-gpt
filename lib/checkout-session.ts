@@ -137,7 +137,9 @@ export async function checkoutOriginal(owner: Owner, input: unknown, key: string
     const own = Object.freeze({ userId: owner.userId, email: owner.email });
     const { plan, lang } = input, priceId = getPriceId(plan), isEn = lang === 'en';
     if (!priceId || !/^price_[A-Za-z0-9_-]{1,128}$/.test(priceId)) return { ok: false, status: 500, error: 'checkout_price_unavailable' };
-    const captured = Object.freeze({ id: randomUUID(), ...own, key, plan, lang, currency, priceId });
+    const captured = Object.freeze({ id: randomUUID(), ...own, key, plan, lang, currency, priceId,
+      ...(input.campaign ? { campaign: input.campaign } : {}),
+      ...(input.moment ? { moment: input.moment } : {}) });
     const user = await prisma.user.findUnique({ where: { id: own.userId }, include: { subscription: true } });
     check();
     if (!user || user.id !== own.userId || user.email !== own.email) return { ok: false, status: 401, error: 'Unauthorized' };

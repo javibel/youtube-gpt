@@ -376,16 +376,36 @@ function validExtensionQuota(quota) {
    && typeof quota.trialEligible === 'boolean' && typeof quota.resetsAt === 'string'
    && /^\d{4}-\d{2}-01T00:00:00\.000Z$/.test(quota.resetsAt);
 }
-async function openQuotaCheckout(msg, sender) {
+async function openValueCheckout(msg, sender) {
+  const { moment, lang } = msg;
+  const caller = dailyIdeasCaller(sender);
+  if (!caller || !lang || uiLocale(lang) !== lang ||
+      !(caller.popup ? ['popup', 'daily_ideas'] : ['seo_card', 'video_batch', 'daily_ideas']).includes(moment)) return null;
+  try {
+    return await openQuotaCheckout({ lang: lang === 'es' ? 'es' : 'en' }, sender, msg);
+  } catch {
+    const url = API_BASE + '/pricing?checkout=monthly&utm_source=extension&utm_campaign=value_moment&utm_content=' + moment + '&lang=' + lang + '#pricing-pro';
+    await chrome.tabs.create({ url });
+    return { opened: true, fallback: true };
+  }
+}
+
+async function openQuotaCheckout(msg, sender, offer) {
  if (!dailyIdeasCaller(sender) || !['es','en'].includes(msg.lang)) throw Error('checkout_unconfirmed');
  const revision = identityRevision, identity = await getExtensionIdentity();
  const receipt = identity && identityReadReceipts.get(identity);
  if (!receipt || receipt.revision !== revision || revision !== identityRevision) throw Error('not_logged_in');
+ if (offer) {
+   const key = offer.moment === 'popup' ? 'ytv_popup_offer:' + identity.id : valueOfferKey(identity.id);
+   const state = (await chrome.storage.local.get(key))[key];
+   if (identity.isPro !== false || !state?.shown || state.dismissed || state.ref !== offer.ref ||
+       state.lang !== offer.lang || state.moment !== offer.moment || revision !== identityRevision) throw Error('checkout_unconfirmed');
+ }
  const key = crypto.randomUUID(), plan = 'monthly';
  const {res,data} = await apiFetch(API_BASE+'/api/stripe/checkout', {
    method:'POST', timeoutMs:55_000, maxResponseBytes:8192, credentials:'omit', cache:'no-store',
    headers:{'Content-Type':'application/json','Authorization':'Bearer '+receipt.token,'Idempotency-Key':key},
-   body: JSON.stringify({plan,lang:msg.lang}),
+   body: JSON.stringify({plan,lang:msg.lang,...(offer ? {campaign:'value_moment',moment:offer.moment} : {})}),
  });
  const token = await getToken();
  if (revision !== identityRevision || token !== receipt.token || res.status !== 200 || data?.mode !== 'stripe'
@@ -400,13 +420,13 @@ async function openQuotaCheckout(msg, sender) {
 async function getFounderOffer(msg, sender) {
   if (!dailyIdeasCaller(sender) || uiLocale(msg.lang) !== msg.lang || !msg.lang) return { active: false };
   try {
-    const { res, data } = await apiFetch(API_BASE + '/api/founder-offer?lang=' + msg.lang + '&creator_referrals=1', {
+    const { res, data } = await apiFetch(API_BASE + '/api/founder-offer?lang=' + msg.lang + '&creator_referrals=1&terms=1', {
       maxResponseBytes: 2048, credentials: 'omit', cache: 'no-store',
     });
     if (res.ok) {
       const active = data?.active === true && typeof data.monthlyLabel === 'string'
         && data.monthlyLabel.length > 0 && data.monthlyLabel.length <= 120;
-      return { active, ...(active ? { monthlyLabel: data.monthlyLabel } : {}),
+      return { active, ...(typeof data.regularPrice === 'string' && data.regularPrice.length <= 40 ? { regularPrice: data.regularPrice } : {}), ...(active ? { monthlyLabel: data.monthlyLabel } : {}),
         creatorReferralsEnabled: data?.creatorReferralsEnabled === true };
     }
   } catch { /* Leave the regular upgrade available if the offer lookup fails. */ }
@@ -1262,6 +1282,7 @@ async function handleMessage(msg,sender) {
   if (msg.type === 'CHANNEL_STATS_RETIRE') return retireChannelStatsFromView(msg,sender);
   if (msg.type === 'SEO_QUICK') return runSeoQuick(msg);
   if (msg.type === 'COMMENTS') return runComments(msg);
+  if (msg.type === 'VALUE_CHECKOUT') return openValueCheckout(msg, sender);
   if (msg.type === 'QUOTA_CHECKOUT') return openQuotaCheckout(msg,sender);
   if (msg.type === 'GET_FOUNDER_OFFER') return getFounderOffer(msg, sender);
   if (msg.type === 'VIDEO_BATCH') return runVideoBatch(msg);

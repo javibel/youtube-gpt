@@ -238,5 +238,17 @@
   },
   "popupRemaining": {
     "message": "Jours restants ce mois-ci · Idées {ideas} · Statistiques {videos}"
+  },
+  "monthlyPrice": {
+    "message": "{price}/mois"
+  },
+  "proTrial": {
+    "message": "7 jours gratuits. Annulez avant le 7e jour pour éviter les frais."
+  },
+  "proRenew": {
+    "message": "Renouvellement mensuel automatique. Résiliez à tout moment."
+  },
+  "proStart": {
+    "message": "Essayer Pro"
   }
 }

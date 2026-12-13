@@ -238,5 +238,17 @@
   },
   "popupRemaining": {
     "message": "Verbleibende Tage im Monat · Ideen {ideas} · Messwerte {videos}"
+  },
+  "monthlyPrice": {
+    "message": "{price}/Monat"
+  },
+  "proTrial": {
+    "message": "7 Tage kostenlos. Vor dem 7. Tag kündigen, um Kosten zu vermeiden."
+  },
+  "proRenew": {
+    "message": "Automatische monatliche Verlängerung. Jederzeit kündbar."
+  },
+  "proStart": {
+    "message": "Pro testen"
   }
 }

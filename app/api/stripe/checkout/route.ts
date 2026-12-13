@@ -40,14 +40,13 @@ export async function POST(request: Request) {
       let body: unknown;
       try { body = await request.json(); } catch { check(); return { body: { error: 'invalid_input' }, status: 400 }; }
       check(); if (!validCheckoutInput(body)) return { body: { error: 'invalid_input' }, status: 400 };
-      const input = Object.freeze({ plan: body.plan, lang: body.lang }), currency = currencyForCountry(request.headers.get('x-vercel-ip-country'));
+      const input = Object.freeze({ ...body }), currency = currencyForCountry(request.headers.get('x-vercel-ip-country'));
       check(); const result = await checkoutOriginal(owner, input, key, currency, checkOwner); check();
       if (!result.ok) return { body: { error: result.error }, status: result.status };
       const { ok: _ok, ...receipt } = result;
       if (receipt.mode === 'stripe') {
         const fromExtension = request.headers.has('authorization');
-        trackCheckoutStarted(owner.userId, key, fromExtension ? 'extension' : 'web', fromExtension ? undefined : body.campaign,
-          fromExtension ? undefined : body.moment);
+        trackCheckoutStarted(owner.userId, key, fromExtension ? 'extension' : 'web', body.campaign, body.moment);
       }
       // Keyed callers bind the Stripe URL to the submitted plan and request.
       if (suppliedKey === null) {

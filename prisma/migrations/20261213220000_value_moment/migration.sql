@@ -1,0 +1,1 @@
+ALTER TABLE checkout_attempts ADD COLUMN IF NOT EXISTS campaign TEXT, ADD COLUMN IF NOT EXISTS moment TEXT;

@@ -238,5 +238,17 @@
   },
   "popupRemaining": {
     "message": "Sisa hari bulan ini · Ide {ideas} · Metrik {videos}"
+  },
+  "monthlyPrice": {
+    "message": "{price}/bulan"
+  },
+  "proTrial": {
+    "message": "Gratis 7 hari. Batalkan sebelum hari ke-7 agar tidak ditagih."
+  },
+  "proRenew": {
+    "message": "Diperpanjang otomatis setiap bulan. Batalkan kapan saja."
+  },
+  "proStart": {
+    "message": "Coba Pro"
   }
 }

@@ -238,5 +238,17 @@
   },
   "popupRemaining": {
     "message": "इस महीने बचे दिन · आइडिया {ideas} · मेट्रिक {videos}"
+  },
+  "monthlyPrice": {
+    "message": "{price}/माह"
+  },
+  "proTrial": {
+    "message": "7 दिन मुफ़्त। शुल्क से बचने के लिए सातवें दिन से पहले रद्द करें।"
+  },
+  "proRenew": {
+    "message": "हर महीने अपने आप नवीनीकरण। कभी भी रद्द करें।"
+  },
+  "proStart": {
+    "message": "Pro आज़माएँ"
   }
 }

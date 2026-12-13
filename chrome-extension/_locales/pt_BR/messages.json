@@ -238,5 +238,17 @@
   },
   "popupRemaining": {
     "message": "Dias restantes no mês · Ideias {ideas} · Métricas {videos}"
+  },
+  "monthlyPrice": {
+    "message": "{price}/mês"
+  },
+  "proTrial": {
+    "message": "7 dias grátis. Cancele antes do 7º dia para evitar cobranças."
+  },
+  "proRenew": {
+    "message": "Renovação mensal automática. Cancele quando quiser."
+  },
+  "proStart": {
+    "message": "Testar Pro"
   }
 }

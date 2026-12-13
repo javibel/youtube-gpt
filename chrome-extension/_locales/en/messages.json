@@ -238,5 +238,17 @@
   },
   "popupRemaining": {
     "message": "Days left this month · Ideas {ideas} · Metrics {videos}"
+  },
+  "monthlyPrice": {
+    "message": "{price}/month"
+  },
+  "proTrial": {
+    "message": "7 days free. Cancel before day 7 to avoid charges."
+  },
+  "proRenew": {
+    "message": "Renews monthly. Cancel anytime."
+  },
+  "proStart": {
+    "message": "Try Pro"
   }
 }

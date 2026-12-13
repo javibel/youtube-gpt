@@ -1326,6 +1326,8 @@ model CheckoutAttempt {
   lang String
   currency String
   priceId String
+  campaign String?
+  moment String?
   state String @default("pending")
   createdAt DateTime @default(now())
   stripeCustomerId String?

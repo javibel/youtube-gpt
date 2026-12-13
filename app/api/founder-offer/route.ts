@@ -1,5 +1,5 @@
 import { founderSeatsLeft } from '@/lib/founder-offer';
-import { currencyForCountry, founderPriceLabel, formatPrice, FOUNDER_PRICES } from '@/lib/pricing';
+import { currencyForCountry, founderPriceLabel, formatPrice, PRICES, FOUNDER_PRICES } from '@/lib/pricing';
 import { isLang } from '@/lib/language';
 import { t } from '@/lib/i18n';
 import { CREATOR_REFERRALS_ENABLED } from '@/lib/features';
@@ -16,5 +16,6 @@ export async function GET(request: Request) {
     : {};
   // The Stripe count is cached server-side. The optional label varies by country.
   const referrals = params.get('creator_referrals') === '1' ? { creatorReferralsEnabled: CREATOR_REFERRALS_ENABLED } : {};
-  return Response.json({ seatsLeft, active, ...display, ...referrals }, { headers: { 'Cache-Control': 'no-store' } });
+  return Response.json({ seatsLeft, active, ...display, ...referrals,
+    ...(params.get('terms') === '1' ? { regularPrice: formatPrice(PRICES.pro.monthly, currency, lang === 'es' ? 'es' : 'en') } : {}) }, { headers: { 'Cache-Control': 'no-store' } });
 }
