@@ -221,3 +221,26 @@ for (const [tool, values, result] of [
     if (tool === 'thumbnail-preview') assert(block.includes('chromewebstore.google.com'));
   });
 }
+
+test('campaign survives signup, store, low CTR, niche and full-tool links', async () => {
+  const utm = { utm_source: 'youtube', utm_medium: 'shorts', utm_campaign: 'A & B', utm_content: 'id+1' };
+  const destinations = new Set();
+  for (const tool of Object.keys(titles)) {
+    const page = await route.default({ params: { lang: 'es', tool },
+      searchParams: { ...utm, niche: 'cocina', unrelated: 'private' } });
+    if (tool === 'ctr-calculator') inputs = ['100', '1'];
+    if (tool === 'thumbnail-preview') inputs = [null, 'blob:preview', true];
+    if (tool === 'title-analyzer') inputs = ['Mi vídeo'];
+    const html = render(page, 'es');
+    for (const [, href] of html.matchAll(/href="([^"]+)"/g)) {
+      const url = new URL(href.replaceAll('&amp;', '&'), origin);
+      if (!['/signup', '/generate', '/thumbnail-preview', '/best-time'].includes(url.pathname)
+          && !url.pathname.startsWith('/es/') && url.hostname !== 'chromewebstore.google.com') continue;
+      destinations.add(url.pathname);
+      for (const [k,v] of Object.entries(utm)) assert.deepEqual(url.searchParams.getAll(k), [v], href);
+      assert(!url.searchParams.has('unrelated'));
+    }
+  }
+  for (const path of ['/signup', '/generate', '/thumbnail-preview', '/best-time']) assert(destinations.has(path));
+  assert([...destinations].some(path => path.startsWith('/detail/')));
+});

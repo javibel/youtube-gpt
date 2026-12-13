@@ -3,9 +3,14 @@
 import { t } from '@/lib/i18n';
 import { toolCopy, toolText } from '@/lib/i18n/tools';
 import type { Lang } from '@/lib/language';
-import { toolPath, type ToolSlug } from '@/lib/tool-routes';
+import { createContext, useContext } from 'react';
+import { CHROME_STORE, toolCampaign, toolPath, type ToolSlug } from '@/lib/tool-routes';
 
-const CHROME_STORE = 'https://chromewebstore.google.com/detail/ytubviral-para-youtube/gkjecjfhdmfbhhcemcjdkjkcdbljkcfh';
+const Campaign = createContext<string | null>(null);
+
+export function ToolCampaign({ value, children }: { value: string; children: React.ReactNode }) {
+  return <Campaign.Provider value={value}>{children}</Campaign.Provider>;
+}
 
 const messages = {
   en: {
@@ -70,7 +75,7 @@ export default function ToolNextStep({ lang, slug, low = false }: {
   lang: Lang; slug: ToolSlug; low?: boolean;
 }) {
   const copy = messages[lang] ?? messages.en;
-  const campaign = new URLSearchParams({ utm_source: `tool_${slug}`, utm_campaign: lang });
+  const campaign = useContext(Campaign) ?? toolCampaign(lang, slug);
   const preview = slug === 'thumbnail-preview';
   const message = preview ? copy.preview : slug === 'ctr-calculator' ? copy.ctr
     : slug === 'embed' || slug === 'seo-score' ? copy.seo
@@ -83,7 +88,7 @@ export default function ToolNextStep({ lang, slug, low = false }: {
         <p>{copy.low}</p>
         <div className="flex flex-wrap gap-4">
           {(['title-analyzer', 'thumbnail-preview'] as const).map(tool => (
-            <a key={tool} className="underline" href={toolPath(lang, tool)}>{toolCopy(lang, tool).title}</a>
+            <a key={tool} className="underline" href={`${toolPath(lang, tool)}?${campaign}`}>{toolCopy(lang, tool).title}</a>
           ))}
         </div>
       </>}

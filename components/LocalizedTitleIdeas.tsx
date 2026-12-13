@@ -5,7 +5,7 @@ import { toolText } from '@/lib/i18n/tools';
 import { titleIdeaNiche, titleIdeas } from '@/lib/i18n/tools/title-ideas';
 import { toolPath } from '@/lib/tool-routes';
 
-export default function LocalizedTitleIdeas({ lang, choice }: { lang: Lang; choice?: string }) {
+export default function LocalizedTitleIdeas({ lang, incoming, choice }: { lang: Lang; incoming: string; choice?: string }) {
   const active = choice ? getNiche(choice) : undefined;
   const path = toolPath(lang, 'youtube-title-ideas');
 
@@ -15,7 +15,7 @@ export default function LocalizedTitleIdeas({ lang, choice }: { lang: Lang; choi
       <div className="flex flex-wrap gap-2">
         {NICHES.map(niche => (
           <a key={niche.slug} className="yv-chip px-3 py-2 text-sm" aria-current={active === niche ? 'true' : undefined}
-            href={`${path}?niche=${niche.slug}#ideas`}>{titleIdeaNiche(lang, niche)}</a>
+            href={`${path}?niche=${niche.slug}${incoming ? '&' + incoming : ''}#ideas`}>{titleIdeaNiche(lang, niche)}</a>
         ))}
       </div>
       {active && <div id="ideas" className="yv-card space-y-3 p-5">

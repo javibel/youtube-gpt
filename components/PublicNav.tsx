@@ -4,7 +4,7 @@ import { useLocale } from '@/components/LangProvider';
 import { t } from '@/lib/i18n';
 import LangToggle from '@/components/LangToggle';
 
-export default function PublicNav() {
+export default function PublicNav({ signupHref = '/signup', toolSuffix = '' }: { signupHref?: string; toolSuffix?: string }) {
   const lang = useLocale();
 
   return (
@@ -16,10 +16,10 @@ export default function PublicNav() {
           {t(lang, 'tools')}
         </a>
         <div className="hidden sm:flex items-center gap-4">
-          <a href="/trends" className="font-mono-jb text-[13px] transition" style={{ color: 'var(--yv-text-3)' }}>
+          <a href={'/trends' + toolSuffix} className="font-mono-jb text-[13px] transition" style={{ color: 'var(--yv-text-3)' }}>
             {t(lang, 'trends')}
           </a>
-          <a href="/seo-score" className="font-mono-jb text-[13px] transition" style={{ color: 'var(--yv-text-3)' }}>
+          <a href={'/seo-score' + toolSuffix} className="font-mono-jb text-[13px] transition" style={{ color: 'var(--yv-text-3)' }}>
             SEO Score
           </a>
           <a href="/blog" className="font-mono-jb text-[13px] transition" style={{ color: 'var(--yv-text-3)' }}>
@@ -38,7 +38,7 @@ export default function PublicNav() {
         <a href="/login" className="font-mono-jb text-[13px] px-3 py-1.5 transition" style={{ color: 'var(--yv-text-2)' }}>
           {t(lang, 'login')}
         </a>
-        <a href="/signup" className="font-mono-jb text-[13px] px-4 py-1.5 rounded-lg transition font-medium" style={{ background: '#e84d5b', color: '#fff' }}>
+        <a href={signupHref} className="font-mono-jb text-[13px] px-4 py-1.5 rounded-lg transition font-medium" style={{ background: '#e84d5b', color: '#fff' }}>
           {t(lang, 'signup')}
         </a>
       </div>

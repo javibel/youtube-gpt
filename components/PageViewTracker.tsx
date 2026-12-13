@@ -1,21 +1,32 @@
 'use client';
 
 import { useEffect, useRef } from 'react';
-import { usePathname } from 'next/navigation';
+import { isToolPath } from '@/lib/tool-routes';
+import { usePathname, useSearchParams } from 'next/navigation';
 import { webFunnelEnabled } from '@/lib/monetization-funnel-client';
 
 export default function PageViewTracker() {
   const pathname = usePathname();
+  const params = useSearchParams();
+  const lastView = useRef('');
   const lastPath = useRef('');
 
   useEffect(() => {
-    if (pathname === lastPath.current) return;
+    const tool = isToolPath(pathname);
+    const attribution = tool ? {
+      source: params.get('utm_source'), medium: params.get('utm_medium'),
+      campaign: params.get('utm_campaign'), content: params.get('utm_content'),
+    } : undefined;
+    const view = JSON.stringify([pathname, attribution]);
+    if (view === lastView.current) return;
+    lastView.current = view;
     const previousPath = lastPath.current;
     lastPath.current = pathname;
 
     let funnel;
-    if (webFunnelEnabled() && (pathname === '/pricing' || pathname === '/extension')) {
-      const params = new URLSearchParams(window.location.search);
+    if (webFunnelEnabled() && attribution && Object.values(attribution).some(Boolean)) {
+      funnel = attribution;
+    } else if (webFunnelEnabled() && (pathname === '/pricing' || pathname === '/extension')) {
       if (pathname === '/pricing') {
         funnel = {
           source: params.get('utm_source') ?? (previousPath ? 'web' : undefined),
@@ -38,7 +49,7 @@ export default function PageViewTracker() {
         ...(funnel ? { funnel } : {}),
       }),
     }).catch(() => {});
-  }, [pathname]);
+  }, [pathname, params]);
 
   return null;
 }

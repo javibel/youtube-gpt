@@ -108,7 +108,7 @@ export default async function RootLayout({
             {/* Captura de atribución ANTES del contenido: sus cookies (ytv_utm,
                 ytv_aff) deben existir para cualquier lectura que dependa del
                 orden de montaje, no solo para las que ya leen en submit. */}
-            <PageViewTracker />
+            <Suspense fallback={null}><PageViewTracker /></Suspense>
             <ClarityAnalytics />
             <Suspense fallback={null}><UTMCapture /></Suspense>
             <Suspense fallback={null}><AffiliateCapture /></Suspense>

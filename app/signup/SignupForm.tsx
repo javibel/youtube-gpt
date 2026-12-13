@@ -1,5 +1,6 @@
 'use client';
 
+import { firstTouchLanding } from '@/lib/first-touch';
 import { useLocale } from '@/components/LangProvider';
 import { isLang } from '@/lib/language';
 import { useState, useEffect, useRef } from 'react';
@@ -113,6 +114,7 @@ export default function SignupForm() {
       const utmCookie = document.cookie.split('; ').find(r => r.startsWith('ytv_utm='));
       if (utmCookie) {
         const parsed = JSON.parse(decodeURIComponent(utmCookie.split('=').slice(1).join('=')));
+        signupLandingPage = firstTouchLanding(parsed) ?? signupLandingPage;
         utmSource = typeof parsed.source === 'string' ? parsed.source.slice(0, 100) : undefined;
         utmMedium = typeof parsed.medium === 'string' ? parsed.medium.slice(0, 100) : undefined;
         utmCampaign = typeof parsed.campaign === 'string' ? parsed.campaign.slice(0, 100) : undefined;

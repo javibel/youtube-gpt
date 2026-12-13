@@ -30,3 +30,25 @@ export function toolAlternates(slug: ToolSlug) {
     'x-default': TOOL_ORIGIN + toolPath('en', slug),
   };
 }
+
+export const CHROME_STORE = 'https://chromewebstore.google.com/detail/ytubviral-para-youtube/gkjecjfhdmfbhhcemcjdkjkcdbljkcfh';
+
+export function isToolPath(path: string) {
+  return !!localizedToolRoute(path) || (path.startsWith('/') && isToolSlug(path.slice(1).replace(/\/$/, '')));
+}
+
+export function incomingCampaign(query: Record<string, string | string[] | undefined> = {}) {
+  const params = new URLSearchParams();
+  for (const key of ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content']) {
+    const raw = query[key];
+    const value = Array.isArray(raw) ? raw[0] : raw;
+    if (value) params.set(key, value);
+  }
+  return params.toString();
+}
+
+export function toolCampaign(lang: Lang, slug: ToolSlug, incoming = '') {
+  const params = new URLSearchParams({ utm_source: `tool_${slug}`, utm_campaign: lang });
+  new URLSearchParams(incoming).forEach((value, key) => params.set(key, value));
+  return params.toString();
+}

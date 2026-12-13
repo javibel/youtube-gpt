@@ -1,3 +1,4 @@
+import { isToolPath, localizedToolRoute } from '@/lib/tool-routes';
 import { LANG_COOKIE, requestLanguage } from '@/lib/language';
 import { NextRequest, NextResponse } from 'next/server';
 import crypto from 'crypto';
@@ -24,7 +25,7 @@ const EXCLUDED_PATHS = ['/api/', '/stripe/', '/verify-email', '/reset-password']
 
 function isTrackable(path: string): boolean {
   if (EXCLUDED_PATHS.some(p => path.startsWith(p))) return false;
-  if (PUBLIC_PATHS.includes(path)) return true;
+  if (isToolPath(path) || PUBLIC_PATHS.includes(path)) return true;
   if (path.startsWith('/blog/')) return true;
   if (path.startsWith('/features/')) return true;
   if (path.startsWith('/gear')) return true;
@@ -66,6 +67,16 @@ function isInternalRequest(req: NextRequest, userAgent: string | undefined, emai
   if (isInternalAccount(email)) return true;
 
   return false;
+}
+
+function toolAttribution(value: unknown) {
+  if (!value || typeof value !== 'object') return;
+  const fields: Record<string, string> = {};
+  for (const key of ['source', 'medium', 'campaign', 'content']) {
+    const field = (value as Record<string, unknown>)[key];
+    if (typeof field === 'string' && field.trim()) fields[key] = field.slice(0, 100);
+  }
+  return Object.keys(fields).length ? fields : undefined;
 }
 
 export async function POST(req: NextRequest) {
@@ -110,7 +121,7 @@ export async function POST(req: NextRequest) {
 
     const userAgent = req.headers.get('user-agent') || undefined;
     const country = req.headers.get('x-vercel-ip-country') || undefined;
-    const lang = requestLanguage(req.headers, req.cookies.get(LANG_COOKIE)?.value);
+    const lang = localizedToolRoute(path)?.lang ?? requestLanguage(req.headers, req.cookies.get(LANG_COOKIE)?.value);
 
     // 13/07: asociar la vista al usuario logueado (si lo hay) para poder
     // reconstruir journeys de retención. Nunca bloquea el tracking anónimo.
@@ -151,7 +162,9 @@ export async function POST(req: NextRequest) {
     // habia trafico real. Un INSERT tarda milisegundos: no hay nada que ahorrar aqui.
     try {
       const install = funnelEnabled() && path === '/extension' ? extensionInstallAttribution(funnel) : undefined;
-      const context = funnelEnabled() && path === '/pricing' ? pricingAttribution(funnel, referrer) : install;
+      const context = !funnelEnabled() ? undefined
+        : isToolPath(path) ? toolAttribution(funnel)
+        : path === '/pricing' ? pricingAttribution(funnel, referrer) : install;
       await prisma.pageView.create({
         select: { id: true },
         data: {

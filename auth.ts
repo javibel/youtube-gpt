@@ -1,3 +1,4 @@
+import { firstTouchLanding } from '@/lib/first-touch';
 import NextAuth from "next-auth";
 import type { NextAuthConfig } from "next-auth";
 import { getToken } from "next-auth/jwt";
@@ -110,6 +111,7 @@ const nativeAuthOptions: NextAuthConfig = {
           // ytv_ref conserva la invitación. ytv_utm y ytv_aff son atribución de campaña.
           let referredBy: string | undefined;
           let referredByCode: string | undefined;
+          let signupLandingPage: string | undefined;
           let utmSource: string | undefined;
           let utmMedium: string | undefined;
           let utmCampaign: string | undefined;
@@ -124,6 +126,7 @@ const nativeAuthOptions: NextAuthConfig = {
               try { raw = decodeURIComponent(raw); } catch {}
               try {
                 const parsed = JSON.parse(raw);
+                signupLandingPage = firstTouchLanding(parsed);
                 if (typeof parsed.source === 'string') utmSource = parsed.source.slice(0, 100);
                 if (typeof parsed.medium === 'string') utmMedium = parsed.medium.slice(0, 100);
                 if (typeof parsed.campaign === 'string') utmCampaign = parsed.campaign.slice(0, 100);
@@ -143,6 +146,7 @@ const nativeAuthOptions: NextAuthConfig = {
                 utmSource,
                 utmMedium,
                 utmCampaign,
+                signupLandingPage,
               },
               skipDuplicates: true,
             });

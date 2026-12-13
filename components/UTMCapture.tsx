@@ -20,13 +20,18 @@ export default function UTMCapture() {
       const medium = searchParams.get('utm_medium');
       const campaign = searchParams.get('utm_campaign');
 
-      if (!source) return; // No UTM params in current URL — preserve existing cookie
+      const content = searchParams.get('utm_content');
+      if (!source && !medium && !campaign && !content) return; // No UTM params in current URL — preserve existing cookie
       if (!hasTrackingConsent()) return; // RGPD: sin consentimiento no hay cookie de atribución
 
       const existing = document.cookie.split('; ').find(r => r.startsWith('ytv_utm='));
       if (existing) return; // Already captured first touch
 
-      const value = encodeURIComponent(JSON.stringify({ source, medium, campaign }));
+      const value = encodeURIComponent(JSON.stringify({
+        source: source?.slice(0, 100), medium: medium?.slice(0, 100),
+        campaign: campaign?.slice(0, 100), content: content?.slice(0, 100),
+        path: window.location.pathname.slice(0, 200),
+      }));
       const expires = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toUTCString();
       document.cookie = `ytv_utm=${value}; path=/; expires=${expires}; SameSite=Lax`;
     }
