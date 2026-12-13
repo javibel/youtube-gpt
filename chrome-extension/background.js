@@ -414,6 +414,9 @@ async function openQuotaCheckout(msg, sender, offer) {
  const url = new URL(data.url);
  if (url.href !== data.url || url.origin !== 'https://checkout.stripe.com' || url.username || url.password) throw Error('checkout_unconfirmed');
  await chrome.tabs.create({url:url.href});
+ if (offer) await trackExtensionEvent(token, {
+   event: 'checkout_started_from_extension', moment: offer.moment, lang: offer.lang, ref: key,
+ }).catch(() => {});
  return {opened:true};
 }
 
@@ -487,6 +490,8 @@ async function updateValueOffer(msg, sender) {
     }
     if (event === 'value_offer_shown' && !state.shown) {
       await chrome.storage.local.set({ [key]: { ...state, shown: true } });
+    } else if (event === 'value_offer_visible' && state.shown && !state.visible) {
+      await chrome.storage.local.set({ [key]: { ...state, visible: true } });
     } else if (event === 'value_offer_dismissed' && state.shown) {
       await chrome.storage.local.set({ [key]: { ...state, dismissals: dismissals + 1, dismissed: true } });
     } else if (event !== 'value_offer_clicked' || !state.shown) {

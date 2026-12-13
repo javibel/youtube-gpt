@@ -3,6 +3,41 @@
 const extensionValueOffer = (() => {
   const attempted = new WeakSet();
 
+  function observeVisibility(card, isVisible, update) {
+    if (typeof IntersectionObserver === 'undefined') return;
+    const doc = card.ownerDocument;
+    let above = false, timer;
+    function stop() {
+      clearTimeout(timer);
+      observer.disconnect();
+      doc.removeEventListener('visibilitychange', schedule);
+    }
+    function schedule() {
+      clearTimeout(timer);
+      if (!card.isConnected) return stop();
+      if (!above || doc.hidden || !isVisible()) return;
+      timer = setTimeout(() => {
+        if (!card.isConnected) return stop();
+        if (observer.takeRecords().some(entry => entry.intersectionRatio < 0.5)) {
+          above = false;
+          observer.unobserve(card);
+          observer.observe(card);
+          return;
+        }
+        if (above && !doc.hidden && isVisible()) {
+          stop();
+          void update('value_offer_visible');
+        }
+      }, 1000);
+    }
+    const observer = new IntersectionObserver(entries => {
+      above = entries.at(-1).intersectionRatio >= 0.5;
+      schedule();
+    }, { threshold: 0.5 });
+    doc.addEventListener('visibilitychange', schedule);
+    observer.observe(card);
+  }
+
   function eligible(moment, data) {
     if (moment === 'popup') return !!data?.id && data.isPro === false;
     if (moment === 'seo_card') return data?.mode === 'authenticated' && data.isPro === false && data.score != null;
@@ -90,6 +125,7 @@ const extensionValueOffer = (() => {
     else if (moment === 'daily_ideas' || moment === 'popup') wins.append(card);
     else wins.after(card);
     void update('value_offer_shown');
+    observeVisibility(card, isVisible, update);
 
     return card;
   }
