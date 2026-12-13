@@ -262,5 +262,8 @@
   },
   "planPopup": {
     "message": "Abrir Pro en el popup"
+  },
+  "planBenefits": {
+    "message": "El Coach crea un plan personalizado para tu idea."
   }
 }

@@ -262,5 +262,8 @@
   },
   "planPopup": {
     "message": "Buka Pro di popup"
+  },
+  "planBenefits": {
+    "message": "Dapatkan rencana khusus untuk ide Anda dari Coach."
   }
 }

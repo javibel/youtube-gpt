@@ -262,5 +262,8 @@
   },
   "planPopup": {
     "message": "Ouvrir Pro dans la fenêtre de l’extension"
+  },
+  "planBenefits": {
+    "message": "Le Coach crée un plan personnalisé pour votre idée."
   }
 }

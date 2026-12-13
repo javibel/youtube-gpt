@@ -17,6 +17,7 @@ const db = {
   user: { findUnique: async () => ({referralCode:null,referralRewardedAt:null,emailVerified:null}) },
   dailyIdea: { count: async ({where}) => [...ideas].filter(day => day >= where.date.gte && day < where.date.lt).length },
   extensionVideoQuotaDay: {
+    count: async query => (await db.extensionVideoQuotaDay.findMany(query)).length,
     findMany: async ({where}) => [...days].filter(day => day >= where.day.gte && day < where.day.lt).map(day => ({day})),
     create: async ({data}) => { assert(!days.has(data.day)); days.add(data.day); },
   },
@@ -41,6 +42,13 @@ const run = (day, owner=accountId, basicExpected=false, empty=false) => quota.wi
   assert.equal((await run('2026-12-01T12:00Z')).extensionQuota.remainingDays,5);
   assert.equal((await run('2026-12-01T23:59Z')).extensionQuota.remainingDays,5);
   assert.equal(days.size,1);
+  const counters = load('lib/extension-free-quota.ts', deps, {
+    process: { env }, Date: class extends Date { constructor() { super('2026-12-13T10:00:00Z'); } },
+  });
+  const remaining = await counters.popupQuota(accountId);
+  assert.equal(remaining.videos, 5);
+  assert.equal(remaining.ideas, 6);
+  assert.equal(days.size, 1);
   for (let day=2;day<=6;day++) {
     const when='2026-12-0'+day+'T00:00Z';
     assert.equal((await run(when)).extensionQuota.remainingDays,6-day);

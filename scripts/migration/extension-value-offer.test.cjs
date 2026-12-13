@@ -19,10 +19,11 @@ const week = 7 * 24 * 60 * 60_000;
 const sender = { url: 'https://www.youtube.com/watch?v=abcdefghijk', tab: { id: 1 }, frameId: 0, documentId: 'test_document' };
 const founder = 'Precio Fundador: 4,99€/mes para siempre';
 
-function harness() {
+function harness(options = {}) {
+  const tabs = [], attempts = [], regularPrice = options.regularPrice;
   const store = {}, events = [], messages = [];
   let time = Date.UTC(2026, 11, 11), identity, offerActive = true, worker;
-  const chrome = { runtime: { id: 'a'.repeat(32), getURL: name => 'chrome-extension://' + 'a'.repeat(32) + '/' + name, onMessage: { addListener() {} } }, storage: {
+  const chrome = { tabs: { async create({ url }) { tabs.push(url); } }, runtime: { id: 'a'.repeat(32), getURL: name => 'chrome-extension://' + 'a'.repeat(32) + '/' + name, onMessage: { addListener() {} } }, storage: {
     onChanged: { addListener() {} },
     local: {
       get(keys, cb) {
@@ -38,17 +39,25 @@ function harness() {
       getExtensionIdentity = async () => {
         const user = account();
         if (user) identityReadReceipts.set(user, { token: await getToken(), revision: identityRevision,
-          expiresAt: Infinity, trialEligible: user.trialEligible });
+          expiresAt: Infinity, quota: options.quota, trialEligible: user.trialEligible });
         return user;
       };
       apiFetch = mockApi;
       handleMessage;
     `, {
-      chrome, URL, crypto: { randomUUID }, account: () => identity,
+      chrome, options, URL, crypto: { randomUUID }, account: () => identity,
       Date: class extends Date { static now() { return time; } },
       async mockApi(url, options) {
         if (new URL(url).pathname === '/api/founder-offer') {
-          return { res: { ok: true }, data: { active: offerActive, monthlyLabel: founder, seatsLeft: 19 } };
+          return { res: { ok: true }, data: { active: offerActive, monthlyLabel: founder, regularPrice, seatsLeft: 19 } };
+        }
+        if (new URL(url).pathname === '/api/stripe/checkout') {
+          const body = JSON.parse(options.body);
+          const checkout = require('./checkout-server.test.cjs').harness({ extension: true,
+            state: { body, key: options.headers['Idempotency-Key'] } });
+          const response = await checkout.original;
+          attempts.push(checkout.row());
+          return { res: response, data: await response.json() };
         }
         assert.equal(url, 'https://ytubviral.com/api/track');
         assert.equal(options.headers.Authorization, 'Bearer ' + store.ytv_token);
@@ -59,11 +68,11 @@ function harness() {
   }
   restart();
   return {
-    events, messages, restart, store,
+    events, messages, restart, store, tabs, attempts,
     move: ms => { time += ms; },
     inactive: () => { offerActive = false; },
     signIn(id, isPro = false, trialEligible = true) {
-      identity = id ? { id, isPro, trialEligible } : null;
+      identity = id ? { id, email: "own@example.invalid", isPro, trialEligible } : null;
       store.ytv_user = identity;
       store.ytv_token = id ? (id === 'first' ? 'a' : 'b').repeat(64) : null;
     },
@@ -74,8 +83,8 @@ function harness() {
   };
 }
 
-function panel(fixture, locale = 'es', catalogName = locale) {
-  const doc = { createElement: tag => new Element(tag) };
+function panel(fixture, locale = 'es', catalogName = locale, globals = {}) {
+  const doc = { addEventListener() {}, removeEventListener() {}, createElement: tag => new Element(tag) };
   class Element {
     children = [];
     listeners = {};
@@ -97,12 +106,16 @@ function panel(fixture, locale = 'es', catalogName = locale) {
     extensionLocale.activate(selection);
     extensionValueOffer;
   `, {
-    URL, chrome: { i18n: { getUILanguage: () => 'en' } },
+    ...globals, URL, chrome: { i18n: { getUILanguage: () => 'en' } },
     selection: { locale, messages: Object.fromEntries(Object.entries(catalog(catalogName)).map(([key, value]) => [key, value.message])) },
   });
   const root = doc.createElement('root'), wins = doc.createElement('div');
   root.append(wins);
   return {
+    plan: open => {
+      content.planAction(wins, 'Audio', 'Mic test', locale, () => true, fixture.send, open);
+      return wins.children;
+    },
     show: (seo = result, visible = () => true, element = wins, context = moment) => content.mount(element, seo, locale, visible, fixture.send, context),
     get card() { return root.children.find(child => child.tag === 'section') ?? wins.children[0]; },
   };
@@ -289,4 +302,115 @@ test('the batch view attaches only to a visible thumbnail from the current reque
   assert.equal(calls[0][2], 'de');
   assert.equal(calls[0][3](), true);
   assert.equal(calls[0][5], 'video_batch');
+});
+
+const popupId = 'a'.repeat(32);
+const popupSender = { id: popupId, url: 'chrome-extension://' + popupId + '/popup.html', documentId: 'popup_test' };
+const asPopup = h => ({ send: msg => h.send(msg, popupSender) });
+const free = { id: 'own', isPro: false };
+
+test('only identified Free can open popup repeatedly with real counters and without spending the weekly slot', async () => {
+  const h = harness({ quota: { ideas: 0, videos: 11 } });
+  const show = user => panel(asPopup(h)).show(user, undefined, undefined, 'popup');
+  h.signIn('own', true);
+  assert.equal(await show(free), undefined);
+  h.signIn('own');
+  assert.equal(await show({ isPro: false }), undefined);
+  for (let i = 0; i < 2; i++) {
+    const card = await show(free);
+    assert(card.children.some(n => n.textContent?.includes('Ideas 0 · Métricas 11')));
+    assert.equal(card.children.find(n => n.tag === 'a').textContent, 'Probar Pro');
+  }
+  assert(await panel(h).show());
+});
+
+test('each direct click traverses the authenticated route into checkout_attempts and records the original locale', async () => {
+  for (const [context, data] of [['seo_card', result], ['daily_ideas', daily], ['video_batch', batch], ['popup', free]]) {
+    const h = harness();
+    h.signIn('own');
+    const card = await panel(context === 'popup' ? asPopup(h) : h, 'de').show(data, undefined, undefined, context);
+    await flush();
+    assert(card.children.some(n => n.textContent?.includes(catalog('de').proRenew.message)));
+    await card.children.find(n => n.tag === 'a').listeners.click({ preventDefault() {} });
+    assert.equal(h.attempts[0]?.campaign, 'value_moment');
+    assert.equal(h.attempts[0].moment, context);
+    assert.equal(h.attempts[0].plan, 'monthly');
+    assert.equal(new URL(h.tabs[0]).origin, 'https://checkout.stripe.com');
+    assert.equal(h.events.at(-1).event, 'checkout_started_from_extension');
+    assert.equal(h.events.at(-1).moment, context);
+    assert.equal(h.events.at(-1).lang, 'de');
+  }
+});
+
+test('expired identity or a mismatched receipt falls back to attributed pricing', async () => {
+  for (const logout of [true, false]) {
+    const h = harness();
+    h.signIn('first');
+    const card = await panel(h).show();
+    await flush();
+    if (logout) h.signIn(null);
+    const link = card.children.find(n => n.tag === 'a');
+    await link.listeners.click({ preventDefault() {} });
+    assert.deepEqual(h.tabs, [link.href]);
+    assert(!h.events.some(e => e.event === 'checkout_started_from_extension'));
+  }
+});
+
+test('Coach gets an editable draft only for Pro, Free sees a labeled example and respects prior claims', async () => {
+  const h = harness();
+  let draft;
+  const plan = async () => {
+    const [button, preview] = panel(h).plan(value => { draft = value; });
+    await button.listeners.click();
+    return preview;
+  };
+  h.signIn('own', true);
+  await plan();
+  assert.match(draft, /título, gancho, estructura y miniatura.*\nAudio\nMic test/);
+  h.signIn('own');
+  draft = null;
+  const first = await plan();
+  assert.match(first.textContent, /^Ejemplo/);
+  assert.equal(first.children[0].tag, 'section');
+  const next = await plan();
+  assert.equal(next.children[0].textContent, 'Abrir Pro en el popup');
+  assert.equal(draft, null);
+});
+
+test('visibility requires a continuous second at 50 percent and fires once', async () => {
+  const h = harness();
+  h.signIn('own');
+  let notify, tick, stopped = false;
+  await panel(h, 'es', 'es', {
+    IntersectionObserver: class {
+      constructor(fn, opts) { notify = ratio => fn([{ intersectionRatio: ratio }]); assert.equal(opts.threshold, 0.5); }
+      observe() {} disconnect() { stopped = true; } takeRecords() { return []; }
+    },
+    setTimeout(fn, ms) { assert.equal(ms, 1000); tick = fn; }, clearTimeout() { tick = null; },
+  }).show();
+  notify(0.5);
+  assert(tick);
+  notify(0.49);
+  assert.equal(tick, null);
+  await flush();
+  assert.deepEqual(h.events.map(e => e.event), ['value_offer_shown']);
+  notify(0.5);
+  tick();
+  await flush();
+  assert(stopped);
+  assert.deepEqual(h.events.map(e => e.event), ['value_offer_shown', 'value_offer_visible']);
+});
+
+test('inactive Founder uses standard server price without trial for a returning customer', async () => {
+  const h = harness({ regularPrice: '9,99€' });
+  h.signIn('own', false, false);
+  h.inactive();
+  const card = await panel(h).show();
+  const copy = card.children.map(n => n.textContent).join(' ');
+  assert.match(copy, /9,99€\/mes/);
+  assert.doesNotMatch(copy, /Fundador|gratis/);
+  assert.match(copy, /Renovación mensual automática/);
+  await flush();
+  await card.children.find(n => n.tag === 'a').listeners.click({ preventDefault() {} });
+  assert.equal(h.attempts[0].moment, 'seo_card');
 });

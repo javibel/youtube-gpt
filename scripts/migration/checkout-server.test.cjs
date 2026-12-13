@@ -21,9 +21,11 @@ function harness(options={}){
  const founder = options.founder ? founderStripeFixture(options.founder) : null;
  if (founder) Object.assign(stripe, founder.stripe);
  const deps={'node:crypto':require('node:crypto'),'@/lib/prisma':{prisma:db},'@/lib/stripe':{stripe},'@/lib/pricing':load('lib/pricing.ts')};
- const helper=load('lib/checkout-session.ts',deps,globals),route=load('app/api/stripe/checkout/route.ts',{'@/auth':{auth:()=>step('auth',()=>state.owner?{user:state.owner}:null)},'next/server':{NextResponse:Response},'node:crypto':require('node:crypto'),'@/lib/checkout-session':helper,'@/lib/pricing':deps['@/lib/pricing']},globals);
+ const helper=load('lib/checkout-session.ts',deps,globals),route=load('app/api/stripe/checkout/route.ts',{'@/lib/extension-video-batch-native-authorization': {
+    authorizeExtensionBatch: async () => state.owner, extensionCheckoutOwner: owner => ({ userId: owner.id, email: owner.email }), checkExtensionBatch() {},
+  },'@/auth':{auth:()=>step('auth',()=>state.owner?{user:state.owner}:null)},'next/server':{NextResponse:Response},'node:crypto':require('node:crypto'),'@/lib/checkout-session':helper,'@/lib/pricing':deps['@/lib/pricing']},globals);
  if(options.preAborted)controller.abort();
- const original=route.POST({signal:controller.signal,headers:{has:()=>false,get:k=>k==='Idempotency-Key'?state.key:state.country},json:()=>step('body',()=>state.body)});running.push(original);
+ const original=route.POST({signal:controller.signal,headers:{has:k=>options.extension && k==='authorization',get:k=>k==='Idempotency-Key'?state.key:state.country},json:()=>step('body',()=>state.body)});running.push(original);
  return{state,calls,queries,timers,controller,original,founder,row:()=>row,
   advance(ms=55000,fire=true){now+=ms;if(fire)for(const[id,t]of [...timers])if(t.at<=now){timers.delete(id);t.fn();}},
   async reach(name){for(let i=0;i<100&&!entered[name];i++)await flush();assert(entered[name],'Missing '+name);},

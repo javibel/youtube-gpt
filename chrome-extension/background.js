@@ -188,7 +188,13 @@ let identityRevision = 0;
 const identityReadReceipts = new WeakMap();
 function retireExtensionIdentity() { identityReadOriginal?.retire(); channelStatsOriginal?.retire(); seoLiveOriginal?.retire(); dailyIdeasOriginal?.retire(); bestTimeOriginal?.retire(); bestTimeUseOriginal?.retire(); abCreateOriginal?.retire(); competitorOriginal?.retire(); keywordsOriginal?.retire(); generationOriginal?.retire(); coachOriginal?.retire(); coachConversation=null; }
 async function getExtensionIdentity(popupQuota = false) {
-  if (identityReadOriginal) return identityReadOriginal.wait;
+  if (identityReadOriginal) {
+    if (!popupQuota) return identityReadOriginal.wait;
+    // A concurrent dashboard read may have omitted the opt-in counters.
+    const shared = await identityReadOriginal.wait;
+    if (!shared || shared.isPro || identityReadReceipts.get(shared)?.quota !== undefined) return shared;
+    if (identityReadOriginal) return identityReadOriginal.wait;
+  }
   if (passwordLoginOriginal || tokenMutationOriginal) throw Error('No se pudo confirmar la cuenta.');
   const original = { revision: identityRevision, retire: null, wait: null, http: null };
   identityReadOriginal = original;

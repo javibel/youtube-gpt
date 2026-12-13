@@ -70,7 +70,8 @@ const extensionValueOffer = (() => {
     const title = doc.createElement('strong');
     title.textContent = text('valueOfferTitle', 'Go further with Pro');
     const description = doc.createElement('p');
-    description.textContent = moment === 'popup' ? text('popupBenefits', 'Unlock Coach video plans, daily ideas and advanced metrics without Free day limits.')
+    description.textContent = result.planPreview ? text('planBenefits', 'Get a custom plan for your idea with Coach.')
+      : moment === 'popup' ? text('popupBenefits', 'Unlock Coach video plans, daily ideas and advanced metrics without Free day limits.')
       : moment === 'video_batch' ? text('valueOfferBatch', 'Compare views per hour and engagement with fresh metrics beyond the Free day limit.')
       : moment === 'daily_ideas' ? text('valueOfferIdeas', 'Get new ideas for your channel even after you use all your Free days.')
       : text('valueOfferSeo', 'Explore advanced video metrics without the Free day limit and get in-depth channel analysis.');
@@ -84,8 +85,8 @@ const extensionValueOffer = (() => {
     const price = prices?.active === true && prices.monthlyLabel || prices?.regularPrice;
     let busy = false;
     link.addEventListener('click', async event => {
-      if (!price || !event) return void update('value_offer_clicked');
-      event.preventDefault();
+      if (!price) return void update('value_offer_clicked');
+      event?.preventDefault();
       if (busy) return;
       busy = true;
       void update('value_offer_clicked');
@@ -141,7 +142,7 @@ const extensionValueOffer = (() => {
       if (!visible() || button.disabled) return;
       button.disabled = true;
       const user = await send({ type: 'GET_USER' }).catch(() => null);
-      if (!visible() || !item.isConnected) return;
+      if (!visible() || !item.isConnected) { button.disabled = false; return; }
       if (!user?.id) { button.disabled = false; return; }
       if (user.isPro) {
         button.disabled = false;
@@ -150,7 +151,7 @@ const extensionValueOffer = (() => {
         return;
       }
       preview.textContent = extensionLocale.text('planExample', 'Example · Title “Better sound at home” · Hook “Hear the difference?” · Outline: compare, adjust the mic, replay. Thumbnail: two waveforms.');
-      const card = await mount(preview, { batchState: 'available', channelConnected: true, ideas: [title] },
+      const card = await mount(preview, { batchState: 'available', channelConnected: true, ideas: [title], planPreview: true },
         lang, visible, send, 'daily_ideas');
       if (card || !visible() || !item.isConnected) return;
       const popup = doc.createElement('button');

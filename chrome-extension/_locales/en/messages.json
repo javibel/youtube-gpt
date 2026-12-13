@@ -262,5 +262,8 @@
   },
   "planPopup": {
     "message": "Open Pro in the extension popup"
+  },
+  "planBenefits": {
+    "message": "Get a custom plan for your idea with Coach."
   }
 }

@@ -74,9 +74,13 @@ test('the tracking route writes install, upgrade, invite and valid authenticated
   assert.deepEqual(events.slice(2).map(event => event.id), stages.map(stage => `funnel:${stage}:owner:${ref}`));
   await post({ path: '/pricing', funnel: { source: 'extension', campaign: 'value_moment' } });
   assert.equal(pages.get(undefined).funnelContext.campaign, 'value_moment');
-  for (const moment of ['seo_card', 'video_batch', 'daily_ideas']) {
+  for (const moment of ['seo_card', 'video_batch', 'daily_ideas', 'popup']) {
     await post({ ...offer, moment, ref: randomUUID() }, true);
     assert.equal(events.at(-1).action, 'funnel:value_offer_shown:extension:' + moment + ':hi');
+    for (const event of ['value_offer_visible', 'checkout_started_from_extension']) {
+      await post({ ...offer, event, moment, ref: randomUUID() }, true);
+      assert.equal(events.at(-1).action, 'funnel:' + event + ':extension:' + moment + ':hi');
+    }
     pages.delete(undefined); // Each ordinary page view gets a new database ID.
     await post({ path: '/pricing', funnel: { source: 'extension', campaign: 'value_moment', feature: moment } });
     assert.equal(pages.get(undefined).funnelContext.moment, moment);

@@ -296,7 +296,8 @@ loginForm.addEventListener('submit', async e => {
     inpPass.value = '';
     inpTotp.value = '';
     if (user.lang && user.lang !== uiLanguage) await refreshLanguage();
-    showUserView(user);
+    const confirmed = user.id ? user : await sendMsg({ type: 'GET_USER' }).catch(() => null);
+    showUserView(confirmed || user);
   } catch (err) {
     showError(loginErrorMessage(err.message));
   } finally {

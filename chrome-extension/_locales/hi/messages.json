@@ -262,5 +262,8 @@
   },
   "planPopup": {
     "message": "पॉपअप में Pro खोलें"
+  },
+  "planBenefits": {
+    "message": "Coach से अपने आइडिया के लिए खास प्लान पाएँ।"
   }
 }
