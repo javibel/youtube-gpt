@@ -15,6 +15,7 @@ function worker(o={}){
 function view(o={}){
  const messages=[],gates=[],listeners={},observers=[],timers=new Map();let elapsed=0,offset=0,serial=0,coherent=true;
  const ctx=vm.createContext({crypto,Date:new Proxy(Date,{get(t,k,r){return k==='now'?()=>Date.now()+offset:Reflect.get(t,k,r);}}),performance:{now:()=>elapsed},location:{href:'https://studio.youtube.com/video/abcdefghijk/edit'},chrome:{storage:{onChanged:{addListener:f=>listeners.token=f}}},document:{body:node(),addEventListener:(n,f)=>listeners[n]=f},MutationObserver:class{constructor(f){this.f=f;observers.push(this);}observe(){}disconnect(){this.disconnected=true;}},setTimeout(f,ms){const n=++serial;timers.set(n,{f,at:elapsed+ms});return n;},clearTimeout:n=>timers.delete(n),sendMsg:msg=>{messages.push(msg);if(o.send)return o.send(msg);const g=deferred();gates.push(g);return g.promise;},t:(es,en)=>es,renderLoading:x=>'Loading:'+x,renderError:x=>'Error:'+x});
+ vm.runInContext(content.slice(content.indexOf('function webHref('), content.indexOf('async function initLang(')), ctx);
  vm.runInContext(content.slice(content.indexOf('function renderAbTestOutcome('),content.indexOf('// No isPro parameter')),ctx);
  return{ctx,messages,gates,listeners,observers,timers,check:()=>coherent,change(){coherent=false;},tick(ms=60000){elapsed+=ms;offset+=ms;for(const[n,t]of [...timers])if(t.at<=elapsed){timers.delete(n);t.f();}}};
 }

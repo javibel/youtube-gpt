@@ -44,6 +44,7 @@ function fixture({mode='provider',parent=false,sourceOverrides={},siteKey,widget
   vm.runInNewContext(ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020,jsx:ts.JsxEmit.ReactJSX,esModuleInterop:true}}).outputText,{module:entry,exports:entry.exports,require:id=>{
    if(id==='react')return hooks;if(id==='react/jsx-runtime')return{jsx:(type,props,key)=>({type,props,key}),jsxs:(type,props,key)=>({type,props,key}),Fragment:'fragment'};
    if(id==='next-auth/react'){const sdk=load('sdk');if(mode!=='provider')return{...sdk,useSession:()=>state.sessionValue};return sdk;}
+   if(id==='./language' && name==='lib/tool-routes.ts')return load('lib/language.ts');
    if(id==='./lib/client.js')return load('sdk-client');
    if(id==='@auth/core/errors')return load('auth-errors');
    if(id==='next/navigation')return{useRouter:()=>({push:value=>navigation.push('soft:'+value)}),usePathname:()=>globals.window.location.pathname,useSearchParams:()=>({get:k=>state.query[k]??null,toString:()=>new URLSearchParams(state.query).toString()})};
