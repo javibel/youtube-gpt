@@ -1,5 +1,6 @@
 'use client';
 
+import ToolNextStep from '@/components/ToolNextStep';
 import { useState, useMemo } from 'react';
 import { toolText, type ToolMessage } from '@/lib/i18n/tools';
 import { useLocale } from '@/components/LangProvider';
@@ -8,6 +9,16 @@ import ExitIntentPopup from '@/components/ExitIntentPopup';
 import FreeToolsCrossLinks from '@/components/FreeToolsCrossLinks';
 
 type Lang = 'es' | 'en';
+
+const pointImpact = {
+  es: 'Con las mismas impresiones, un punto porcentual más de CTR equivaldría a unos {n} clics adicionales.',
+  en: 'At the same impression count, one more percentage point of CTR would mean about {n} extra clicks.',
+  pt: 'Com as mesmas impressões, um ponto percentual a mais de CTR equivaleria a cerca de {n} cliques extras.',
+  hi: 'इतने ही इंप्रेशन पर CTR एक प्रतिशत अंक बढ़ने से लगभग {n} अतिरिक्त क्लिक मिलेंगे।',
+  id: 'Dengan jumlah tayangan yang sama, kenaikan CTR satu poin persentase berarti sekitar {n} klik tambahan.',
+  fr: 'À impressions égales, un point de CTR en plus représenterait environ {n} clics supplémentaires.',
+  de: 'Bei gleicher Anzahl an Impressionen entspräche ein Prozentpunkt mehr CTR etwa {n} zusätzlichen Klicks.',
+};
 
 interface Tier {
   max: number;
@@ -175,6 +186,12 @@ export default function CtrCalculatorClient({ embedded = false }: { embedded?: b
 
             {/* CTA */}
 
+            {embedded && result.extraPerPoint > 0 && (
+              <p className="mb-3 text-sm">
+                {(pointImpact[locale] ?? pointImpact.en).replace('{n}', result.extraPerPoint.toLocaleString(locale))}
+              </p>
+            )}
+            {embedded && <ToolNextStep lang={locale} slug="ctr-calculator" low={result.tier.label === 'low'} />}
             {!embedded && <div className="mb-12 p-8 rounded-xl text-center" style={{ background: 'linear-gradient(135deg, rgba(232,77,91,0.06), rgba(0,229,255,0.04))', border: '1px solid rgba(232,77,91,0.2)' }}>
               <p className="font-display font-bold text-white text-xl mb-2">
                 {t('Sube tu CTR con A/B testing real', 'Raise your CTR with real A/B testing')}

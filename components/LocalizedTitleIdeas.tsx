@@ -1,3 +1,4 @@
+import ToolNextStep from '@/components/ToolNextStep';
 import { NICHES, getNiche } from '@/lib/niches-data';
 import type { Lang } from '@/lib/language';
 import { toolText } from '@/lib/i18n/tools';
@@ -22,6 +23,7 @@ export default function LocalizedTitleIdeas({ lang, choice }: { lang: Lang; choi
         <ul className="list-disc space-y-2 pl-5 text-sm" style={{ color: 'var(--yv-text-2)' }}>
           {titleIdeas(lang, active).map(title => <li key={title}>{title}</li>)}
         </ul>
+        <ToolNextStep lang={lang} slug="youtube-title-ideas" />
       </div>}
     </section>
   );

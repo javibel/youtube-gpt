@@ -1,5 +1,6 @@
 'use client';
 
+import ToolNextStep from '@/components/ToolNextStep';
 import { useState, useMemo } from 'react';
 import { toolCheckLabel } from '@/lib/i18n/tools/check-labels';
 import { toolText } from '@/lib/i18n/tools';
@@ -145,6 +146,8 @@ export default function TitleAnalyzerClient({ embedded = false }: { embedded?: b
                 </div>
               </div>
             </div>
+
+            {embedded && <div className="mb-6"><ToolNextStep lang={locale} slug="title-analyzer" /></div>}
 
             {/* Checks */}
             <div className="space-y-2 mb-10">

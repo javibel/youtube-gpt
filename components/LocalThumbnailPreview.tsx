@@ -1,5 +1,6 @@
 'use client';
 
+import ToolNextStep from '@/components/ToolNextStep';
 import { useEffect, useState } from 'react';
 import { toolText } from '@/lib/i18n/tools';
 import type { Lang } from '@/lib/language';
@@ -36,6 +37,7 @@ export default function LocalThumbnailPreview({ lang }: { lang: Lang }) {
         </div>
         <img src={url} alt={file?.name ?? ''} width={480} height={270}
           className={`aspect-video rounded-lg object-cover ${compact ? 'w-40' : 'w-full max-w-[30rem]'}`} />
+        <ToolNextStep lang={lang} slug="thumbnail-preview" />
       </>}
     </div>
   );

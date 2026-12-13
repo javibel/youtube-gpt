@@ -1,5 +1,6 @@
 'use client';
 
+import ToolNextStep from '@/components/ToolNextStep';
 import { useState, useEffect, useCallback } from 'react';
 import { useSession } from 'next-auth/react';
 import DashboardShell from '@/components/DashboardShell';
@@ -231,6 +232,7 @@ export function PublicTrends({ locale, embedded = false }: { locale: Locale; emb
           </div>
         )}
 
+        {embedded && !loading && !loadError && items.length > 0 && <ToolNextStep lang={locale} slug="trends" />}
         {!embedded && <>
         <div className="yv-glass yv-glass--brand mt-10 p-8 text-center">
           <p className="font-mono-jb text-[12px] tracking-[0.3em] uppercase mb-3" style={{ color: 'var(--yv-brand-lift)' }}>

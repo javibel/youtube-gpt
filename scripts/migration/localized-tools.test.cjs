@@ -31,7 +31,9 @@ const applyHeaders = { 'accept-language': 'id', cookie: 'ytubviral_lang=fr', 'us
 const none = () => null;
 const cache = new Map();
 let headers;
+let inputs = [];
 const mocks = {
+
   'next-auth': () => ({ auth: handler => handler }),
   'next-auth/react': { useSession: () => ({ status: 'unauthenticated' }) },
   'next/headers': { headers: async () => headers, cookies: async () => ({ get: () => undefined }) },
@@ -57,7 +59,9 @@ function load(relative) {
     fileName: filename,
     compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS, esModuleInterop: true, target: ts.ScriptTarget.ES2022 },
   });
-  const localRequire = id => Object.hasOwn(mocks, id) ? mocks[id]
+  const localRequire = id => id === 'react' && /(?:TitleAnalyzerClient|CtrCalculatorClient|LocalThumbnailPreview)\.tsx$/.test(filename)
+    ? { ...React, useState: initial => React.useState(inputs.length ? inputs.shift() : initial) }
+    : Object.hasOwn(mocks, id) ? mocks[id]
     : id.startsWith('@/') ? load(id.slice(2))
     : id.startsWith('.') ? load(resolve(dirname(filename), id))
     : require(id);
@@ -195,3 +199,25 @@ test('unsupported locales and tools are rejected and account routes retain their
   }
   assert.equal(request('/en/blog/some-article').headers.get('x-middleware-request-x-ytv-render-language'), 'fr');
 });
+
+for (const [tool, values, result] of [
+  ['title-analyzer', ['Cómo preparar un buen café en casa'], '/100'],
+  ['ctr-calculator', ['1000', '10'], '1.00%'],
+  ['thumbnail-preview', [null, 'blob:local-preview', true], 'blob:local-preview'],
+]) {
+  test(tool + ' shows contextual signup only after the embedded result, before FAQ', async () => {
+    const page = await route.default({ params: { lang: 'es', tool }, searchParams: {} });
+    const marker = `data-tool-result="${tool}"`;
+    assert(!render(page, 'es').includes(marker));
+    inputs = [...values];
+    const html = render(page, 'es');
+    const start = html.indexOf(marker);
+    assert(html.includes(result) && html.indexOf(result) < start && start < html.indexOf('id="tool-faq"'));
+    const block = html.slice(start, html.indexOf('</aside>', start));
+    assert(block.includes('href="/signup?lang=es'));
+    if (tool === 'ctr-calculator') {
+      assert(block.includes('/es/title-analyzer') && block.includes('/es/thumbnail-preview'));
+    }
+    if (tool === 'thumbnail-preview') assert(block.includes('chromewebstore.google.com'));
+  });
+}

@@ -1,5 +1,6 @@
 'use client';
 
+import ToolNextStep from '@/components/ToolNextStep';
 import { useState, useEffect } from 'react';
 import { useSession } from 'next-auth/react';
 import { toolCheckLabel } from '@/lib/i18n/tools/check-labels';
@@ -346,6 +347,7 @@ function SeoScoreContent({ embedded = false }: { embedded?: boolean }) {
         </div>
       )}
 
+      {embedded && !isAuthed && urlResult && <ToolNextStep lang={locale} slug="seo-score" />}
       {!embedded && !isAuthed && urlResult && (
         <div className="yv-glass yv-glass--brand mt-10 p-8 text-center">
           <p className="font-mono-jb text-[13px] tracking-[0.3em] uppercase mb-3" style={{ color: 'var(--yv-brand-lift)' }}>

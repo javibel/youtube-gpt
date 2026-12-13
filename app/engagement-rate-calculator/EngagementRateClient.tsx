@@ -1,5 +1,6 @@
 'use client';
 
+import ToolNextStep from '@/components/ToolNextStep';
 import { useState, useMemo } from 'react';
 import { toolText, type ToolMessage } from '@/lib/i18n/tools';
 import { useLocale } from '@/components/LangProvider';
@@ -158,6 +159,7 @@ export default function EngagementRateClient({ embedded = false }: { embedded?: 
               </p>
             </div>}
 
+            {embedded && <ToolNextStep lang={locale} slug="engagement-rate-calculator" />}
             {!embedded && <div className="mb-12 p-8 rounded-xl text-center" style={{ background: 'linear-gradient(135deg, rgba(232,77,91,0.06), rgba(0,229,255,0.04))', border: '1px solid rgba(232,77,91,0.2)' }}>
               <p className="font-display font-bold text-white text-xl mb-2">
                 {t('Analiza el engagement de todo tu canal', 'Analyze engagement across your whole channel')}

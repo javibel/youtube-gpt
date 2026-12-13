@@ -1,3 +1,4 @@
+import ToolNextStep from '@/components/ToolNextStep';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { isLang } from '@/lib/language';
@@ -52,6 +53,9 @@ export default async function ToolPage({ params, searchParams }: Props) {
       {tool === 'title-analyzer' && <TitleAnalyzerClient embedded />}
       {tool === 'trends' && <PublicTrends locale={lang} embedded />}
       {tool === 'embed' && <LocalizedEmbedSnippet lang={lang} label={toolCopy(lang, 'seo-score').title} />}
+      {(tool === 'embed' || tool === 'best-time' || tool === 'generate') && (
+        <ToolNextStep lang={lang} slug={tool} />
+      )}
       {tool === 'thumbnail-preview' && <LocalThumbnailPreview lang={lang} />}
       {(tool === 'best-time' || tool === 'thumbnail-preview' || tool === 'generate') && (
         <a className="yv-chip inline-flex px-4 py-2 text-sm" href={'/' + tool + '?lang=' + lang}>
