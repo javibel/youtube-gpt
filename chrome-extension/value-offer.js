@@ -94,5 +94,37 @@ const extensionValueOffer = (() => {
     return card;
   }
 
-  return Object.freeze({ mount });
+  function planAction(item, title, detail, lang, visible, send, openCoach) {
+    const doc = item.ownerDocument;
+    const button = doc.createElement('button'), preview = doc.createElement('div');
+    button.type = 'button';
+    button.className = 'ytv-btn ytv-btn-dark ytv-btn-sm';
+    button.textContent = extensionLocale.text('planAction', 'Turn into a video plan');
+    item.append(button, preview);
+    button.addEventListener('click', async () => {
+      if (!visible() || button.disabled) return;
+      button.disabled = true;
+      const user = await send({ type: 'GET_USER' }).catch(() => null);
+      if (!visible() || !item.isConnected) return;
+      if (!user?.id) { button.disabled = false; return; }
+      if (user.isPro) {
+        button.disabled = false;
+        const prompt = extensionLocale.text('planPrompt', 'Create a video plan with a title, hook, outline and thumbnail for this idea.');
+        openCoach([prompt, title, detail].join('\n').slice(0, 2000));
+        return;
+      }
+      preview.textContent = extensionLocale.text('planExample', 'Example · Title “Better sound at home” · Hook “Hear the difference?” · Outline: compare, adjust the mic, replay. Thumbnail: two waveforms.');
+      const card = await mount(preview, { batchState: 'available', channelConnected: true, ideas: [title] },
+        lang, visible, send, 'daily_ideas');
+      if (card || !visible() || !item.isConnected) return;
+      const popup = doc.createElement('button');
+      popup.type = 'button';
+      popup.className = button.className;
+      popup.textContent = extensionLocale.text('planPopup', 'Open Pro in the extension popup');
+      popup.addEventListener('click', () => void send({ type: 'OPEN_POPUP_PRO' }).catch(() => {}));
+      preview.append(popup);
+    });
+  }
+
+  return Object.freeze({ mount, planAction });
 })();

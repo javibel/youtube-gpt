@@ -250,5 +250,17 @@
   },
   "proStart": {
     "message": "Pro testen"
+  },
+  "planAction": {
+    "message": "In Videoplan umwandeln"
+  },
+  "planPrompt": {
+    "message": "Erstelle auf Deutsch einen Videoplan mit Titel, Einstieg, Gliederung und Thumbnail zu dieser Idee."
+  },
+  "planExample": {
+    "message": "Beispiel · Titel „Besserer Ton zu Hause“ · Einstieg „Hörst du den Unterschied?“ · Aufbau · Vergleichen, Mikro einstellen, erneut abspielen. Thumbnail · Zwei Schallwellen."
+  },
+  "planPopup": {
+    "message": "Pro im Popup öffnen"
   }
 }

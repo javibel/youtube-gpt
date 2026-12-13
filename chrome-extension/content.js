@@ -620,6 +620,21 @@ function freezeDailyIdeas(value){if(value&&typeof value==='object'){for(const x 
 function paintDailyIdeasForView(owner,data,html,append=false){const own=data&&dailyIdeasReceipts.get(data);if(!dailyIdeasViewCurrent(data,owner)||typeof html!=='string')return false;const previous=new Set(owner.children);if(append)owner.insertAdjacentHTML('beforeend',html);else owner.innerHTML=html;const added=Array.from(owner.children).filter(n=>!previous.has(n));own.nodes=append?[...own.nodes.filter(n=>owner.contains(n)),...added]:added;own.painted=true;
  if (typeof extensionValueOffer !== 'undefined' && data.ideas?.length) {
    const visible = () => !document.hidden && shellState.open && shellState.tab === own.surface && dailyIdeasViewCurrent(data, owner);
+   owner.querySelectorAll('.ytv-idea-item, .ytv-cs-idea-item').forEach((item, index) => {
+     const idea = data.ideas[index];
+     if (!idea) return;
+     extensionValueOffer.planAction(item, t(idea.title_es, idea.title_en), t(idea.idea_es, idea.idea_en),
+       uiLanguage, visible, sendMsg, prompt => {
+         setShellTab('coach');
+         const input = shellEls()?.pane('coach')?.querySelector('#ytv-coach-text');
+         if (input && !input.disabled) {
+           input.value = prompt;
+           input.focus();
+         }
+       });
+   });
+   // In the full ideas view reserve the shared impression for the requested example.
+   if (own.surface === 'ideas') return true;
    void extensionValueOffer.mount(owner, data, uiLanguage, visible, sendMsg, 'daily_ideas')
      .then(card => { if (card) own.offer = card; });
  }

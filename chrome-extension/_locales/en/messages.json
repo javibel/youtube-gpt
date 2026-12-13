@@ -250,5 +250,17 @@
   },
   "proStart": {
     "message": "Try Pro"
+  },
+  "planAction": {
+    "message": "Turn into a video plan"
+  },
+  "planPrompt": {
+    "message": "Create a video plan in English with a title, hook, outline and thumbnail for this idea."
+  },
+  "planExample": {
+    "message": "Example · Title “Better sound at home” · Hook “Hear the difference?” · Outline · Compare, adjust the mic, replay. Thumbnail · Two waveforms."
+  },
+  "planPopup": {
+    "message": "Open Pro in the extension popup"
   }
 }

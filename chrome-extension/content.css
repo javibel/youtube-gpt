@@ -1933,3 +1933,6 @@
 /* Keep quota details and invitations visible without a second purchase button. */
 :has(> .ytv-value-offer) > [data-extension-quota] > button,
 :has(> .ytv-value-offer) > [data-extension-quota] > p:nth-of-type(2):has(+ button) { display: none !important; }
+
+.ytv-cs-idea-item { flex-wrap: wrap; }
+.ytv-cs-idea-item > div, .ytv-idea-item > div { flex-basis: 100%; white-space: normal; }

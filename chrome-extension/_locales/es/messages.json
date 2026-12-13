@@ -250,5 +250,17 @@
   },
   "proStart": {
     "message": "Probar Pro"
+  },
+  "planAction": {
+    "message": "Convertir en plan de vídeo"
+  },
+  "planPrompt": {
+    "message": "Crea un plan de vídeo en español con título, gancho, estructura y miniatura para esta idea."
+  },
+  "planExample": {
+    "message": "Ejemplo · Título «Mejor sonido en casa» · Gancho «¿Notas la diferencia?» · Estructura · Compara, ajusta el micro y repite la prueba. Miniatura · Dos ondas de sonido."
+  },
+  "planPopup": {
+    "message": "Abrir Pro en el popup"
   }
 }

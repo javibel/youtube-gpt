@@ -250,5 +250,17 @@
   },
   "proStart": {
     "message": "Testar Pro"
+  },
+  "planAction": {
+    "message": "Transformar em plano de vídeo"
+  },
+  "planPrompt": {
+    "message": "Crie um plano de vídeo em português com título, gancho, estrutura e miniatura para esta ideia."
+  },
+  "planExample": {
+    "message": "Exemplo · Título “Som melhor em casa” · Gancho “Ouviu a diferença?” · Estrutura · Compare, ajuste o microfone e repita. Miniatura · Duas ondas sonoras."
+  },
+  "planPopup": {
+    "message": "Abrir Pro no popup"
   }
 }

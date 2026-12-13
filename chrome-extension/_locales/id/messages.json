@@ -250,5 +250,17 @@
   },
   "proStart": {
     "message": "Coba Pro"
+  },
+  "planAction": {
+    "message": "Jadikan rencana video"
+  },
+  "planPrompt": {
+    "message": "Buat rencana video dalam bahasa Indonesia dengan judul, pembuka, struktur dan thumbnail untuk ide ini."
+  },
+  "planExample": {
+    "message": "Contoh · Judul “Audio lebih jernih di rumah” · Pembuka “Dengar bedanya?” · Struktur · Bandingkan, atur mikrofon, putar ulang. Thumbnail · Dua gelombang suara."
+  },
+  "planPopup": {
+    "message": "Buka Pro di popup"
   }
 }

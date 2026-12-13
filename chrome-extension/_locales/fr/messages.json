@@ -250,5 +250,17 @@
   },
   "proStart": {
     "message": "Essayer Pro"
+  },
+  "planAction": {
+    "message": "Créer un plan vidéo"
+  },
+  "planPrompt": {
+    "message": "Crée un plan vidéo en français avec titre, accroche, structure et miniature pour cette idée."
+  },
+  "planExample": {
+    "message": "Exemple · Titre « Un meilleur son chez soi » · Accroche « Vous entendez la différence ? » · Structure · Comparer, régler le micro et réécouter. Miniature · Deux ondes sonores."
+  },
+  "planPopup": {
+    "message": "Ouvrir Pro dans la fenêtre de l’extension"
   }
 }

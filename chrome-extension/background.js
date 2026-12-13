@@ -433,6 +433,7 @@ async function getFounderOffer(msg, sender) {
   return { active: false };
 }
 
+let popupProUntil = 0;
 const VALUE_OFFER_COOLDOWN = 7 * 24 * 60 * 60_000;
 let valueOfferUpdates = Promise.resolve();
 
@@ -1243,6 +1244,16 @@ chrome.runtime.onInstalled?.addListener(({ reason }) => {
 });
 
 async function handleMessage(msg,sender) {
+  if (msg.type === 'OPEN_POPUP_PRO' && dailyIdeasCaller(sender)?.popup === false) {
+    popupProUntil = Date.now() + 15000;
+    try { await chrome.action.openPopup(); return true; }
+    catch { popupProUntil = 0; return false; }
+  }
+  if (msg.type === 'TAKE_POPUP_PRO' && dailyIdeasCaller(sender)?.popup) {
+    const requested = Date.now() < popupProUntil;
+    popupProUntil = 0;
+    return requested;
+  }
   if (msg.type === 'CLAIM_VALUE_OFFER' || msg.type === 'UPDATE_VALUE_OFFER') return updateValueOffer(msg, sender);
   if (msg.type === 'TRACK_UPGRADE') {
     try {

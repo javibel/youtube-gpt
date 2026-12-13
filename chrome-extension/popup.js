@@ -266,6 +266,7 @@ btnVideoBannerClose.addEventListener('click', async () => {
     if (user) {
       if (user.lang && user.lang !== uiLanguage) await refreshLanguage();
       showUserView(user);
+      if (!userPlan.disabled && await sendMsg({ type: 'TAKE_POPUP_PRO' }).catch(() => false)) userPlan.click();
     } else showLoginView();
   } catch {
     showLoginView();
