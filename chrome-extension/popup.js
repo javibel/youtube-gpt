@@ -212,6 +212,11 @@ async function loadPopupDailyIdeas(){
  }
  if(!n)return data;
  popIdeas.innerHTML='<div class="pop-block-title">💡 '+t(n+' ideas guardadas',n+' stored ideas')+'</div><div class="pop-dim">'+data.date+' UTC · '+t('actualidad sin confirmar','freshness unconfirmed')+'</div><button class="btn btn-outline btn-sm" id="pop-ideas-open">'+t('Verlas en YouTube','Open them on YouTube')+'</button>';own.nodes.push(...popIdeas.children);popIdeas.classList.remove('hidden');
+ if (typeof extensionValueOffer !== 'undefined') {
+   const visible = () => !document.hidden && popupDailyIdeasCurrent(data) && !popIdeas.classList.contains('hidden');
+   void extensionValueOffer.mount(popIdeas, data, uiLanguage, visible, sendMsg, 'daily_ideas')
+     .then(card => { if (card) own.nodes.push(card); });
+ }
  document.getElementById('pop-ideas-open').addEventListener('click',()=>{if(!popupDailyIdeasCurrent(data))return;chrome.tabs.query({active:true,currentWindow:true},tabs=>{if(!popupDailyIdeasCurrent(data))return;const id=tabs?.[0]?.id;if(id!=null)chrome.tabs.sendMessage(id,{type:'YTV_RECHECK_IDEAS'},()=>{void chrome.runtime.lastError;});window.close();});});return data;
  }catch{own.retire();return undefined;}
 }

@@ -16,12 +16,20 @@ import type { Lang } from '@/lib/language';
 
 export const VALUE_OFFER_CAMPAIGN = 'value_moment';
 
+export const VALUE_OFFER_MOMENTS = ['seo_card', 'video_batch', 'daily_ideas'] as const;
+export type ValueOfferMoment = typeof VALUE_OFFER_MOMENTS[number];
+
+export function isValueOfferMoment(value: unknown): value is ValueOfferMoment {
+  return VALUE_OFFER_MOMENTS.some(moment => moment === value);
+}
+
 export function isValueOfferCampaign(source: unknown, campaign: unknown) {
   return source === 'extension' && campaign === VALUE_OFFER_CAMPAIGN;
 }
 
-export function valueOfferPath(page: '/pricing' | '/login', lang: Lang) {
-  const campaign = 'utm_source=extension&utm_campaign=' + VALUE_OFFER_CAMPAIGN + '&lang=' + lang;
+export function valueOfferPath(page: '/pricing' | '/login', lang: Lang, moment?: ValueOfferMoment) {
+  const campaign = 'utm_source=extension&utm_campaign=' + VALUE_OFFER_CAMPAIGN
+    + (isValueOfferMoment(moment) ? '&utm_content=' + moment : '') + '&lang=' + lang;
   return page === '/pricing' ? '/pricing?checkout=monthly&' + campaign + '#pricing-pro' : '/login?' + campaign;
 }
 

@@ -221,6 +221,12 @@
   "valueOfferSeo": {
     "message": "Sieh dir erweiterte Videokennzahlen ohne Begrenzung der Nutzungstage an und analysiere Kanäle im Detail."
   },
+  "valueOfferBatch": {
+    "message": "Vergleiche Aufrufe pro Stunde und Interaktionen mit aktuellen Daten, auch wenn deine Free-Tage aufgebraucht sind."
+  },
+  "valueOfferIdeas": {
+    "message": "Erhalte neue Ideen f?r deinen Kanal, auch wenn deine Free-Tage aufgebraucht sind."
+  },
   "valueOfferCta": {
     "message": "Pro-Tarif ansehen"
   },

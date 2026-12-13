@@ -617,7 +617,14 @@ function retireDailyIdeasDisplay(){dailyIdeasRevision++;for(const own of dailyId
 chrome.storage.onChanged.addListener((changes,area)=>{if(area==='local'&&(Object.hasOwn(changes,'ytv_token')||Object.hasOwn(changes,'ytv_lang')))retireDailyIdeasDisplay();});
 document.addEventListener('yt-navigate-finish',()=>{for(const own of dailyIdeasDisplays.values())if(!own.scope())own.retire();});
 function freezeDailyIdeas(value){if(value&&typeof value==='object'){for(const x of Object.values(value))freezeDailyIdeas(x);Object.freeze(value);}return value;}
-function paintDailyIdeasForView(owner,data,html,append=false){const own=data&&dailyIdeasReceipts.get(data);if(!dailyIdeasViewCurrent(data,owner)||typeof html!=='string')return false;const previous=new Set(owner.children);if(append)owner.insertAdjacentHTML('beforeend',html);else owner.innerHTML=html;const added=Array.from(owner.children).filter(n=>!previous.has(n));own.nodes=append?[...own.nodes.filter(n=>owner.contains(n)),...added]:added;own.painted=true;return true;}
+function paintDailyIdeasForView(owner,data,html,append=false){const own=data&&dailyIdeasReceipts.get(data);if(!dailyIdeasViewCurrent(data,owner)||typeof html!=='string')return false;const previous=new Set(owner.children);if(append)owner.insertAdjacentHTML('beforeend',html);else owner.innerHTML=html;const added=Array.from(owner.children).filter(n=>!previous.has(n));own.nodes=append?[...own.nodes.filter(n=>owner.contains(n)),...added]:added;own.painted=true;
+ if (typeof extensionValueOffer !== 'undefined' && data.ideas?.length) {
+   const visible = () => !document.hidden && shellState.open && shellState.tab === own.surface && dailyIdeasViewCurrent(data, owner);
+   void extensionValueOffer.mount(owner, data, uiLanguage, visible, sendMsg, 'daily_ideas')
+     .then(card => { if (card) own.offer = card; });
+ }
+ return true;
+}
 function requestDailyIdeasForDisplay(owner,surface='ideas',coherent=()=>true){
  if(!owner?.isConnected||!['ideas','channel'].includes(surface))return Promise.reject(Error('daily_ideas_unconfirmed'));
  const previous=dailyIdeasDisplays.get(owner),day=new Date(Date.now()).toISOString().slice(0,10),language=_lang;
@@ -625,7 +632,7 @@ function requestDailyIdeasForDisplay(owner,surface='ideas',coherent=()=>true){
  const own={owner,surface,day,language,viewRef:crypto.randomUUID(),href:location.href,revision:dailyIdeasRevision,startedAt:Date.now(),deadline:performance.now()+30000,expiresAt:Math.min(Date.now()+30000,Date.parse(day+'T00:00:00Z')+86400000),closed:false,retired:false,nodes:[],painted:false};dailyIdeasDisplays.set(owner,own);
  let rejectWait;const stopped=new Promise((_,reject)=>{rejectWait=reject;});void stopped.catch(()=>{});
  own.scope=()=>dailyIdeasDisplays.get(owner)===own&&owner.isConnected&&own.revision===dailyIdeasRevision&&location.href===own.href&&_lang===language&&coherent();
- own.retire=()=>{if(!own.retired){own.retired=true;void sendMsg({type:'DAILY_IDEAS_RETIRE',viewRef:own.viewRef}).catch(()=>{});clearTimeout(own.timer);own.observer?.disconnect();for(const node of own.nodes)node.remove();if(dailyIdeasDisplays.get(owner)===own)dailyIdeasDisplays.delete(owner);rejectWait(Error('daily_ideas_unconfirmed'));}};
+ own.retire=()=>{if(!own.retired){own.retired=true;void sendMsg({type:'DAILY_IDEAS_RETIRE',viewRef:own.viewRef}).catch(()=>{});clearTimeout(own.timer);own.observer?.disconnect();own.offer?.remove();for(const node of own.nodes)node.remove();if(dailyIdeasDisplays.get(owner)===own)dailyIdeasDisplays.delete(owner);rejectWait(Error('daily_ideas_unconfirmed'));}};
  own.check=()=>{if(own.retired||!own.scope()||performance.now()>=own.deadline||Date.now()<own.startedAt||Date.now()>=own.expiresAt||new Date(Date.now()).toISOString().slice(0,10)!==day){own.retire();throw Error('daily_ideas_unconfirmed');}};
  own.timer=setTimeout(own.retire,Math.max(1,Math.min(30000,own.expiresAt-Date.now())));own.observer=new MutationObserver(()=>{if(!own.scope()||own.painted&&own.nodes.some(n=>!owner.contains(n)))own.retire();});own.observer.observe(document.body,{childList:true,subtree:true,attributes:true});
  own.wait=(async()=>{try{own.check();const data=await Promise.race([sendMsg({type:'DAILY_IDEAS',viewRef:own.viewRef,surface,lang:language,day}),stopped]);own.check();if(!data||data.error||data.viewRef!==own.viewRef||!data.readRef||data.surface!==surface||data.language!==language||data.requestedDate!==day||!Number.isSafeInteger(data.expiresAt)||data.expiresAt<=Date.now()||data.expiresAt>own.startedAt+30000)throw Error(data?.error==='not_logged_in'?'not_logged_in':'daily_ideas_unconfirmed');own.expiresAt=Math.min(own.expiresAt,data.expiresAt);const result=freezeDailyIdeas(data);own.check();const ack=await Promise.race([sendMsg({type:'DAILY_IDEAS_ACK',readRef:data.readRef,viewRef:own.viewRef,surface}),stopped]);own.check();if(!ack||ack.closed!==true||ack.readRef!==data.readRef||ack.viewRef!==own.viewRef||ack.surface!==surface)throw Error('daily_ideas_unconfirmed');own.closed=true;dailyIdeasReceipts.set(result,own);clearTimeout(own.timer);own.timer=setTimeout(own.retire,Math.max(1,Math.min(own.deadline-performance.now(),own.expiresAt-Date.now())));return result;}catch(e){own.retire();throw e;}})();return own.wait;
@@ -2187,6 +2194,7 @@ function readVphCache(id) {
  return data;
 }
 function retireBatchViews() {
+ document.querySelectorAll('[data-offer-moment="video_batch"]').forEach(node=>node.remove());
  batchViewRevision++;badgeBatchOriginal?.retire();vphCache.clear();hideHoverCard();
  document.querySelectorAll('[data-extension-quota="video-batch"]').forEach(node=>node.remove());
  document.querySelectorAll('.ytv-thumb-badge').forEach(node=>node.remove());
@@ -2219,6 +2227,18 @@ async function readBadgeBatches(videoIds) {
     check();if(!requested.includes(value.videoId)||data.expiresAt<=Date.now())throw Error('No se pudo confirmar el lote.');
     const copy=Object.freeze({...value,...(data.basicOnly===true?{basicOnly:true}:{})}),own={revision,href,deadline,expiresAt:data.expiresAt};batchViewReceipts.set(copy,own);vphCache.set(copy.videoId,copy);
     setTimeout(()=>{if(vphCache.get(copy.videoId)===copy){vphCache.delete(copy.videoId);document.querySelectorAll('.ytv-thumb-badge').forEach(node=>node.remove());hideHoverCard();}},Math.max(1,Math.min(55000,data.expiresAt-Date.now())));
+   }
+   if (typeof extensionValueOffer !== 'undefined' && data.mode === 'authenticated') {
+     // YouTube keeps inactive routes mounted. Only insert into the current results.
+     const onScreen = node => {
+       const rect = node.getBoundingClientRect();
+       return rect.width > 0 && rect.top >= 0 && rect.top < window.innerHeight;
+     };
+     const rows = document.querySelectorAll(SELECTORS.yt.thumbSelector);
+     const anchor = Array.from(rows).find(row => onScreen(row) && requested.includes(extractVideoIdFromThumb(row)));
+     const visible = () => !document.hidden && revision === batchViewRevision && href === location.href
+       && data.expiresAt > Date.now() && onScreen(anchor);
+     if (anchor) void extensionValueOffer.mount(anchor, data, uiLanguage, visible, sendMsg, 'video_batch');
    }
    while(vphCache.size>500)vphCache.delete(vphCache.keys().next().value);
   }

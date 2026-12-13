@@ -5,12 +5,12 @@ import { StarIcon } from '@/components/icons';
 import PriceTag from '@/components/PriceTag';
 import type { CSSProperties } from 'react';
 import type { PlanType } from '@/lib/plans';
-import { signupForPlan, valueOfferPath, VALUE_OFFER_CAMPAIGN, type CheckoutPlan } from '@/lib/checkout-contract';
+import { type ValueOfferMoment, signupForPlan, valueOfferPath, VALUE_OFFER_CAMPAIGN, type CheckoutPlan } from '@/lib/checkout-contract';
 import PricingCheckout from '@/components/PricingCheckout';
 import { FOUNDER_PRICES, FOUNDER_SEAT_LIMIT, PRICES } from '@/lib/pricing';
 
-export default function PricingSection({ lang, accountPlan, checkout, founderSeats = 0, valueOffer = false }: {
-  lang: Lang; accountPlan?: PlanType; checkout?: CheckoutPlan | null; founderSeats?: number; valueOffer?: boolean;
+export default function PricingSection({ lang, accountPlan, checkout, founderSeats = 0, moment, valueOffer = false }: {
+  lang: Lang; accountPlan?: PlanType; checkout?: CheckoutPlan | null; founderSeats?: number; moment?: ValueOfferMoment; valueOffer?: boolean;
 }) {
   const Check = ({ color = 'text-zinc-500' }: { color?: string }) => (
     <svg className={`shrink-0 mt-0.5 ${color}`} width={16} height={16} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.4}><path d="M5 13l4 4L19 7" /></svg>
@@ -19,10 +19,10 @@ export default function PricingSection({ lang, accountPlan, checkout, founderSea
   const actionClass = 'btn-offset w-full px-5 py-3 text-sm font-display block text-center';
   const currentLabel = translate(lang, 'currentPlan');
   function action(plan: CheckoutPlan, label: string, className = actionClass, style?: CSSProperties) {
-    if (!accountPlan) return <Link href={valueOffer ? valueOfferPath('/login', lang) : signupForPlan(plan, lang)}
+    if (!accountPlan) return <Link href={valueOffer ? valueOfferPath('/login', lang, moment) : signupForPlan(plan, lang)}
       className={className} style={style}>{label}</Link>;
     if (accountPlan === 'free') return <PricingCheckout plan={plan} lang={legacyLang(lang)} locale={lang} auto={checkout === plan}
-      campaign={valueOffer ? VALUE_OFFER_CAMPAIGN : undefined} className={className} style={style}>{label}</PricingCheckout>;
+      moment={valueOffer ? moment : undefined} campaign={valueOffer ? VALUE_OFFER_CAMPAIGN : undefined} className={className} style={style}>{label}</PricingCheckout>;
     const matches = plan.startsWith('business') ? accountPlan === 'business' : accountPlan === 'pro';
     return matches && !plan.endsWith('yearly') ? <p className="text-sm text-center font-display">{currentLabel}</p> : null;
   }

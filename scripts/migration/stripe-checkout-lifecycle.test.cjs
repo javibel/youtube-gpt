@@ -134,13 +134,13 @@ async function delivered(type, object, signed=true) {
       throw Error('Unexpected dependency '+name);
     },
   });
-  const button = entry.exports.default({plan:'yearly',lang:'en',campaign:'value_moment',children:'Choose annual Pro'}).props.children[0];
+  const button = entry.exports.default({plan:'yearly',lang:'en',campaign:'value_moment',moment:'video_batch',children:'Choose annual Pro'}).props.children[0];
   assert.equal(button.type,'button');
   await Promise.all([button.props.onClick(),button.props.onClick()]);
   assert.equal(navigation,checkoutURL);assert.equal(sessions,1);assert.equal(customers,1);
   await Promise.all(after.splice(0).map(fn => fn()));
   assert.equal(checkoutEvents.length,1);
-  assert.equal(checkoutEvents[0].action,'funnel:checkout_started:extension:checkout:value_moment');
+  assert.equal(checkoutEvents[0].action,'funnel:checkout_started:extension:checkout:value_moment:video_batch');
   assert.equal(checkoutEvents[0].id,`funnel:checkout_started:${user.id}:${read('attempts',user.id).key}`);
   assert.equal(read('subscriptions',user.id),null);
   await assert.rejects(client.requestHostedCheckout('yearly','en'),/checkout_unconfirmed/);

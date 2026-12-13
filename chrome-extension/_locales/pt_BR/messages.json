@@ -221,6 +221,12 @@
   "valueOfferSeo": {
     "message": "Veja métricas avançadas de vídeo sem o limite de dias do plano Free e analise canais em detalhes."
   },
+  "valueOfferBatch": {
+    "message": "Compare visualizações por hora e engajamento com métricas atualizadas mesmo após usar todos os dias do plano Free."
+  },
+  "valueOfferIdeas": {
+    "message": "Receba novas ideias para seu canal mesmo após usar todos os dias do plano Free."
+  },
   "valueOfferCta": {
     "message": "Ver o plano Pro"
   },

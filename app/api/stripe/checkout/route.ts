@@ -46,7 +46,8 @@ export async function POST(request: Request) {
       const { ok: _ok, ...receipt } = result;
       if (receipt.mode === 'stripe') {
         const fromExtension = request.headers.has('authorization');
-        trackCheckoutStarted(owner.userId, key, fromExtension ? 'extension' : 'web', fromExtension ? undefined : body.campaign);
+        trackCheckoutStarted(owner.userId, key, fromExtension ? 'extension' : 'web', fromExtension ? undefined : body.campaign,
+          fromExtension ? undefined : body.moment);
       }
       // Keyed callers bind the Stripe URL to the submitted plan and request.
       if (suppliedKey === null) {

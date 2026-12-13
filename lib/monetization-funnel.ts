@@ -3,7 +3,7 @@ import { isInternalAccount } from '@/lib/internal-accounts';
 import { getUserPlan } from '@/lib/plans';
 import { prisma } from '@/lib/prisma';
 import { isLang } from '@/lib/language';
-import { isValueOfferCampaign, VALUE_OFFER_CAMPAIGN } from '@/lib/checkout-contract';
+import { type ValueOfferMoment, isValueOfferMoment, isValueOfferCampaign, VALUE_OFFER_CAMPAIGN } from '@/lib/checkout-contract';
 
 type Surface = 'web' | 'extension';
 const features = ['generate', 'video-tips', 'ab-test', 'video-batch', 'daily-ideas', 'checkout', 'invite'] as const;
@@ -20,7 +20,7 @@ export function readUpgradeEvent(value: unknown) {
   if (!value || typeof value !== 'object') return null;
   const { event, source, feature, ref, moment, lang } = value as Record<string, unknown>;
   if (event === 'value_offer_shown' || event === 'value_offer_clicked' || event === 'value_offer_dismissed') {
-    if (source !== 'extension' || moment !== 'seo_quick_wins' || !isLang(lang) || !isRef(ref)) return null;
+    if (source !== 'extension' || (moment !== 'seo_quick_wins' && !isValueOfferMoment(moment)) || !isLang(lang) || !isRef(ref)) return null;
     return { event, source, moment, lang, ref } as const;
   }
   if ((event !== 'upgrade_shown' && event !== 'upgrade_clicked' && event !== 'checkout_requested' && event !== 'invite_clicked')
@@ -45,7 +45,7 @@ export function pricingAttribution(value: unknown, referrer: unknown) {
   const attributedFeature = isFeature(feature) ? feature : origin === 'extension' ? fromLegacyLink : undefined;
   return {
     origin,
-    ...(isValueOfferCampaign(source, campaign) ? { campaign: VALUE_OFFER_CAMPAIGN } : {}),
+    ...(isValueOfferCampaign(source, campaign) ? { campaign: VALUE_OFFER_CAMPAIGN, ...(isValueOfferMoment(feature) ? { moment: feature } : {}) } : {}),
     ...(attributedFeature ? { feature: attributedFeature } : {}),
     ...(isRef(ref) && attributedFeature && (origin === 'web' || origin === 'extension') ? { ref } : {}),
   };
@@ -98,11 +98,11 @@ export function trackExtensionQuotaUse(userId: string, feature: QuotaFeature,
   trackMilestones(events);
 }
 
-export function trackCheckoutStarted(userId: string, key: string, source: Surface, campaign?: typeof VALUE_OFFER_CAMPAIGN) {
+export function trackCheckoutStarted(userId: string, key: string, source: Surface, campaign?: typeof VALUE_OFFER_CAMPAIGN, moment?: ValueOfferMoment) {
   if (!funnelEnabled()) return;
   trackMilestones([{
     id: `funnel:checkout_started:${userId}:${key}`, userId, createdAt: new Date(),
-    action: campaign ? `funnel:checkout_started:extension:checkout:${campaign}` : `funnel:checkout_started:${source}:checkout`,
+    action: campaign ? `funnel:checkout_started:extension:checkout:${campaign}` + (moment ? `:${moment}` : '') : `funnel:checkout_started:${source}:checkout`,
   }]);
 }
 

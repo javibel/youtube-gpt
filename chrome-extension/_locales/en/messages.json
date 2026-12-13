@@ -221,6 +221,12 @@
   "valueOfferSeo": {
     "message": "Explore advanced video metrics without the Free day limit and get in-depth channel analysis."
   },
+  "valueOfferBatch": {
+    "message": "Compare views per hour and engagement with fresh metrics beyond the Free day limit."
+  },
+  "valueOfferIdeas": {
+    "message": "Get new ideas for your channel even after you use all your Free days."
+  },
   "valueOfferCta": {
     "message": "See the Pro plan"
   },

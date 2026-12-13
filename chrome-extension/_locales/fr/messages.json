@@ -221,6 +221,12 @@
   "valueOfferSeo": {
     "message": "Accédez aux statistiques vidéo avancées sans la limite de jours du forfait Free et analysez les chaînes en détail."
   },
+  "valueOfferBatch": {
+    "message": "Comparez les vues par heure et les interactions avec des données à jour même après avoir épuisé vos jours Free."
+  },
+  "valueOfferIdeas": {
+    "message": "Recevez de nouvelles idées pour votre chaîne même après avoir épuisé vos jours Free."
+  },
   "valueOfferCta": {
     "message": "Voir le forfait Pro"
   },

@@ -221,6 +221,12 @@
   "valueOfferSeo": {
     "message": "Lihat metrik video lanjutan tanpa batas hari paket Free dan analisis channel secara mendalam."
   },
+  "valueOfferBatch": {
+    "message": "Bandingkan penayangan per jam dan interaksi dengan metrik terbaru meski jatah hari paket Free sudah habis."
+  },
+  "valueOfferIdeas": {
+    "message": "Dapatkan ide baru untuk channel Anda meski jatah hari paket Free sudah habis."
+  },
   "valueOfferCta": {
     "message": "Lihat paket Pro"
   },

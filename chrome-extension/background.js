@@ -416,11 +416,25 @@ async function getFounderOffer(msg, sender) {
 const VALUE_OFFER_COOLDOWN = 7 * 24 * 60 * 60_000;
 let valueOfferUpdates = Promise.resolve();
 
+// Keep 2.16 impressions and closes in the shared account history.
+const valueOfferKey = id => 'ytv_value_offer:seo_quick_wins:' + id;
+// An existing popup or tab may close before acknowledging the impression.
+const offerPaused = state => state?.dismissals >= 2
+  || (state?.at !== undefined && Date.now() - state.at < (state.shown ? VALUE_OFFER_COOLDOWN : 60_000));
+
 async function updateValueOffer(msg, sender) {
   const caller = dailyIdeasCaller(sender);
   const { moment, lang, event } = msg;
-  if (!caller || caller.popup || moment !== 'seo_quick_wins' || !lang || uiLocale(lang) !== lang) return null;
+  if (!caller || (caller.popup && moment !== 'daily_ideas') || !['seo_card', 'video_batch', 'daily_ideas'].includes(moment) || !lang || uiLocale(lang) !== lang) return null;
   const claim = msg.type === 'CLAIM_VALUE_OFFER';
+  // Avoid a fresh identity request for every batch during cooldown. Recheck under the queue below.
+  if (claim) {
+    const { ytv_user } = await chrome.storage.local.get('ytv_user');
+    if (ytv_user?.id) {
+      const key = valueOfferKey(ytv_user.id);
+      if (offerPaused((await chrome.storage.local.get(key))[key])) return null;
+    }
+  }
   const identity = claim ? await getExtensionIdentity() : null;
   const receipt = identity && identityReadReceipts.get(identity);
   if (claim && (!receipt || identity.isPro !== false)) return null;
@@ -432,19 +446,19 @@ async function updateValueOffer(msg, sender) {
     if (!/^[a-f0-9]{64}$/.test(token ?? '') || !user?.id || user.isPro !== false
       || (claim && (identity.id !== user.id || receipt.token !== token || receipt.revision !== revision
         || receipt.expiresAt <= Date.now()))) return null;
-    const key = 'ytv_value_offer:' + moment + ':' + user.id;
+    const key = valueOfferKey(user.id);
     const state = (await chrome.storage.local.get(key))[key];
     if (revision !== identityRevision || await getToken() !== token || revision !== identityRevision) return null;
     const now = Date.now();
     const dismissals = state?.dismissals ?? 0;
     if (claim) {
-      if (dismissals >= 2 || (state?.at !== undefined && now - state.at < VALUE_OFFER_COOLDOWN)) return null;
+      if (offerPaused(state)) return null;
       const ref = crypto.randomUUID();
-      await chrome.storage.local.set({ [key]: { ref, lang, at: now, dismissals } });
+      await chrome.storage.local.set({ [key]: { ref, lang, moment, at: now, dismissals } });
       return revision === identityRevision ? { ref, trialEligible: receipt.trialEligible === true } : null;
     }
 
-    if (!state?.ref || state.ref !== msg.ref || state.lang !== lang || state.dismissed) return null;
+    if (!state?.ref || state.ref !== msg.ref || state.lang !== lang || state.moment !== moment || state.dismissed) return null;
     if (event === 'release' && !state.shown) {
       await chrome.storage.local.set({ [key]: { dismissals } });
       return null;
