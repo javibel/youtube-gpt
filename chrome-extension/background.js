@@ -187,7 +187,7 @@ let identityReadOriginal = null;
 let identityRevision = 0;
 const identityReadReceipts = new WeakMap();
 function retireExtensionIdentity() { identityReadOriginal?.retire(); channelStatsOriginal?.retire(); seoLiveOriginal?.retire(); dailyIdeasOriginal?.retire(); bestTimeOriginal?.retire(); bestTimeUseOriginal?.retire(); abCreateOriginal?.retire(); competitorOriginal?.retire(); keywordsOriginal?.retire(); generationOriginal?.retire(); coachOriginal?.retire(); coachConversation=null; }
-async function getExtensionIdentity() {
+async function getExtensionIdentity(popupQuota = false) {
   if (identityReadOriginal) return identityReadOriginal.wait;
   if (passwordLoginOriginal || tokenMutationOriginal) throw Error('No se pudo confirmar la cuenta.');
   const original = { revision: identityRevision, retire: null, wait: null, http: null };
@@ -213,7 +213,7 @@ async function getExtensionIdentity() {
     const { res, data } = await apiFetch(API_BASE + '/api/extension/me', {
       timeoutMs: 25_000, maxResponseBytes: 16*1024, credentials: 'omit', cache: 'no-store',
       observeOriginal: promise => { original.http = promise; },
-      headers: { Authorization: 'Bearer ' + token, 'X-YTV-Read-Ref': readRef },
+      headers: { Authorization: 'Bearer ' + token, 'X-YTV-Read-Ref': readRef, ...(popupQuota ? { 'X-YTV-Popup-Quota': '1' } : {}) },
     });
     check();
     const denied = res.status === 401 && data?.code === 'extension_unauthorized' && data.readRef === readRef;
@@ -243,7 +243,7 @@ async function getExtensionIdentity() {
       await close(); check();
       if (data.expiresAt <= Date.now()) throw Error('No se pudo confirmar la cuenta.');
       identityReadReceipts.set(user, { token, revision: original.revision, expiresAt: data.expiresAt,
-        trialEligible: data.trialEligible === true });
+        quota: data.quota, trialEligible: data.trialEligible === true });
       return user;
     } finally { if (closed && tokenMutationOriginal === writer) tokenMutationOriginal = null; }
   })();
@@ -425,17 +425,18 @@ const offerPaused = state => state?.dismissals >= 2
 async function updateValueOffer(msg, sender) {
   const caller = dailyIdeasCaller(sender);
   const { moment, lang, event } = msg;
-  if (!caller || (caller.popup && moment !== 'daily_ideas') || !['seo_card', 'video_batch', 'daily_ideas'].includes(moment) || !lang || uiLocale(lang) !== lang) return null;
+  const popup = moment === 'popup';
+  if (!caller || (popup ? !caller.popup : (caller.popup && moment !== 'daily_ideas') || !['seo_card', 'video_batch', 'daily_ideas'].includes(moment)) || !lang || uiLocale(lang) !== lang) return null;
   const claim = msg.type === 'CLAIM_VALUE_OFFER';
   // Avoid a fresh identity request for every batch during cooldown. Recheck under the queue below.
-  if (claim) {
+  if (claim && !popup) {
     const { ytv_user } = await chrome.storage.local.get('ytv_user');
     if (ytv_user?.id) {
       const key = valueOfferKey(ytv_user.id);
       if (offerPaused((await chrome.storage.local.get(key))[key])) return null;
     }
   }
-  const identity = claim ? await getExtensionIdentity() : null;
+  const identity = claim ? await getExtensionIdentity(popup) : null;
   const receipt = identity && identityReadReceipts.get(identity);
   if (claim && (!receipt || identity.isPro !== false)) return null;
 
@@ -446,16 +447,16 @@ async function updateValueOffer(msg, sender) {
     if (!/^[a-f0-9]{64}$/.test(token ?? '') || !user?.id || user.isPro !== false
       || (claim && (identity.id !== user.id || receipt.token !== token || receipt.revision !== revision
         || receipt.expiresAt <= Date.now()))) return null;
-    const key = valueOfferKey(user.id);
+    const key = popup ? 'ytv_popup_offer:' + user.id : valueOfferKey(user.id);
     const state = (await chrome.storage.local.get(key))[key];
     if (revision !== identityRevision || await getToken() !== token || revision !== identityRevision) return null;
     const now = Date.now();
     const dismissals = state?.dismissals ?? 0;
     if (claim) {
-      if (offerPaused(state)) return null;
+      if (!popup && offerPaused(state)) return null;
       const ref = crypto.randomUUID();
       await chrome.storage.local.set({ [key]: { ref, lang, moment, at: now, dismissals } });
-      return revision === identityRevision ? { ref, trialEligible: receipt.trialEligible === true } : null;
+      return revision === identityRevision ? { ref, ...(popup ? { quota: receipt.quota } : {}), trialEligible: receipt.trialEligible === true } : null;
     }
 
     if (!state?.ref || state.ref !== msg.ref || state.lang !== lang || state.moment !== moment || state.dismissed) return null;

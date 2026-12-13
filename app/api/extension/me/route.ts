@@ -25,6 +25,11 @@ async function nativeGET(request: Request) {
     nativeCheck = () => checkExtensionMe(original);
     check();
     const result = await run(() => readExtensionMe(original, readRef, check));
+    if (!result.isPro && request.headers.get('x-ytv-popup-quota') === '1') {
+      const { popupQuota } = await import('@/lib/extension-free-quota');
+      const quota = await run(() => popupQuota(result.userId));
+      check(); return json({ ...result, quota });
+    }
     check(); const response = json(result); check(); return response;
   } catch { return json({ code: 'extension_identity_unconfirmed', readRef }, 503); }
   finally { clearTimeout(timer); request.signal.removeEventListener('abort', retire); }

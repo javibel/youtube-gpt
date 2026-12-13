@@ -301,3 +301,6 @@ input::placeholder {
 :has(> #pop-ideas > .ytv-value-offer) > [data-extension-quota] > p:nth-of-type(2):has(+ button) { display: none; }
 .ytv-value-offer { position: relative; padding-right: 36px; }
 .ytv-value-offer button { position: absolute; top: 4px; right: 4px; width: auto; }
+
+.user-plan { background: none; border: 0; padding: 0; }
+.user-plan:enabled { cursor: pointer; text-decoration: underline; }

@@ -232,5 +232,11 @@
   },
   "valueOfferDismiss": {
     "message": "Pro-Angebot schließen"
+  },
+  "popupBenefits": {
+    "message": "Nutze Videopläne vom Coach, tägliche Ideen und erweiterte Messwerte ohne das Tageslimit von Free."
+  },
+  "popupRemaining": {
+    "message": "Verbleibende Tage im Monat · Ideen {ideas} · Messwerte {videos}"
   }
 }

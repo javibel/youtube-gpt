@@ -232,5 +232,11 @@
   },
   "valueOfferDismiss": {
     "message": "Fermer l’offre Pro"
+  },
+  "popupBenefits": {
+    "message": "Profitez des plans vidéo du Coach, des idées quotidiennes et des statistiques avancées sans la limite de jours Free."
+  },
+  "popupRemaining": {
+    "message": "Jours restants ce mois-ci · Idées {ideas} · Statistiques {videos}"
   }
 }

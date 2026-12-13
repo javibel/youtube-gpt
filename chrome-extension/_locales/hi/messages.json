@@ -232,5 +232,11 @@
   },
   "valueOfferDismiss": {
     "message": "Pro ऑफ़र बंद करें"
+  },
+  "popupBenefits": {
+    "message": "Free की दिन सीमा के बिना Coach से वीडियो प्लान, रोज़ाना आइडिया और उन्नत मेट्रिक पाएँ।"
+  },
+  "popupRemaining": {
+    "message": "इस महीने बचे दिन · आइडिया {ideas} · मेट्रिक {videos}"
   }
 }

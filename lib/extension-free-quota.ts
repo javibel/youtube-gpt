@@ -39,6 +39,17 @@ export async function dailyIdeasExtensionQuota(userId: string, day: string, hasT
   return status(used, hasToday, next, !sub?.stripePriceId, limit);
 }
 
+export async function popupQuota(userId: string) {
+  if (!extensionQuotaEnabled()) return null;
+  const { start, next } = extensionQuotaMonth(new Date().toISOString().slice(0, 10));
+  const [limit, ideas, videos] = await Promise.all([
+    extensionFreeDays(prisma, userId, start, next),
+    prisma.dailyIdea.count({ where: { userId, date: { gte: start, lt: next } } }),
+    prisma.extensionVideoQuotaDay.count({ where: { userId, day: { gte: start, lt: next } } }),
+  ]);
+  return { ideas: Math.max(0, limit - ideas), videos: Math.max(0, limit - videos) };
+}
+
 type VideoResult = Awaited<ReturnType<typeof readBatchYoutube>>;
 type ReturnedVideo = BatchVideo & { observedAt?: string };
 type VideoOutput = Omit<VideoResult, 'videos'> & { videos: ReturnedVideo[]; extensionQuota?: ReturnType<typeof status> };

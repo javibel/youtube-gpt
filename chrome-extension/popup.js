@@ -3,7 +3,7 @@ let popupUpgradeCard = null;
 let popupIdeasRevision=0;
 let inviteView = 0;
 const popupIdeasSessionObserved=typeof chrome.storage?.onChanged?.addListener==='function';
-if(popupIdeasSessionObserved)chrome.storage.onChanged.addListener((changes,area)=>{if(area==='local'&&(Object.hasOwn(changes,'ytv_token')||Object.hasOwn(changes,'ytv_lang'))){popupIdeasRevision++;popupIdeasOwn?.retire();if(typeof popupStatsOwn!=='undefined')popupStatsOwn?.retire();popupUpgradeCard?.remove();popupUpgradeCard=null;}});
+if(popupIdeasSessionObserved)chrome.storage.onChanged.addListener((changes,area)=>{if(area==='local'&&(Object.hasOwn(changes,'ytv_token')||Object.hasOwn(changes,'ytv_lang'))){popupIdeasRevision++;document.getElementById("pop-pro")?.replaceChildren?.();popupIdeasOwn?.retire();if(typeof popupStatsOwn!=='undefined')popupStatsOwn?.retire();popupUpgradeCard?.remove();popupUpgradeCard=null;}});
 
 const viewLogin = document.getElementById('view-login');
 const viewUser  = document.getElementById('view-user');
@@ -146,11 +146,24 @@ function showUserView(user) {
   userName.textContent = name;
   userInit.textContent = name.charAt(0).toUpperCase();
 
+  const pro = document.getElementById('pop-pro');
+  pro?.replaceChildren?.();
+  userPlan.disabled = user.isPro !== false || !user.id;
+  userPlan.onclick = async () => {
+    if (userPlan.disabled || !pro) return;
+    if (pro.childElementCount) return pro.replaceChildren();
+    const revision = popupIdeasRevision;
+    userPlan.disabled = true;
+    try {
+      await extensionValueOffer.mount(pro, user, uiLanguage,
+        () => revision === popupIdeasRevision && !viewUser.classList.contains('hidden'), sendMsg, 'popup');
+    } finally { if (revision === popupIdeasRevision) userPlan.disabled = false; }
+  };
   if (user.isPro) {
     userPlan.textContent = '⭐ Plan Pro';
     userPlan.classList.add('pro');
   } else {
-    userPlan.textContent = text('free', 'Gratis', 'Free');
+    userPlan.textContent = text('free', 'Gratis', 'Free') + (userPlan.disabled ? '' : ' → Pro');
     userPlan.classList.remove('pro');
   }
 

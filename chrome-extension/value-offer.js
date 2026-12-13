@@ -4,6 +4,7 @@ const extensionValueOffer = (() => {
   const attempted = new WeakSet();
 
   function eligible(moment, data) {
+    if (moment === 'popup') return !!data?.id && data.isPro === false;
     if (moment === 'seo_card') return data?.mode === 'authenticated' && data.isPro === false && data.score != null;
     if (moment === 'daily_ideas') return data?.batchState === 'available' && data.channelConnected === true
       && Array.isArray(data.ideas) && data.ideas.length > 0;
@@ -13,7 +14,7 @@ const extensionValueOffer = (() => {
 
   async function mount(wins, result, lang, isVisible, send, moment = 'seo_card') {
     const attempt = moment === 'seo_card' ? wins : result;
-    if (!wins?.isConnected || !isVisible() || attempted.has(attempt) || !eligible(moment, result)) return;
+    if (!wins?.isConnected || !isVisible() || (moment !== 'popup' && attempted.has(attempt)) || !eligible(moment, result)) return;
     attempted.add(attempt);
     const request = { moment, lang };
     const offer = await send({ type: 'CLAIM_VALUE_OFFER', ...request }).catch(() => null);
@@ -33,7 +34,8 @@ const extensionValueOffer = (() => {
     const title = doc.createElement('strong');
     title.textContent = text('valueOfferTitle', 'Go further with Pro');
     const description = doc.createElement('p');
-    description.textContent = moment === 'video_batch' ? text('valueOfferBatch', 'Compare views per hour and engagement with fresh metrics beyond the Free day limit.')
+    description.textContent = moment === 'popup' ? text('popupBenefits', 'Unlock Coach video plans, daily ideas and advanced metrics without Free day limits.')
+      : moment === 'video_batch' ? text('valueOfferBatch', 'Compare views per hour and engagement with fresh metrics beyond the Free day limit.')
       : moment === 'daily_ideas' ? text('valueOfferIdeas', 'Get new ideas for your channel even after you use all your Free days.')
       : text('valueOfferSeo', 'Explore advanced video metrics without the Free day limit and get in-depth channel analysis.');
     const link = doc.createElement('a');
@@ -55,9 +57,14 @@ const extensionValueOffer = (() => {
       void update('value_offer_dismissed');
     });
     card.append(title, description, link, dismiss);
+    if (moment === 'popup' && [offer.quota?.ideas, offer.quota?.videos].every(n => Number.isInteger(n) && n >= 0)) {
+      const quota = doc.createElement('p');
+      quota.textContent = extensionLocale.text('popupRemaining', 'Days left this month · Ideas {ideas} · Metrics {videos}', offer.quota);
+      card.insertBefore(quota, link);
+    }
     card.setAttribute('data-offer-moment', moment);
     if (moment === 'video_batch') wins.before(card);
-    else if (moment === 'daily_ideas') wins.append(card);
+    else if (moment === 'daily_ideas' || moment === 'popup') wins.append(card);
     else wins.after(card);
     void update('value_offer_shown');
 

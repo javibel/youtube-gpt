@@ -232,5 +232,11 @@
   },
   "valueOfferDismiss": {
     "message": "Dismiss Pro offer"
+  },
+  "popupBenefits": {
+    "message": "Unlock Coach video plans, daily ideas and advanced metrics without Free day limits."
+  },
+  "popupRemaining": {
+    "message": "Days left this month · Ideas {ideas} · Metrics {videos}"
   }
 }

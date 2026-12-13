@@ -232,5 +232,11 @@
   },
   "valueOfferDismiss": {
     "message": "Tutup penawaran Pro"
+  },
+  "popupBenefits": {
+    "message": "Dapatkan rencana video Coach, ide harian dan metrik lanjutan tanpa batas hari Free."
+  },
+  "popupRemaining": {
+    "message": "Sisa hari bulan ini · Ide {ideas} · Metrik {videos}"
   }
 }
