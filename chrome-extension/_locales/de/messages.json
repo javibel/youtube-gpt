@@ -283,5 +283,23 @@
   },
   "compareRemove": {
     "message": "Entfernen"
+  },
+  "guideWelcome": {
+    "message": "Willkommen! Entdecke deinen ersten SEO-Wert und vergleiche Videos."
+  },
+  "guideOpen": {
+    "message": "YouTube öffnen"
+  },
+  "guideSkip": {
+    "message": "Anleitung überspringen"
+  },
+  "guideVideo": {
+    "message": "Öffne ein YouTube-Video für die SEO-Analyse."
+  },
+  "guideSeo": {
+    "message": "Sieh dir den SEO-Wert im YTubViral-Bereich an. Fehlt er, probiere ein anderes Video."
+  },
+  "guideCompare": {
+    "message": "Klicke auf Vergleichen im Vorschaubild. Vergleiche 2 Videos kostenlos oder bis zu 10 mit Pro."
   }
 }

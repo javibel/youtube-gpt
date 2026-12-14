@@ -504,6 +504,9 @@ async function renderShellScorecard(body) {
   observeScorecardScope(d,document.body);
   wireShellScorecard(body, d, videoId, loggedIn);
   maybeMountScorecardOffer(body, d);
+  if (typeof extensionGuide !== 'undefined' && d.score != null) {
+    extensionGuide.score(body.querySelector('.ytv-shell-scorecard'), () => scorecardViewCurrent(d) && shellState.open && shellState.tab === 'page');
+  }
 }
 
 function maybeMountScorecardOffer(body, data) {
@@ -2567,6 +2570,7 @@ async function onPageChange() {
     return;
   }
 
+  if (typeof extensionGuide !== 'undefined') void extensionGuide.page();
   // Regular YouTube — thumbnail VPH badges (now work logged-out).
   const type = getPageType();
   if (type === 'video' || type === 'search' || type === 'channel' || type === 'home') {

@@ -1937,14 +1937,14 @@
 .ytv-cs-idea-item { flex-wrap: wrap; }
 .ytv-cs-idea-item > div, .ytv-idea-item > div { flex-basis: 100%; white-space: normal; }
 
-.ytv-pick, .ytv-compare button, .ytv-guide button {
+.ytv-pick, .ytv-compare button {
   background:#263550; color:white; cursor:pointer; padding:5px 8px; border:0;
   border-radius:7px; font:600 12px/1.35 system-ui;
 }
 .ytv-pick { position:absolute; z-index:51; top:6px; left:6px; background:#10182eef }
-.ytv-pick[aria-pressed=true], .ytv-guide button:first-of-type { background:#4338ca }
+.ytv-pick[aria-pressed=true] { background:#4338ca }
 .ytv-pick:disabled { opacity:.55; cursor:default }
-.ytv-compare, .ytv-guide {
+.ytv-compare {
   position:fixed; z-index:2147483640; left:16px; bottom:16px; padding:14px;
   max-width:calc(100vw - 60px); max-height:55vh; overflow:auto;
   color:#f8fafc; background:#111827; border:1px solid #495875; border-radius:14px;
@@ -1953,6 +1953,6 @@
 .ytv-compare table { color:inherit; font:inherit; border-collapse:collapse }
 .ytv-compare td { padding:5px; border-bottom:1px solid #334155; text-align:right }
 .ytv-compare td:first-child { text-align:left; max-width:220px; overflow:hidden; white-space:nowrap; text-overflow:ellipsis }
-.ytv-compare p, .ytv-guide p { margin:8px 0; color:#d5deef }
+.ytv-compare p { margin:8px 0; color:#d5deef }
 .ytv-compare a { color:#b5caff }
 .ytv-locked { filter:blur(3px); user-select:none }

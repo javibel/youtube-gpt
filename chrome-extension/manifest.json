@@ -39,11 +39,19 @@
         "value-offer.js",
         "review-prompt.js",
         "comparator.js",
+        "onboarding.js",
         "content.js"
       ],
       "css": [
-        "content.css"
+        "content.css",
+        "onboarding.css"
       ],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": ["https://ytubviral.com/extension*"],
+      "js": ["localization.js", "onboarding.js"],
+      "css": ["onboarding.css"],
       "run_at": "document_idle"
     },
     {

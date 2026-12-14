@@ -1249,12 +1249,39 @@ chrome.runtime.onInstalled?.addListener(({ reason }) => {
   if (reason !== 'install') return;
   const url = new URL(API_BASE + '/extension');
   url.searchParams.set('utm_source', 'cws_install');
-  url.searchParams.set('install_ref', crypto.randomUUID());
+  const ref = crypto.randomUUID();
+  url.searchParams.set('install_ref', ref);
+  void chrome.storage.local?.set({ ytv_guide: { ref, step: 'welcome' } }).catch(() => {});
   url.searchParams.set('lang', browserLocale());
   void chrome.tabs.create({ url: url.href }).catch(() => {});
 });
 
+// Serialize transitions across YouTube tabs. No URLs or video IDs in analytics.
+let guideQueue = Promise.resolve();
+const guideSteps = ['welcome', 'video', 'seo', 'comparator'];
+async function advanceGuide(msg, sender) {
+  if (sender.frameId !== 0 || typeof msg.completed !== 'boolean') return false;
+  const url = new URL(sender.url);
+  const { ytv_guide: state } = await chrome.storage.local.get('ytv_guide');
+  if (!state || !guideSteps.includes(msg.step) || state.step !== msg.step) return false;
+  if (state.step === 'welcome') {
+    if (url.origin !== API_BASE || url.pathname !== '/extension' || url.searchParams.get('install_ref') !== state.ref) return false;
+  } else if (url.origin !== 'https://www.youtube.com' || !bestTimeCaller(sender)) return false;
+  const step = msg.completed && guideSteps[guideSteps.indexOf(msg.step) + 1];
+  await chrome.storage.local.set({ ytv_guide: step ? { ref: state.ref, step } : null });
+  void apiFetch(API_BASE + '/api/track', {
+    method: 'POST', credentials: 'omit', cache: 'no-store', timeoutMs: 3000, maxResponseBytes: 4096,
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ event: 'onboarding_step', source: 'extension', ref: state.ref, step: msg.step, completed: msg.completed }),
+  }).catch(() => {});
+  return true;
+}
+
 async function handleMessage(msg,sender) {
+  if (msg.type === 'GUIDE_STEP') {
+    guideQueue = guideQueue.then(() => advanceGuide(msg, sender)).catch(() => false);
+    return guideQueue;
+  }
   if (msg.type === 'OPEN_POPUP_PRO' && dailyIdeasCaller(sender)?.popup === false) {
     popupProUntil = Date.now() + 15000;
     try { await chrome.action.openPopup(); return true; }

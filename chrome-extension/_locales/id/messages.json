@@ -283,5 +283,23 @@
   },
   "compareRemove": {
     "message": "Hapus"
+  },
+  "guideWelcome": {
+    "message": "Selamat datang! Lihat skor SEO pertama dan coba bandingkan video."
+  },
+  "guideOpen": {
+    "message": "Buka YouTube"
+  },
+  "guideSkip": {
+    "message": "Lewati panduan"
+  },
+  "guideVideo": {
+    "message": "Buka video YouTube untuk melihat kartu SEO."
+  },
+  "guideSeo": {
+    "message": "Lihat skor SEO di panel YTubViral. Jika tidak tersedia, coba video lain."
+  },
+  "guideCompare": {
+    "message": "Klik Bandingkan pada thumbnail. Bandingkan 2 video gratis atau hingga 10 dengan Pro."
   }
 }

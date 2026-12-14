@@ -85,6 +85,21 @@ export async function POST(req: NextRequest) {
 
     if (body.event !== undefined) {
       try {
+        if (body.event === 'onboarding_step') {
+          const install = extensionInstallAttribution({ source: 'cws_install', ref: body.ref });
+          if (funnelEnabled() && install && body.source === 'extension' && typeof body.completed === 'boolean'
+              && ['welcome', 'video', 'seo', 'comparator'].includes(body.step)
+              && await rateLimitRequest(req, 'track-funnel', 60, 1)) {
+            // Atomically enrich the anonymous install, never inflate page views.
+            const key = 'onboarding_' + body.step;
+            const data = JSON.stringify({ event: body.event, step: body.step, completed: body.completed });
+            await prisma.$executeRaw`UPDATE page_views
+              SET funnel_context = funnel_context || jsonb_build_object(${key}::text, ${data}::jsonb)
+              WHERE id = ${'funnel:cws_install:' + install.ref} AND path = '/extension'
+                AND NOT (funnel_context ? ${key})`;
+          }
+          return NextResponse.json({ ok: true });
+        }
         const event = funnelEnabled() ? readUpgradeEvent(body) : null;
         const bearer = req.headers.has('authorization');
         if (!event || bearer !== (event.source === 'extension')) return NextResponse.json({ ok: true });

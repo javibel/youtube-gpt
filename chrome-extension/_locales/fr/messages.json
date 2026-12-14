@@ -283,5 +283,23 @@
   },
   "compareRemove": {
     "message": "Retirer"
+  },
+  "guideWelcome": {
+    "message": "Bienvenue ! Découvrez votre premier score SEO et comparez des vidéos."
+  },
+  "guideOpen": {
+    "message": "Ouvrir YouTube"
+  },
+  "guideSkip": {
+    "message": "Passer le guide"
+  },
+  "guideVideo": {
+    "message": "Ouvrez une vidéo YouTube pour voir sa fiche SEO."
+  },
+  "guideSeo": {
+    "message": "Consultez le score SEO dans le panneau YTubViral. S’il manque, essayez une autre vidéo."
+  },
+  "guideCompare": {
+    "message": "Cliquez sur Comparer sur une miniature. Comparez 2 vidéos gratuitement ou jusqu’à 10 avec Pro."
   }
 }

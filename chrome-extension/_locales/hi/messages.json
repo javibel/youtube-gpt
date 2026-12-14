@@ -283,5 +283,23 @@
   },
   "compareRemove": {
     "message": "हटाएँ"
+  },
+  "guideWelcome": {
+    "message": "स्वागत है! अपना पहला SEO स्कोर देखें और वीडियो की तुलना करें।"
+  },
+  "guideOpen": {
+    "message": "YouTube खोलें"
+  },
+  "guideSkip": {
+    "message": "गाइड छोड़ें"
+  },
+  "guideVideo": {
+    "message": "SEO कार्ड देखने के लिए कोई YouTube वीडियो खोलें।"
+  },
+  "guideSeo": {
+    "message": "YTubViral पैनल में SEO स्कोर देखें। अगर उपलब्ध नहीं है तो दूसरा वीडियो आज़माएँ।"
+  },
+  "guideCompare": {
+    "message": "थंबनेल पर तुलना करें दबाएँ। मुफ़्त में 2 या Pro में 10 वीडियो तक की तुलना करें।"
   }
 }

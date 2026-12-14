@@ -28,8 +28,8 @@ const extensionComparator = (() => {
     return el;
   }
 
-  function sync() {
-    document.querySelectorAll('.ytv-pick').forEach(el => {
+  function sync(picks = document.querySelectorAll('.ytv-pick')) {
+    picks.forEach(el => {
       const active = ids.has(el.dataset.video);
       el.setAttribute('aria-pressed', String(active));
       el.textContent = (active ? '✓ ' : '+ ') + text('compare', 'Compare');
@@ -38,8 +38,9 @@ const extensionComparator = (() => {
   }
 
   function render() {
+    for (const id of ids) if (!readVphCache(id)) ids.delete(id);
     sync();
-    const videos = Array.from(ids, readVphCache).filter(Boolean);
+    const videos = Array.from(ids, readVphCache);
     if (!videos.length) {
       ids.clear();
       panel?.remove();
@@ -107,6 +108,7 @@ const extensionComparator = (() => {
       panel.append(table, note);
       document.body.append(panel);
       void event('comparator_opened');
+      if (typeof extensionGuide !== 'undefined') extensionGuide.compared();
       void sendMsg({ type: 'GET_USER' }).catch(() => null).then(result => {
         if (current === panel) { user = result || null; render(); }
       });
@@ -124,7 +126,7 @@ const extensionComparator = (() => {
     pick.className = 'ytv-pick';
     pick.dataset.video = id;
     thumb.append(pick);
-    sync();
+    sync([pick]);
   }
 
   function expire(id) {

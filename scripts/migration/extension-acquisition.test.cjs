@@ -30,8 +30,9 @@ test('only a new install opens the tagged extension welcome tab', async () => {
 });
 
 test('the tracking route writes install, upgrade, invite and valid authenticated value-offer events', async () => {
-  const pages = new Map(), events = [];
+  const pages = new Map(), events = [], steps = [];
   const prisma = {
+    async $executeRaw(sql, ...params) { steps.push(params); },
     pageView: {
       async create({ data }) { if (!pages.has(data.id)) pages.set(data.id, data); },
     },
@@ -56,6 +57,12 @@ test('the tracking route writes install, upgrade, invite and valid authenticated
   assert.equal(pages.size, 1);
   assert.equal(pages.get('funnel:cws_install:' + ref).funnelContext.ref, ref);
   assert.equal(pages.get('funnel:cws_install:' + ref).funnelContext.lang, 'pt');
+  const progress = { event: 'onboarding_step', source: 'extension', ref, step: 'seo', completed: true };
+  for (const patch of [{ step: 'fake' }, { completed: 'true' }, { ref: 'invalid' }, { source: 'web' }, {}]) {
+    await post({ ...progress, ...patch });
+  }
+  assert.deepEqual(steps, [['onboarding_seo', JSON.stringify({ event: 'onboarding_step', step: 'seo', completed: true }),
+    'funnel:cws_install:' + ref, 'onboarding_seo']]);
   for (const event of ['upgrade_clicked', 'invite_clicked']) {
     await post({ event, source: 'extension', feature: 'daily-ideas' }, true);
   }
@@ -112,8 +119,10 @@ test('first quota day, exhaustion and initiated checkout are idempotent', async 
   funnel.trackExtensionQuotaUse('owner', 'video-batch', quota, false);
   funnel.trackCheckoutStarted('owner', 'checkout-key', 'extension');
   funnel.trackCheckoutStarted('owner', 'checkout-key', 'extension');
+  funnel.trackCheckoutStarted('owner', 'comparison', 'extension', 'value_moment', 'comparator');
   await Promise.all(pending.map(fn => fn()));
   assert.deepEqual([...events.values()].map(event => event.action), [
     'funnel:first_quota_day:extension:daily-ideas', 'funnel:quota_exhausted:extension:video-batch', 'funnel:checkout_started:extension:checkout',
+    'funnel:checkout_started:extension:checkout:value_moment:comparator',
   ]);
 });
