@@ -39,7 +39,7 @@ const extensionValueOffer = (() => {
   }
 
   function eligible(moment, data) {
-    if (moment === 'popup') return !!data?.id && data.isPro === false;
+    if (moment === 'popup' || moment === 'comparator') return !!data?.id && data.isPro === false;
     if (moment === 'seo_card') return data?.mode === 'authenticated' && data.isPro === false && data.score != null;
     if (moment === 'daily_ideas') return data?.batchState === 'available' && data.channelConnected === true
       && Array.isArray(data.ideas) && data.ideas.length > 0;
@@ -71,6 +71,7 @@ const extensionValueOffer = (() => {
     title.textContent = text('valueOfferTitle', 'Go further with Pro');
     const description = doc.createElement('p');
     description.textContent = result.planPreview ? text('planBenefits', 'Get a custom plan for your idea with Coach.')
+      : moment === 'comparator' ? text('compareLimit', 'Free shows 2 videos. Compare up to 10 with Pro.')
       : moment === 'popup' ? text('popupBenefits', 'Unlock Coach video plans, daily ideas and advanced metrics without Free day limits.')
       : moment === 'video_batch' ? text('valueOfferBatch', 'Compare views per hour and engagement with fresh metrics beyond the Free day limit.')
       : moment === 'daily_ideas' ? text('valueOfferIdeas', 'Get new ideas for your channel even after you use all your Free days.')
@@ -123,7 +124,7 @@ const extensionValueOffer = (() => {
     }
     card.setAttribute('data-offer-moment', moment);
     if (moment === 'video_batch') wins.before(card);
-    else if (moment === 'daily_ideas' || moment === 'popup') wins.append(card);
+    else if (moment === 'daily_ideas' || moment === 'popup' || moment === 'comparator') wins.append(card);
     else wins.after(card);
     void update('value_offer_shown');
     observeVisibility(card, isVisible, update);

@@ -16,7 +16,7 @@ import type { Lang } from '@/lib/language';
 
 export const VALUE_OFFER_CAMPAIGN = 'value_moment';
 
-export const VALUE_OFFER_MOMENTS = ['seo_card', 'video_batch', 'daily_ideas', 'popup'] as const;
+export const VALUE_OFFER_MOMENTS = ['seo_card', 'video_batch', 'daily_ideas', 'popup', 'comparator'] as const;
 export type ValueOfferMoment = typeof VALUE_OFFER_MOMENTS[number];
 
 export function isValueOfferMoment(value: unknown): value is ValueOfferMoment {

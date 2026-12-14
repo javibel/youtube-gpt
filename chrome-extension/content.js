@@ -2209,6 +2209,7 @@ function readVphCache(id) {
  return data;
 }
 function retireBatchViews() {
+ if (typeof extensionComparator !== 'undefined') extensionComparator.reset();
  document.querySelectorAll('[data-offer-moment="video_batch"]').forEach(node=>node.remove());
  batchViewRevision++;badgeBatchOriginal?.retire();vphCache.clear();hideHoverCard();
  document.querySelectorAll('[data-extension-quota="video-batch"]').forEach(node=>node.remove());
@@ -2241,7 +2242,7 @@ async function readBadgeBatches(videoIds) {
    for(const value of data.videos){
     check();if(!requested.includes(value.videoId)||data.expiresAt<=Date.now())throw Error('No se pudo confirmar el lote.');
     const copy=Object.freeze({...value,...(data.basicOnly===true?{basicOnly:true}:{})}),own={revision,href,deadline,expiresAt:data.expiresAt};batchViewReceipts.set(copy,own);vphCache.set(copy.videoId,copy);
-    setTimeout(()=>{if(vphCache.get(copy.videoId)===copy){vphCache.delete(copy.videoId);document.querySelectorAll('.ytv-thumb-badge').forEach(node=>node.remove());hideHoverCard();}},Math.max(1,Math.min(55000,data.expiresAt-Date.now())));
+    setTimeout(()=>{if(vphCache.get(copy.videoId)===copy){vphCache.delete(copy.videoId);if(typeof extensionComparator !== 'undefined') extensionComparator.expire(copy.videoId);document.querySelectorAll('.ytv-thumb-badge').forEach(node=>node.remove());hideHoverCard();}},Math.max(1,Math.min(55000,data.expiresAt-Date.now())));
    }
    if (typeof extensionValueOffer !== 'undefined' && data.mode === 'authenticated') {
      // YouTube keeps inactive routes mounted. Only insert into the current results.
@@ -2318,6 +2319,7 @@ async function processBadgeBatch(videoIds) {
     containers.forEach(thumb => {
       if(!thumb.isConnected||extractVideoIdFromThumb(thumb)!==id)return;
       wireThumbHoverCard(thumb, id); // wired once even if the badge itself was already there
+      if (typeof extensionComparator !== 'undefined') extensionComparator.attach(thumb, id);
       if (thumb.querySelector('.ytv-thumb-badge')) return;
       thumb.style.position = 'relative';
       const badge = document.createElement('div');

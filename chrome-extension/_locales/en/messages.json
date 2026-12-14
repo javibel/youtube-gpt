@@ -265,5 +265,23 @@
   },
   "planBenefits": {
     "message": "Get a custom plan for your idea with Coach."
+  },
+  "compare": {
+    "message": "Compare"
+  },
+  "compareAge": {
+    "message": "Age (h)"
+  },
+  "compareAvg": {
+    "message": "Avg VPH"
+  },
+  "compareNote": {
+    "message": "Lifetime views per hour, not current speed. — = unavailable."
+  },
+  "compareLimit": {
+    "message": "Free shows 2 videos. Compare up to 10 with Pro."
+  },
+  "compareRemove": {
+    "message": "Remove"
   }
 }

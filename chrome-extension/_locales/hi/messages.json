@@ -265,5 +265,23 @@
   },
   "planBenefits": {
     "message": "Coach से अपने आइडिया के लिए खास प्लान पाएँ।"
+  },
+  "compare": {
+    "message": "तुलना करें"
+  },
+  "compareAge": {
+    "message": "उम्र (घंटे)"
+  },
+  "compareAvg": {
+    "message": "औसत VPH"
+  },
+  "compareNote": {
+    "message": "प्रकाशन से अब तक प्रति घंटे औसत व्यू, वर्तमान गति नहीं। — = डेटा उपलब्ध नहीं।"
+  },
+  "compareLimit": {
+    "message": "Free में 2 वीडियो देखें। Pro में 10 तक की तुलना करें।"
+  },
+  "compareRemove": {
+    "message": "हटाएँ"
   }
 }

@@ -265,5 +265,23 @@
   },
   "planBenefits": {
     "message": "Erhalte vom Coach einen individuellen Plan für deine Idee."
+  },
+  "compare": {
+    "message": "Vergleichen"
+  },
+  "compareAge": {
+    "message": "Alter (Std.)"
+  },
+  "compareAvg": {
+    "message": "Ø VPH"
+  },
+  "compareNote": {
+    "message": "Aufrufe pro Stunde seit Veröffentlichung, keine Live-Rate. — = keine Daten."
+  },
+  "compareLimit": {
+    "message": "Free zeigt 2 Videos. Mit Pro bis zu 10 vergleichen."
+  },
+  "compareRemove": {
+    "message": "Entfernen"
   }
 }

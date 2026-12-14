@@ -325,7 +325,7 @@ test('only identified Free can open popup repeatedly with real counters and with
 });
 
 test('each direct click traverses the authenticated route into checkout_attempts and records the original locale', async () => {
-  for (const [context, data] of [['seo_card', result], ['daily_ideas', daily], ['video_batch', batch], ['popup', free]]) {
+  for (const [context, data] of [['seo_card', result], ['daily_ideas', daily], ['video_batch', batch], ['popup', free], ['comparator', free]]) {
     const h = harness();
     h.signIn('own');
     const card = await panel(context === 'popup' ? asPopup(h) : h, 'de').show(data, undefined, undefined, context);

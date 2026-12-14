@@ -10,9 +10,9 @@ const json = file => JSON.parse(fs.readFileSync(path.join(root, file), 'utf8'));
 const catalog = locale => json('_locales/' + locale + '/messages.json');
 const locales = ['de', 'en', 'es', 'fr', 'hi', 'id', 'pt_BR'];
 
-test('Chrome 2.18.0 includes all seven catalogs with the same keys and valid store metadata', () => {
+test('Chrome 2.19.0 includes all seven catalogs with the same keys and valid store metadata', () => {
   const manifest = json('manifest.json');
-  assert.equal(manifest.version, '2.18.0');
+  assert.equal(manifest.version, '2.19.0');
   assert.equal(manifest.default_locale, 'en');
   assert.deepEqual(fs.readdirSync(path.join(root, '_locales')).sort(), locales);
   const keys = Object.keys(catalog('en')).sort();

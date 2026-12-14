@@ -19,6 +19,10 @@ export function funnelEnabled() {
 export function readUpgradeEvent(value: unknown) {
   if (!value || typeof value !== 'object') return null;
   const { event, source, feature, ref, moment, lang } = value as Record<string, unknown>;
+  if (event === 'comparator_opened' || event === 'comparator_limit_hit') {
+    if (source !== 'extension' || moment !== 'comparator' || !isLang(lang) || !isRef(ref)) return null;
+    return { event, source, moment, lang, ref } as const;
+  }
   if (event === 'value_offer_visible' || event === 'checkout_started_from_extension'
       || event === 'value_offer_shown' || event === 'value_offer_clicked' || event === 'value_offer_dismissed') {
     if (source !== 'extension' || (moment !== 'seo_quick_wins' && !isValueOfferMoment(moment)) || !isLang(lang) || !isRef(ref)) return null;

@@ -265,5 +265,23 @@
   },
   "planBenefits": {
     "message": "Le Coach crée un plan personnalisé pour votre idée."
+  },
+  "compare": {
+    "message": "Comparer"
+  },
+  "compareAge": {
+    "message": "Ancienneté (h)"
+  },
+  "compareAvg": {
+    "message": "VPH moyen"
+  },
+  "compareNote": {
+    "message": "Vues par heure depuis la publication, pas en temps réel. — = indisponible."
+  },
+  "compareLimit": {
+    "message": "Free affiche 2 vidéos. Comparez-en jusqu’à 10 avec Pro."
+  },
+  "compareRemove": {
+    "message": "Retirer"
   }
 }

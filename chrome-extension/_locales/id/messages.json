@@ -265,5 +265,23 @@
   },
   "planBenefits": {
     "message": "Dapatkan rencana khusus untuk ide Anda dari Coach."
+  },
+  "compare": {
+    "message": "Bandingkan"
+  },
+  "compareAge": {
+    "message": "Usia (jam)"
+  },
+  "compareAvg": {
+    "message": "VPH rata-rata"
+  },
+  "compareNote": {
+    "message": "Rata-rata penayangan per jam sejak terbit, bukan kecepatan saat ini. — = tanpa data."
+  },
+  "compareLimit": {
+    "message": "Free menampilkan 2 video. Bandingkan hingga 10 dengan Pro."
+  },
+  "compareRemove": {
+    "message": "Hapus"
   }
 }

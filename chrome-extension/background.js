@@ -386,7 +386,7 @@ async function openValueCheckout(msg, sender) {
   const { moment, lang } = msg;
   const caller = dailyIdeasCaller(sender);
   if (!caller || !lang || uiLocale(lang) !== lang ||
-      !(caller.popup ? ['popup', 'daily_ideas'] : ['seo_card', 'video_batch', 'daily_ideas']).includes(moment)) return null;
+      !(caller.popup ? ['popup', 'daily_ideas'] : ['seo_card', 'video_batch', 'daily_ideas', 'comparator']).includes(moment)) return null;
   try {
     return await openQuotaCheckout({ lang: lang === 'es' ? 'es' : 'en' }, sender, msg);
   } catch {
@@ -402,7 +402,7 @@ async function openQuotaCheckout(msg, sender, offer) {
  const receipt = identity && identityReadReceipts.get(identity);
  if (!receipt || receipt.revision !== revision || revision !== identityRevision) throw Error('not_logged_in');
  if (offer) {
-   const key = offer.moment === 'popup' ? 'ytv_popup_offer:' + identity.id : valueOfferKey(identity.id);
+   const key = offer.moment === 'comparator' ? 'ytv_compare_offer:' + identity.id : offer.moment === 'popup' ? 'ytv_popup_offer:' + identity.id : valueOfferKey(identity.id);
    const state = (await chrome.storage.local.get(key))[key];
    if (identity.isPro !== false || !state?.shown || state.dismissed || state.ref !== offer.ref ||
        state.lang !== offer.lang || state.moment !== offer.moment || revision !== identityRevision) throw Error('checkout_unconfirmed');
@@ -456,10 +456,10 @@ async function updateValueOffer(msg, sender) {
   const caller = dailyIdeasCaller(sender);
   const { moment, lang, event } = msg;
   const popup = moment === 'popup';
-  if (!caller || (popup ? !caller.popup : (caller.popup && moment !== 'daily_ideas') || !['seo_card', 'video_batch', 'daily_ideas'].includes(moment)) || !lang || uiLocale(lang) !== lang) return null;
+  if (!caller || (popup ? !caller.popup : (caller.popup && moment !== 'daily_ideas') || !['seo_card', 'video_batch', 'daily_ideas', 'comparator'].includes(moment)) || !lang || uiLocale(lang) !== lang) return null;
   const claim = msg.type === 'CLAIM_VALUE_OFFER';
   // Avoid a fresh identity request for every batch during cooldown. Recheck under the queue below.
-  if (claim && !popup) {
+  if (claim && !popup && moment !== 'comparator') {
     const { ytv_user } = await chrome.storage.local.get('ytv_user');
     if (ytv_user?.id) {
       const key = valueOfferKey(ytv_user.id);
@@ -477,13 +477,13 @@ async function updateValueOffer(msg, sender) {
     if (!/^[a-f0-9]{64}$/.test(token ?? '') || !user?.id || user.isPro !== false
       || (claim && (identity.id !== user.id || receipt.token !== token || receipt.revision !== revision
         || receipt.expiresAt <= Date.now()))) return null;
-    const key = popup ? 'ytv_popup_offer:' + user.id : valueOfferKey(user.id);
+    const key = moment === 'comparator' ? 'ytv_compare_offer:' + user.id : popup ? 'ytv_popup_offer:' + user.id : valueOfferKey(user.id);
     const state = (await chrome.storage.local.get(key))[key];
     if (revision !== identityRevision || await getToken() !== token || revision !== identityRevision) return null;
     const now = Date.now();
     const dismissals = state?.dismissals ?? 0;
     if (claim) {
-      if (!popup && offerPaused(state)) return null;
+      if (!popup && moment !== 'comparator' && offerPaused(state)) return null;
       const ref = crypto.randomUUID();
       await chrome.storage.local.set({ [key]: { ref, lang, moment, at: now, dismissals } });
       return revision === identityRevision ? { ref, ...(popup ? { quota: receipt.quota } : {}), trialEligible: receipt.trialEligible === true } : null;
@@ -1266,6 +1266,12 @@ async function handleMessage(msg,sender) {
     return requested;
   }
   if (msg.type === 'CLAIM_VALUE_OFFER' || msg.type === 'UPDATE_VALUE_OFFER') return updateValueOffer(msg, sender);
+  if (msg.type === 'TRACK_COMPARATOR' && bestTimeCaller(sender) &&
+      ['comparator_opened', 'comparator_limit_hit'].includes(msg.event) && msg.lang && uiLocale(msg.lang) === msg.lang) {
+    const token = await getToken();
+    if (token) await trackExtensionEvent(token, { event: msg.event, moment: 'comparator', lang: msg.lang, ref: crypto.randomUUID() }).catch(() => {});
+    return { ok: true };
+  }
   if (msg.type === 'TRACK_UPGRADE') {
     try {
       if (!dailyIdeasCaller(sender)) return { ok: true };
