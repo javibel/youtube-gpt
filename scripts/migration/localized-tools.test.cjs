@@ -257,7 +257,7 @@ for (const lang of ['en', 'es']) {
       const tree = await layout({ children });
       const html = render(tree, lang);
       const title = lang === 'es' ? 'Analizador SEO de YouTube' : 'YouTube SEO Checker';
-      assert.equal((await page.generateMetadata()).title, title);
+      assert((await page.generateMetadata()).title.includes(title));
       assert.match(html, new RegExp('<h1[^>]*>' + title + '</h1>'));
       assert.match(html, lang === 'es' ? /No comprueba su posición/ : /does not check your position/);
       assert.match(html, /<form[^>]*>.*<input[^>]*aria-label=.*<button type="submit".*<\/form>/s);

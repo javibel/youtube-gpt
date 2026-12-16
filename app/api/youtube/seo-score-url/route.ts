@@ -61,8 +61,8 @@ function checkTitle(title: string, desc: string): CheckItem[] {
       label: { es: 'Número en el título', en: 'Number in title' },
       passed: /\d/.test(title),
       detail: {
-        es: /\d/.test(title) ? 'Tiene números (mejora CTR)' : 'Sin números. Los títulos con números tienen +36% CTR',
-        en: /\d/.test(title) ? 'Has numbers (improves CTR)' : 'No numbers. Titles with numbers get +36% CTR',
+        es: /\d/.test(title) ? 'El título incluye un número' : 'Sin números. Si tu vídeo tiene una cifra concreta, prueba a ponerla',
+        en: /\d/.test(title) ? 'The title includes a number' : 'No numbers. If your video has a concrete figure, try including it',
       },
       weight: 5,
     },
@@ -71,8 +71,8 @@ function checkTitle(title: string, desc: string): CheckItem[] {
       label: { es: 'Capitalización', en: 'Capitalization' },
       passed: title !== title.toUpperCase(),
       detail: {
-        es: title === title.toUpperCase() ? 'TODO MAYÚSCULAS penaliza desde sept 2025' : 'Capitalización correcta',
-        en: title === title.toUpperCase() ? 'ALL CAPS penalized since Sept 2025' : 'Capitalization OK',
+        es: title === title.toUpperCase() ? 'Todo en mayúsculas: cuesta más de leer' : 'Capitalización correcta',
+        en: title === title.toUpperCase() ? 'All caps: harder to read' : 'Capitalization OK',
       },
       weight: 4,
     },
@@ -281,8 +281,8 @@ export async function POST(request: Request) {
         label: { es: 'Thumbnail personalizado', en: 'Custom thumbnail' },
         passed: snippet.thumbnails ? Object.keys(snippet.thumbnails).length >= 4 : false,
         detail: {
-          es: 'Los thumbnails personalizados obtienen hasta +30% CTR',
-          en: 'Custom thumbnails get up to +30% CTR',
+          es: 'Una miniatura propia te deja elegir qué ve la gente antes de hacer clic',
+          en: 'A custom thumbnail lets you choose what people see before they click',
         },
         weight: 8,
       },

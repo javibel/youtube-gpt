@@ -1524,8 +1524,8 @@ function handleCopy(id: string, out: string) {
               <p className="font-mono-jb text-[13px] tracking-wider uppercase mb-2 inline-flex items-center gap-1.5" style={{ color: 'var(--yellow)' }}><StarIcon size={12} /> {t('TIP DEL DÍA', 'TIP OF THE DAY')}</p>
               <p className="text-sm leading-relaxed" style={{ color: 'var(--yv-text-2)' }}>
                 {dailyTip ? t(dailyTip.es, dailyTip.en) : t(
-                  'Los títulos con un número específico (7, 23, 147) superan a los genéricos en un 36% de CTR. Prueba \u201c7 errores...\u201d la próxima vez.',
-                  'Titles with a specific number (7, 23, 147) outperform generic ones by 36% CTR. Try \u201c7 mistakes...\u201d next time.'
+                  'Un número concreto (7, 23, 147) en el título deja claro qué se va a encontrar quien hace clic. Prueba \u201c7 errores...\u201d la próxima vez.',
+                  'A specific number (7, 23, 147) in the title tells people exactly what they will get. Try \u201c7 mistakes...\u201d next time.'
                 )}
               </p>
             </div>

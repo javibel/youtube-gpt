@@ -7,7 +7,7 @@ function todayUTC(): string {
 
 // 60 tips — rotated by day-of-year so the fallback is never the same two days in a row
 const TIPS: { es: string; en: string }[] = [
-  { es: 'Los títulos con un número específico (7, 23, 147) superan a los genéricos en un 36% de CTR. Prueba "7 errores..." la próxima vez.', en: 'Titles with a specific number (7, 23, 147) outperform generic ones by 36% CTR. Try "7 mistakes..." next time.' },
+  { es: 'Un número concreto (7, 23, 147) en el título deja claro qué se va a encontrar quien hace clic. Prueba "7 errores..." la próxima vez.', en: 'A specific number (7, 23, 147) in the title tells people exactly what they will get. Try "7 mistakes..." next time.' },
   { es: 'Las primeras 48 horas de un vídeo son críticas. YouTube analiza el CTR y la retención inicial para decidir si lo recomienda.', en: 'The first 48 hours of a video are critical. YouTube analyzes initial CTR and retention to decide whether to recommend it.' },
   { es: 'Los vídeos entre 8 y 15 minutos tienen el mejor equilibrio entre retención y monetización en la mayoría de nichos.', en: 'Videos between 8 and 15 minutes have the best balance of retention and monetization in most niches.' },
   { es: 'Publicar a la misma hora cada semana entrena a tu audiencia a esperarte. La consistencia supera a la frecuencia.', en: 'Publishing at the same time each week trains your audience to expect you. Consistency beats frequency.' },

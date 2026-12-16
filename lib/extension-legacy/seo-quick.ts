@@ -30,7 +30,7 @@ function checkTitle(title: string, desc: string, lang: string): CheckResult[] {
       key: 'title_number',
       label: t('Número en título', 'Number in title'),
       passed: /\d/.test(title),
-      detail: /\d/.test(title) ? t('Tiene números (+36% CTR)', 'Has numbers (+36% CTR)') : t('Sin números', 'No numbers'),
+      detail: /\d/.test(title) ? t('Tiene números', 'Has numbers') : t('Sin números', 'No numbers'),
       weight: 5,
     },
     {
