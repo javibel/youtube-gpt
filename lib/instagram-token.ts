@@ -9,7 +9,7 @@ const APP_ID = '1290699529863328'; // public Instagram app ID
 const SCOPE = 'instagram_business_basic,instagram_business_content_publish';
 export const INSTAGRAM_REDIRECT = 'https://ytubviral.com/api/instagram/callback';
 const REFRESH_WHEN_UNDER_MS = 45 * 86_400_000;
-const STATE_TTL_MS = 15 * 60_000;
+const STATE_TTL_MS = 24 * 3_600_000; // the link is sent to the owner, who may open it later
 
 function key(purpose: string) {
   const secret = (process.env.AUTH_SECRET || process.env.NEXTAUTH_SECRET)?.trim();
