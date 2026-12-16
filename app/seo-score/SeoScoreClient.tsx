@@ -74,17 +74,17 @@ function VideoCard({ video, lang, expanded, onToggle }: { video: VideoScore; lan
   const fallback = legacyLang(lang);
 
   return (
-    <div className="yv-card overflow-hidden transition-all p-0">
+    <div className="yv-card overflow-hidden [overflow-wrap:anywhere] transition-all p-0">
       <button
         onClick={onToggle}
         className="w-full flex items-center gap-4 p-4 text-left hover:bg-white/[0.03] transition"
       >
         {video.thumbnail && (
-          <img src={video.thumbnail} alt="" className="w-28 h-16 rounded-lg object-cover flex-shrink-0" />
+          <img src={video.thumbnail} alt="" className="hidden sm:block w-28 h-16 rounded-lg object-cover flex-shrink-0" />
         )}
         <div className="flex-1 min-w-0">
           <p className="text-white font-display font-semibold text-sm truncate">{video.title || video.videoId}</p>
-          <div className="flex items-center gap-3 mt-1">
+          <div className="flex flex-wrap items-center gap-x-3 mt-1">
             <span className="font-mono-jb text-[13px]" style={{ color: 'var(--yv-text-3)' }}>
               {fmtNum(video.views)} {toolText(lang, 'views')}
             </span>

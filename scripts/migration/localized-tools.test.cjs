@@ -32,6 +32,7 @@ const none = () => null;
 const cache = new Map();
 let headers;
 let inputs = [];
+let featureSegment = null;
 const mocks = {
 
   'next-auth': () => ({ auth: handler => handler }),
@@ -43,7 +44,7 @@ const mocks = {
   '@/components/PrivateVideoReviewPanel': none,
   './auth.config': { authConfig: {} },
   '@/lib/demo-data': { getDemoResponse: () => null },
-  'next/navigation': { notFound: () => { throw Error('404'); } },
+  'next/navigation': { useSelectedLayoutSegment: () => featureSegment, notFound: () => { throw Error('404'); } },
 };
 
 function load(relative) {
@@ -59,7 +60,7 @@ function load(relative) {
     fileName: filename,
     compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS, esModuleInterop: true, target: ts.ScriptTarget.ES2022 },
   });
-  const localRequire = id => id === 'react' && /(?:TitleAnalyzerClient|CtrCalculatorClient|LocalThumbnailPreview)\.tsx$/.test(filename)
+  const localRequire = id => id === 'react' && /(?:SeoScoreClient|TitleAnalyzerClient|CtrCalculatorClient|LocalThumbnailPreview)\.tsx$/.test(filename)
     ? { ...React, useState: initial => React.useState(inputs.length ? inputs.shift() : initial) }
     : Object.hasOwn(mocks, id) ? mocks[id]
     : id.startsWith('@/') ? load(id.slice(2))
@@ -244,3 +245,30 @@ test('campaign survives signup, store, low CTR, niche and full-tool links', asyn
   for (const path of ['/signup', '/generate', '/thumbnail-preview', '/best-time']) assert(destinations.has(path));
   assert([...destinations].some(path => path.startsWith('/detail/')));
 });
+
+for (const lang of ['en', 'es']) {
+  test('/features/seo-score renders a public form and defers attributed signup in ' + lang, async () => {
+    headers = new Headers({ 'x-ytv-render-language': lang });
+    featureSegment = 'seo-score';
+    try {
+      const page = load('app/features/seo-score/page');
+      const layout = load('app/features/layout').default;
+      const children = await page.default({ searchParams: Promise.resolve({ utm_content: 'pizza', utm_source: 'youtube' }) });
+      const tree = await layout({ children });
+      const html = render(tree, lang);
+      const title = lang === 'es' ? 'Analizador SEO de YouTube' : 'YouTube SEO Checker';
+      assert.equal((await page.generateMetadata()).title, title);
+      assert.match(html, new RegExp('<h1[^>]*>' + title + '</h1>'));
+      assert.match(html, lang === 'es' ? /No comprueba su posición/ : /does not check your position/);
+      assert.match(html, /<form[^>]*>.*<input[^>]*aria-label=.*<button type="submit".*<\/form>/s);
+      assert.doesNotMatch(html, /href="\/signup/);
+      const result = { videoId: 'example', title: 'Example', score: 73, checklist: [] };
+      inputs = ['https://youtu.be/example', false, result, '', result.videoId];
+      const scored = render(tree, lang);
+      assert.match(scored, />73<.*data-tool-result="seo-score".*href="\/signup\?[^"]*utm_source=youtube[^"]*utm_content=pizza/s);
+    } finally {
+      inputs = [];
+      featureSegment = null;
+    }
+  });
+}
