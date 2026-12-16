@@ -1,0 +1,6 @@
+CREATE TABLE IF NOT EXISTS service_credentials (
+  name TEXT PRIMARY KEY,
+  sealed TEXT NOT NULL,
+  "expiresAt" TIMESTAMP(3) NOT NULL,
+  "updatedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP
+);

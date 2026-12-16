@@ -1627,3 +1627,13 @@ model ExtensionVideoSnapshot {
   @@id([userId, videoId])
   @@map("extension_video_snapshots")
 }
+
+// Service tokens issued to the app itself, sealed with AES-256-GCM.
+model ServiceCredential {
+  name      String   @id
+  sealed    String
+  expiresAt DateTime
+  updatedAt DateTime @default(now()) @updatedAt
+
+  @@map("service_credentials")
+}

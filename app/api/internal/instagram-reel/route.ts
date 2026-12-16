@@ -1,6 +1,7 @@
-import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
+import { createHash, timingSafeEqual } from 'node:crypto';
 import { del } from '@vercel/blob';
 import { generateClientTokenFromReadWriteToken } from '@vercel/blob/client';
+import { instagramConnectUrl, instagramToken } from '@/lib/instagram-token';
 
 // Publishes our own vertical videos as Instagram Reels. The caller drives one
 // step per request (upload token -> container -> status -> publish), so no
@@ -23,19 +24,19 @@ export async function POST(request: Request) {
   const auth = request.headers.get('authorization') || '';
   if (!timingSafeEqual(digest(auth), digest('Bearer ' + secret))) return reply(401);
 
+  const input = await request.json().catch(() => null);
+  if (!input || typeof input !== 'object') return reply(400);
+  if (input.action === 'connect-url') return reply(200, { url: instagramConnectUrl() });
+
   const account = process.env.INSTAGRAM_ACCOUNT_ID?.trim();
-  const token = process.env.INSTAGRAM_ACCESS_TOKEN?.trim();
+  const { token, proof } = await instagramToken();
   const blobToken = process.env.BLOB_READ_WRITE_TOKEN?.trim();
   const store = blobToken?.match(/^vercel_blob_rw_([a-zA-Z0-9]+)_/)?.[1]?.toLowerCase();
   if (!account || !token || !blobToken || !store) return reply(503);
 
-  const input = await request.json().catch(() => null);
-  if (!input || typeof input !== 'object') return reply(400);
-
-  const appSecret = process.env.META_APP_SECRET?.trim();
   const credentials: Record<string, string> = {
     access_token: token,
-    ...(appSecret ? { appsecret_proof: createHmac('sha256', appSecret).update(token).digest('hex') } : {}),
+    ...(proof ? { appsecret_proof: proof } : {}),
   };
   const graph = async (method: 'GET' | 'POST', path: string, fields: Record<string, string>) => {
     const url = `${GRAPH}/${path}` + (method === 'GET' ? `?${new URLSearchParams({ ...fields, ...credentials })}` : '');
