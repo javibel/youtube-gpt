@@ -38,7 +38,7 @@ export function instagramConnectUrl() {
   });
 }
 export function validInstagramState(state: string | null) {
-  const match = state?.match(/^((\d{13})\.[0-9a-f]{32})\.([0-9a-f]{64})$/);
+  const match = state?.match(/^((\d{13})\.[0-9a-f]{32})\.([0-9a-f]{64})(?:#_?)?$/);
   if (!match || Number(match[2]) < Date.now()) return false;
   return timingSafeEqual(Buffer.from(match[3]), Buffer.from(sign(match[1])));
 }

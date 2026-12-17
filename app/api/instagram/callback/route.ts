@@ -1,6 +1,6 @@
 import { connectInstagram, validInstagramState } from '@/lib/instagram-token';
 
-// Only a link minted by our authenticated internal route carries a valid state.
+// Only a link minted by our own server carries a valid state.
 export async function GET(request: Request) {
   const params = new URL(request.url).searchParams;
   const page = (status: number, text: string) => new Response(text, {
