@@ -79,15 +79,23 @@ export async function connectInstagram(code: string): Promise<string> {
   return 'ok';
 }
 
+/** Stores a 60-day token issued by Meta's panel, only if it works and is our own account's. */
+export async function adoptInstagramToken(token: string): Promise<string> {
+  const expected = process.env.INSTAGRAM_ACCOUNT_ID?.trim();
+  if (!expected) return 'cuenta sin configurar';
+  const me = await call('https://graph.instagram.com/v19.0/me?' + new URLSearchParams({ fields: 'id,user_id,username', access_token: token }));
+  if (String(me?.user_id) !== expected && String(me?.id) !== expected) return me?.username ? 'es de otra cuenta, no de ytubviral' : detail(me);
+  await save(token, PANEL_TOKEN_SECONDS);
+  return 'ok';
+}
+
 export async function instagramToken(): Promise<{ token: string | undefined; proof: string | undefined }> {
   const row = await prisma.serviceCredential.findUnique({ where: { name: NAME } });
   if (!row || row.expiresAt.getTime() < Date.now()) {
     // A token pasted from Meta's panel: adopt it once it proves to be ours, so it renews itself from then on.
-    const token = process.env.INSTAGRAM_ACCESS_TOKEN?.trim(), expected = process.env.INSTAGRAM_ACCOUNT_ID?.trim();
-    if (!token || !expected) return { token, proof: undefined };
-    const me = await call('https://graph.instagram.com/v19.0/me?' + new URLSearchParams({ fields: 'id,user_id,username', access_token: token })).catch(() => null);
-    if (String(me?.user_id) === expected || String(me?.id) === expected) await save(token, PANEL_TOKEN_SECONDS);
-    else console.error('[instagram-token] panel token rejected', detail(me));
+    const token = process.env.INSTAGRAM_ACCESS_TOKEN?.trim();
+    const result = token && await adoptInstagramToken(token).catch(() => 'error');
+    if (result !== 'ok') console.error('[instagram-token] panel token rejected', result);
     return { token, proof: undefined };
   }
   let token = open(row.sealed);
