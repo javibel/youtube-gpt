@@ -1,4 +1,4 @@
-import { connectInstagram, validInstagramState } from '@/lib/instagram-token';
+import { connectInstagram, openAppSecret, validInstagramState } from '@/lib/instagram-token';
 
 // Only a link minted by our own server carries a valid state.
 export async function GET(request: Request) {
@@ -10,7 +10,7 @@ export async function GET(request: Request) {
   const code = params.get('code');
   if (!code) return page(400, 'Instagram no concedió el permiso.');
   try {
-    const result = await connectInstagram(code);
+    const result = await connectInstagram(code, openAppSecret(request.headers.get('cookie')));
     return result === 'ok' ? page(200, 'Instagram conectado. Ya puedes cerrar esta pestaña.') : page(502, `No se pudo conectar: ${result}`);
   } catch {
     return page(502, 'No se pudo conectar: error');

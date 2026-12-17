@@ -30,6 +30,13 @@ function open(sealed: string) {
   decipher.setAuthTag(raw.subarray(12, 28));
   return Buffer.concat([decipher.update(raw.subarray(28)), decipher.final()]).toString('utf8');
 }
+/** The app secret the owner pastes, sealed for a short-lived cookie: it only has to survive the trip to Instagram and back. */
+export const SECRET_COOKIE = 'ig_app_secret';
+export const sealAppSecret = (secret: string) => encodeURIComponent(seal(secret));
+export function openAppSecret(cookies: string | null) {
+  const value = cookies?.match(new RegExp(`(?:^|;\\s*)${SECRET_COOKIE}=([^;]+)`))?.[1];
+  try { return value ? open(decodeURIComponent(value)) : undefined; } catch { return undefined; }
+}
 const sign = (value: string) => createHmac('sha256', key('instagram-oauth-state')).update(value).digest('hex');
 
 export function instagramConnectUrl() {
@@ -57,8 +64,8 @@ async function save(token: string, expiresIn: number) {
 const detail = (body: { error_message?: string; error_type?: string; error?: { message?: string } } | null) => String(body?.error_message ?? body?.error?.message ?? body?.error_type ?? 'sin detalle').replace(/[^\p{L}\p{N} .,:;_()'-]/gu, '').slice(0, 160);
 
 /** Exchanges the callback code and stores the token, only for our own account. Returns the failing step and Instagram's reason. */
-export async function connectInstagram(code: string): Promise<string> {
-  const secret = (process.env.INSTAGRAM_APP_SECRET || process.env.META_APP_SECRET)?.trim();
+export async function connectInstagram(code: string, pasted?: string): Promise<string> {
+  const secret = (pasted || process.env.INSTAGRAM_APP_SECRET || process.env.META_APP_SECRET)?.trim();
   const expected = process.env.INSTAGRAM_ACCOUNT_ID?.trim();
   if (!secret || !expected) return 'secret';
   // Instagram appends "#_", which some phones hand back as part of the code.
