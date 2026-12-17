@@ -52,8 +52,11 @@ async function save(token: string, expiresIn: number) {
   await prisma.serviceCredential.upsert({ where: { name: NAME }, create: { name: NAME, ...data }, update: data });
 }
 
-/** Exchanges the callback code and stores the token, only for our own account. Returns a fixed reason on failure. */
-export async function connectInstagram(code: string): Promise<'ok' | 'secret' | 'code' | 'exchange' | 'account'> {
+// Instagram's own explanation (never our request), so the owner can read it out to us.
+const detail = (body: { error_message?: string; error_type?: string; error?: { message?: string } } | null) => String(body?.error_message ?? body?.error?.message ?? body?.error_type ?? 'sin detalle').replace(/[^\p{L}\p{N} .,:;_()'-]/gu, '').slice(0, 160);
+
+/** Exchanges the callback code and stores the token, only for our own account. Returns the failing step and Instagram's reason. */
+export async function connectInstagram(code: string): Promise<string> {
   const secret = (process.env.INSTAGRAM_APP_SECRET || process.env.META_APP_SECRET)?.trim();
   const expected = process.env.INSTAGRAM_ACCOUNT_ID?.trim();
   if (!secret || !expected) return 'secret';
@@ -62,11 +65,11 @@ export async function connectInstagram(code: string): Promise<'ok' | 'secret' | 
     body: new URLSearchParams({ client_id: APP_ID, client_secret: secret, grant_type: 'authorization_code', redirect_uri: INSTAGRAM_REDIRECT, code }),
   });
   const first = short?.access_token ?? short?.data?.[0]?.access_token;
-  if (!first) return /secret/i.test(String(short?.error_message)) ? 'secret' : 'code';
+  if (!first) return `code (${detail(short)})`;
   const long = await call('https://graph.instagram.com/access_token?' + new URLSearchParams({ grant_type: 'ig_exchange_token', client_secret: secret, access_token: first }));
-  if (!long?.access_token || !(long.expires_in > 0)) return 'exchange';
+  if (!long?.access_token || !(long.expires_in > 0)) return `exchange (${detail(long)})`;
   const me = await call('https://graph.instagram.com/v19.0/me?' + new URLSearchParams({ fields: 'id,user_id,username', access_token: long.access_token }));
-  if (String(me?.user_id) !== expected && String(me?.id) !== expected) return 'account';
+  if (String(me?.user_id) !== expected && String(me?.id) !== expected) return me?.username ? `account (@${me.username})` : `account (${detail(me)})`;
   await save(long.access_token, long.expires_in);
   return 'ok';
 }
