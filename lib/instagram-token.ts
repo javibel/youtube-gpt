@@ -9,6 +9,7 @@ const APP_ID = '1290699529863328'; // public Instagram app ID
 const SCOPE = 'instagram_business_basic,instagram_business_content_publish';
 export const INSTAGRAM_REDIRECT = 'https://ytubviral.com/api/instagram/callback';
 const REFRESH_WHEN_UNDER_MS = 45 * 86_400_000;
+const PANEL_TOKEN_SECONDS = 59 * 86_400; // the panel issues 60-day tokens without saying so
 const STATE_TTL_MS = 24 * 3_600_000; // the link is sent to the owner, who may open it later
 
 function key(purpose: string) {
@@ -62,24 +63,14 @@ export async function connectInstagram(code: string): Promise<string> {
   if (!secret || !expected) return 'secret';
   // Instagram appends "#_", which some phones hand back as part of the code.
   const clean = code.replace(/#_?$/, '');
-  const exchange = (redirect_uri: string, client_secret = secret) => {
+  const exchange = (redirect_uri: string) => {
     const form = new FormData();
-    for (const [name, value] of Object.entries({ client_id: APP_ID, client_secret, grant_type: 'authorization_code', redirect_uri, code: clean })) form.append(name, value);
+    for (const [name, value] of Object.entries({ client_id: APP_ID, client_secret: secret, grant_type: 'authorization_code', redirect_uri, code: clean })) form.append(name, value);
     return call('https://api.instagram.com/oauth/access_token', { method: 'POST', body: form });
   };
-  // A rejected exchange leaves the code usable, so one visit can try how Instagram may have normalised the address.
-  let first: string | undefined, reason = '';
-  for (const redirect of [INSTAGRAM_REDIRECT, `${INSTAGRAM_REDIRECT}/`, INSTAGRAM_REDIRECT.replace('://', '://www.')]) {
-    const short = await exchange(redirect);
-    first = short?.access_token ?? short?.data?.[0]?.access_token;
-    if (first) break;
-    reason ||= detail(short);
-  }
-  if (!first) {
-    // Same answer with an invented secret means Instagram never got as far as judging ours.
-    const control = detail(await exchange(INSTAGRAM_REDIRECT, '0'.repeat(32)));
-    return `code${clean === code ? '' : ' #'} (${reason}) / control (${control === reason ? 'igual' : control})`;
-  }
+  const short = await exchange(INSTAGRAM_REDIRECT);
+  const first = short?.access_token ?? short?.data?.[0]?.access_token;
+  if (!first) return `code (${detail(short)})`; // even a rejected exchange spends the code
   const long = await call('https://graph.instagram.com/access_token?' + new URLSearchParams({ grant_type: 'ig_exchange_token', client_secret: secret, access_token: first }));
   if (!long?.access_token || !(long.expires_in > 0)) return `exchange (${detail(long)})`;
   const me = await call('https://graph.instagram.com/v19.0/me?' + new URLSearchParams({ fields: 'id,user_id,username', access_token: long.access_token }));
@@ -90,9 +81,14 @@ export async function connectInstagram(code: string): Promise<string> {
 
 export async function instagramToken(): Promise<{ token: string | undefined; proof: string | undefined }> {
   const row = await prisma.serviceCredential.findUnique({ where: { name: NAME } });
-  if (!row) {
-    const token = process.env.INSTAGRAM_ACCESS_TOKEN?.trim(), secret = process.env.META_APP_SECRET?.trim();
-    return { token, proof: token && secret ? createHmac('sha256', secret).update(token).digest('hex') : undefined };
+  if (!row || row.expiresAt.getTime() < Date.now()) {
+    // A token pasted from Meta's panel: adopt it once it proves to be ours, so it renews itself from then on.
+    const token = process.env.INSTAGRAM_ACCESS_TOKEN?.trim(), expected = process.env.INSTAGRAM_ACCOUNT_ID?.trim();
+    if (!token || !expected) return { token, proof: undefined };
+    const me = await call('https://graph.instagram.com/v19.0/me?' + new URLSearchParams({ fields: 'id,user_id,username', access_token: token })).catch(() => null);
+    if (String(me?.user_id) === expected || String(me?.id) === expected) await save(token, PANEL_TOKEN_SECONDS);
+    else console.error('[instagram-token] panel token rejected', detail(me));
+    return { token, proof: undefined };
   }
   let token = open(row.sealed);
   const left = row.expiresAt.getTime() - Date.now();
