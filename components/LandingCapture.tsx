@@ -25,7 +25,7 @@ export default function LandingCapture() {
       // "unknown" case under useless self-referrals.
       if (!sessionStorage.getItem('ytv_referrer') && document.referrer) {
         const host = new URL(document.referrer).hostname;
-        if (host !== location.hostname) {
+        if (host !== location.hostname && host !== 'accounts.google.com') {
           sessionStorage.setItem('ytv_referrer', document.referrer);
         }
       }

@@ -10,6 +10,7 @@ import ClarityAnalytics from "@/components/ClarityAnalytics";
 import UTMCapture from "@/components/UTMCapture";
 import AffiliateCapture from "@/components/AffiliateCapture";
 import LandingCapture from "@/components/LandingCapture";
+import SignupOrigin from '@/components/SignupOrigin';
 import CookieConsent from "@/components/CookieConsent";
 import Toaster from "@/components/Toaster";
 import { getServerLang } from "@/lib/server-lang";
@@ -109,6 +110,7 @@ export default async function RootLayout({
                 ytv_aff) deben existir para cualquier lectura que dependa del
                 orden de montaje, no solo para las que ya leen en submit. */}
             <Suspense fallback={null}><PageViewTracker /></Suspense>
+            <SignupOrigin />
             <ClarityAnalytics />
             <Suspense fallback={null}><UTMCapture /></Suspense>
             <Suspense fallback={null}><AffiliateCapture /></Suspense>
