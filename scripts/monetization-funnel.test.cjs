@@ -22,7 +22,7 @@ function tracking({ enabled = true, fail = false, paid = false, noSession = fals
   };
   const NextResponse = { json(body, init) {
     const res = Response.json(body, init);
-    res.cookies = { set() {} };
+    res.cookies = { set() { throw Error('tracking must not set cookies'); }, delete() {} };
     return res;
   } };
   const deps = {
@@ -46,7 +46,7 @@ function tracking({ enabled = true, fail = false, paid = false, noSession = fals
       method: 'POST', headers: { host: 'example.invalid', ...(bearer ? { authorization: 'Bearer synthetic' } : {}) },
       body: JSON.stringify(body),
     });
-    req.cookies = { get: () => ({ value: 'a'.repeat(32) }) };
+    req.cookies = { get: () => ({ value: 'a'.repeat(32) }), has: () => true };
     return POST(req);
   };
   return { funnel, post, deferred, events, views };
@@ -72,7 +72,7 @@ test('web and extension events use authenticated owners and pricing stores only 
   assert.deepEqual(h.events.map(e => e.action), ['funnel:upgrade_shown:web:video-tips', 'funnel:upgrade_clicked:extension:generate']);
   assert(h.events.every(e => e.userId === user.id));
   assert.equal(h.events[1].id, 'funnel:upgrade_clicked:' + ref);
-  assert.equal(JSON.stringify(h.views[0].funnelContext), JSON.stringify({ origin: 'extension', feature: 'generate', ref }));
+  assert.equal(JSON.stringify(h.views[0].funnelContext), JSON.stringify({ origin: 'extension', feature: 'generate', ref, lang: 'en' }));
 });
 
 test('anonymous pricing still separates direct from legacy extension UTM traffic', async () => {

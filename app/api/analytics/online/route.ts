@@ -8,15 +8,15 @@ export const dynamic = 'force-dynamic';
 //
 // 30/08/2026: no existia nada parecido — solo se podian ver totales agregados por
 // dia, asi que era imposible saber si habia alguien en la web en este momento ni
-// que estaba mirando. Una "sesion" es la cookie anonima ytv_sid que pone
-// /api/track; se considera activa si ha registrado alguna vista en los ultimos
-// `minutes` minutos (5 por defecto, que es lo que suele durar una pagina abierta).
+// que estaba mirando. 20/12/2026: sin cookie de visitante, los registrados se agrupan
+// por cuenta y de los anonimos solo se listan sus paginas vistas, sin saber cuantas
+// personas son. Ventana de `minutes` minutos (5 por defecto).
 //
 // El trafico propio (dev, bots, cuentas internas) se excluye salvo que se pida:
 // con este volumen, un smoke test disparandose haria parecer que hay gente.
 
 type Row = {
-  session_id: string | null;
+  user_id: string | null;
   last_path: string;
   last_seen: Date;
   first_seen: Date;
@@ -37,42 +37,27 @@ export async function GET(req: NextRequest) {
   const includeInternal = sp.get('includeInternal') === '1';
   const since = new Date(Date.now() - minutes * 60 * 1000);
 
-  // DISTINCT ON por sesion: nos quedamos con su ultima vista, que es donde esta
-  // ahora. Los agregados (hits, inicio) se calculan aparte y se unen.
+  // Registrados: una fila por cuenta, con su ultima pagina. Anonimos: una por vista.
   const rows = await prisma.$queryRawUnsafe<Row[]>(
-    `WITH activas AS (
-       SELECT session_id,
-              MIN(created_at) AS first_seen,
-              MAX(created_at) AS last_seen,
-              COUNT(*)::bigint AS hits
-         FROM page_views
-        WHERE created_at >= $1 AND session_id IS NOT NULL
-          ${includeInternal ? '' : 'AND internal = false'}
-        GROUP BY session_id
-     ),
-     ultima AS (
-       SELECT DISTINCT ON (pv.session_id)
-              pv.session_id, pv.path AS last_path, pv.country, pv.user_id
-         FROM page_views pv
-         JOIN activas a ON a.session_id = pv.session_id
-        WHERE pv.created_at >= $1
-        ORDER BY pv.session_id, pv.created_at DESC
-     )
-     SELECT u.session_id, u.last_path, u.country,
-            a.last_seen, a.first_seen, a.hits,
-            usr.email, usr.name
-       FROM ultima u
-       JOIN activas a ON a.session_id = u.session_id
-       LEFT JOIN users usr ON usr.id = u.user_id
-      ORDER BY a.last_seen DESC
+    `SELECT v.user_id,
+            (ARRAY_AGG(v.path ORDER BY v.created_at DESC))[1] AS last_path,
+            (ARRAY_AGG(v.country ORDER BY v.created_at DESC))[1] AS country,
+            MIN(v.created_at) AS first_seen,
+            MAX(v.created_at) AS last_seen,
+            COUNT(*)::bigint AS hits,
+            MIN(usr.email) AS email, MIN(usr.name) AS name
+       FROM page_views v
+       LEFT JOIN users usr ON usr.id = v.user_id
+      WHERE v.created_at >= $1
+        ${includeInternal ? '' : 'AND v.internal = false'}
+      GROUP BY v.user_id, CASE WHEN v.user_id IS NULL THEN v.id END
+      ORDER BY last_seen DESC
       LIMIT 100`,
     since,
   );
 
   const now = Date.now();
-  const visitors = rows.map(r => ({
-    // Solo un prefijo: identifica la sesion en la lista sin exponer la cookie entera.
-    id: (r.session_id || '').slice(0, 8),
+  const activity = rows.map(r => ({
     path: r.last_path,
     country: r.country,
     // Anonimo salvo que haya iniciado sesion. No inventamos identidad.
@@ -84,9 +69,8 @@ export async function GET(req: NextRequest) {
 
   return NextResponse.json({
     windowMinutes: minutes,
-    online: visitors.length,
-    loggedIn: visitors.filter(v => v.user).length,
-    anonymous: visitors.filter(v => !v.user).length,
-    visitors,
+    loggedIn: rows.filter(r => r.user_id).length,
+    anonymousViews: rows.filter(r => !r.user_id).length,
+    activity,
   });
 }

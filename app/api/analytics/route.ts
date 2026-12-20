@@ -11,8 +11,8 @@ export const dynamic = 'force-dynamic';
 // mismo saco que los usuarios reales, y no habia ningun parametro para separarlos.
 // Ahora el trafico propio viene marcado desde /api/track (columna `internal`) y se
 // excluye por defecto, ademas de poder segmentar por anonimos/registrados y filtrar
-// por ruta o pais. Tambien se cuentan VISITANTES unicos (cookie ytv_sid), no solo
-// paginas vistas, que era la cifra que mas enganaba con tan poco trafico.
+// por ruta o pais. 20/12/2026: sin cookie de visitante no hay visitantes unicos;
+// solo paginas vistas y cuentas registradas.
 
 type Row = Record<string, unknown>;
 
@@ -56,23 +56,22 @@ export async function GET(req: NextRequest) {
 
   const [totals, byPath, byDay, referrers, countries, internalCount] = await Promise.all([
     q(`SELECT COUNT(*)::bigint AS views,
-              COUNT(DISTINCT session_id)::bigint AS visitors,
               COUNT(DISTINCT user_id)::bigint AS users,
               COUNT(DISTINCT path)::bigint AS pages
          FROM page_views WHERE ${WHERE}`),
 
-    q(`SELECT path, COUNT(*)::bigint AS views, COUNT(DISTINCT session_id)::bigint AS visitors
+    q(`SELECT path, COUNT(*)::bigint AS views
          FROM page_views WHERE ${WHERE}
         GROUP BY path ORDER BY views DESC LIMIT 20`),
 
     q(`SELECT to_char(date_trunc('day', created_at), 'YYYY-MM-DD') AS day,
-              COUNT(*)::bigint AS views, COUNT(DISTINCT session_id)::bigint AS visitors
+              COUNT(*)::bigint AS views
          FROM page_views WHERE ${WHERE}
         GROUP BY 1 ORDER BY 1`),
 
     // Agrupado por HOSTNAME, no por URL completa: antes cada URL distinta del mismo
     // sitio contaba aparte y el top de referrers era inservible.
-    q(`SELECT COALESCE(substring(referrer from '^https?://([^/]+)'), '(directo)') AS source,
+    q(`SELECT COALESCE(substring(referrer from '^https?://([A-Za-z0-9.:-]+)'), '(directo)') AS source,
               COUNT(*)::bigint AS views
          FROM page_views WHERE ${WHERE}
           AND (referrer IS NULL OR referrer NOT ILIKE '%ytubviral.com%')
@@ -89,17 +88,17 @@ export async function GET(req: NextRequest) {
   ]);
 
   // Al analizar UN dia interesa el detalle: a que horas entro la gente y que hizo
-  // cada visitante. Con agregados de 7 dias eso era invisible.
-  let byHour: { hour: number; views: number; visitors: number }[] = [];
+  // cada usuario registrado. Con agregados de 7 dias eso era invisible.
+  let byHour: { hour: number; views: number }[] = [];
   let sessions: Record<string, unknown>[] = [];
-  let sessionlessViews = 0;
+  let anonymousViews = 0;
   if (singleDay) {
-    const [h, ss] = await Promise.all([
+    const [h, ss, anon] = await Promise.all([
       q(`SELECT EXTRACT(HOUR FROM created_at)::int AS hour,
-                COUNT(*)::bigint AS views, COUNT(DISTINCT session_id)::bigint AS visitors
+                COUNT(*)::bigint AS views
            FROM page_views WHERE ${WHERE}
           GROUP BY 1 ORDER BY 1`),
-      q(`SELECT pv.session_id,
+      q(`SELECT pv.user_id,
                 MIN(pv.created_at) AS started,
                 MAX(pv.created_at) AS ended,
                 COUNT(*)::bigint AS hits,
@@ -108,22 +107,18 @@ export async function GET(req: NextRequest) {
                 (ARRAY_AGG(pv.path ORDER BY pv.created_at DESC))[1] AS exitPath,
                 MIN(u.email) AS email
            FROM page_views pv LEFT JOIN users u ON u.id = pv.user_id
-          WHERE ${WHERE} AND pv.session_id IS NOT NULL
-          GROUP BY pv.session_id ORDER BY started DESC LIMIT 60`),
+          WHERE ${WHERE} AND pv.user_id IS NOT NULL
+          GROUP BY pv.user_id ORDER BY started DESC LIMIT 60`),
+      q(`SELECT COUNT(*)::bigint AS views FROM page_views WHERE ${WHERE} AND user_id IS NULL`),
     ]);
     // Relleno de las 24 horas para que la grafica no se deforme con huecos.
     const map = new Map(h.map(r => [Number(r.hour), r]));
     byHour = Array.from({ length: 24 }, (_, i) => {
       const r = map.get(i);
-      return { hour: i, views: r ? n(r.views) : 0, visitors: r ? n(r.visitors) : 0 };
+      return { hour: i, views: r ? n(r.views) : 0 };
     });
-    // Las filas anteriores al 30/08 no tienen cookie de sesion. Sin el filtro de
-    // arriba se agrupaban TODAS en una unica "sesion" con id NULL, que aparecia
-    // como un visitante fantasma con 49 paginas. Se cuentan aparte y se explica.
-    const conSesion = ss.reduce((acc, r) => acc + n(r.hits), 0);
-    sessionlessViews = Math.max(0, n((totals[0] || {}).views) - conSesion);
+    anonymousViews = n((anon[0] || {}).views);
     sessions = ss.map(r => ({
-      id: String(r.session_id || '').slice(0, 8) || null,
       started: r.started,
       minutes: Math.round((new Date(r.ended as string).getTime() - new Date(r.started as string).getTime()) / 60000),
       pageviews: n(r.hits),
@@ -141,17 +136,15 @@ export async function GET(req: NextRequest) {
     period: { days, since: since.toISOString(), date: singleDay, until: until?.toISOString() ?? null },
     byHour,
     sessions,
-    sessionlessViews,
+    anonymousViews,
     filters: { includeInternal, segment, path: pathFilter || null, country: country || null },
     totalViews: views,
-    uniqueVisitors: n(t.visitors),
     loggedInUsers: n(t.users),
     uniquePages: n(t.pages),
     avgPerDay: singleDay ? views : Math.round((views / days) * 10) / 10,
-    viewsPerVisitor: n(t.visitors) ? Math.round((views / n(t.visitors)) * 10) / 10 : 0,
     internalExcluded: includeInternal ? 0 : internalCount,
-    viewsByPath: byPath.map(r => ({ path: r.path as string, views: n(r.views), visitors: n(r.visitors) })),
-    viewsByDay: byDay.map(r => ({ day: r.day as string, views: n(r.views), visitors: n(r.visitors) })),
+    viewsByPath: byPath.map(r => ({ path: r.path as string, views: n(r.views) })),
+    viewsByDay: byDay.map(r => ({ day: r.day as string, views: n(r.views) })),
     topReferrers: referrers.map(r => ({ source: r.source as string, views: n(r.views) })),
     topCountries: countries.map(r => ({ country: r.country as string, views: n(r.views) })),
   });

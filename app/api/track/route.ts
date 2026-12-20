@@ -24,6 +24,7 @@ const PUBLIC_PATHS = [
 const EXCLUDED_PATHS = ['/api/', '/stripe/', '/verify-email', '/reset-password'];
 
 function isTrackable(path: string): boolean {
+  if (path.length > 500 || /[<>"'`\s]/.test(path)) return false; // shown as-is in the dashboard
   if (EXCLUDED_PATHS.some(p => path.startsWith(p))) return false;
   if (isToolPath(path) || PUBLIC_PATHS.includes(path)) return true;
   if (path.startsWith('/blog/')) return true;
@@ -49,8 +50,9 @@ function isTrackable(path: string): boolean {
 // separarlas a posteriori.
 const BOT_UA = /bot|crawler|spider|crawling|headless|puppeteer|playwright|phantomjs|slurp|bingpreview|curl\/|wget|python-requests|axios\/|node-fetch/i;
 
-const SESSION_COOKIE = 'ytv_sid';
-const SESSION_MAX_AGE = 60 * 60 * 24 * 30; // 30 dias
+// 20/12/2026: retirada. Identificaba navegadores 30 dias sin consentimiento, en contra
+// de lo que dice /privacy. Se borra a quien aun la tenga; no volver a ponerla.
+const RETIRED_VISITOR_COOKIE = 'ytv_sid';
 
 function isInternalRequest(req: NextRequest, userAgent: string | undefined, email: string | null | undefined): boolean {
   // 1. Servidor de desarrollo: el dev server usa la MISMA base de datos que
@@ -159,16 +161,6 @@ export async function POST(req: NextRequest) {
 
     const internal = isInternalRequest(req, userAgent, email);
 
-    // Identidad anonima de navegador: cookie propia, sin datos personales. Es lo
-    // que permite contar visitantes unicos (y no solo paginas vistas) y saber
-    // quien sigue navegando ahora mismo.
-    let sessionId = req.cookies.get(SESSION_COOKIE)?.value;
-    let setCookie = false;
-    if (!sessionId || !/^[a-f0-9]{32}$/.test(sessionId)) {
-      sessionId = crypto.randomBytes(16).toString('hex');
-      setCookie = true;
-    }
-
     // 29/08/2026: esto era fire-and-forget ("no bloquear la respuesta") y dejo de
     // funcionar. En serverless la instancia se congela en cuanto se devuelve la
     // respuesta, asi que una promesa sin await puede no llegar a ejecutarse nunca.
@@ -188,7 +180,6 @@ export async function POST(req: NextRequest) {
           userAgent,
           country,
           userId,
-          sessionId,
           internal,
           ...(install ? { id: `funnel:cws_install:${install.ref}` } : {}),
           ...(context ? { funnelContext: { ...context, lang } } : {}),
@@ -198,27 +189,8 @@ export async function POST(req: NextRequest) {
       // Una analitica nunca debe romper la navegacion del usuario.
     }
 
-    // Las vistas ANTERIORES al login de esta misma sesion quedaron como anonimas,
-    // porque en ese momento aun no se sabia de quien eran (tipicamente /login y la
-    // pagina desde la que se llego). Al descubrir que la sesion es interna, se
-    // marcan tambien: si no, cada vez que Javier entra deja un par de visitas
-    // contadas como trafico real.
-    if (internal && !setCookie && sessionId) {
-      await prisma.pageView
-        .updateMany({ where: { sessionId, internal: false }, data: { internal: true } })
-        .catch(() => {});
-    }
-
     const res = NextResponse.json({ ok: true });
-    if (setCookie) {
-      res.cookies.set(SESSION_COOKIE, sessionId, {
-        httpOnly: true,
-        sameSite: 'lax',
-        secure: process.env.NODE_ENV === 'production',
-        path: '/',
-        maxAge: SESSION_MAX_AGE,
-      });
-    }
+    if (req.cookies.has(RETIRED_VISITOR_COOKIE)) res.cookies.delete(RETIRED_VISITOR_COOKIE);
     return res;
   } catch {
     return NextResponse.json({ ok: false }, { status: 500 });
