@@ -39,4 +39,15 @@ export async function recordPaidInvoice(event: Stripe.InvoicePaymentSucceededEve
     subscription, customer, `funnel:payment:${id}`, new Date(paidAt * 1000),
   );
   check();
+  // Only a positive paid invoice can convert a trial. Renewals share its key.
+  await prisma.$executeRawUnsafe(
+    `INSERT INTO extension_events (id, "userId", action, "createdAt")
+     SELECT $1, e."userId", 'funnel:trial_converted:stripe:checkout', $2
+     FROM extension_events e JOIN subscriptions s ON s."userId" = e."userId"
+     WHERE e.id = $3 AND s."stripeCustomerId" = $4 AND s."stripeSubscriptionId" = $5
+     ON CONFLICT (id) DO NOTHING`,
+    'funnel:trial_converted:' + subscription, new Date(paidAt * 1000),
+    'funnel:trial_started:' + subscription, customer, subscription,
+  );
+  check();
 }

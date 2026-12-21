@@ -46,7 +46,7 @@ export function googleSigninBlocked() { const prior = retained && originals.get(
 export function retireGoogleSigninProgress(attempt: GoogleSigninAttempt) { const original = originals.get(attempt); if (original) original.allowPost = false; }
 
 function callbackTarget(value: string) {
-  if (value === '/dashboard' || value === '/dashboard#invite-creator') return value;
+  if (value === '/api/stripe/trial-card' || value === '/dashboard' || value === '/dashboard#invite-creator') return value;
   if (LANGUAGES.some(lang => value === valueOfferPath('/pricing', lang)
     || VALUE_OFFER_MOMENTS.some(moment => value === valueOfferPath('/pricing', lang, moment)))) return value;
   // Captured referral routing is optional and restricts this request only. It

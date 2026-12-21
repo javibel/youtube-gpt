@@ -60,6 +60,13 @@ export function hasPaidAccess(subscription: {
   return !!subscription.currentPeriodEnd && subscription.currentPeriodEnd > now;
 }
 
+export async function canTryPro(userId: string) {
+  const sub = await prisma.subscription.findUnique({
+    where: { userId }, select: { stripePriceId: true, status: true },
+  });
+  return !sub?.stripePriceId && !isPaidStatus(sub?.status);
+}
+
 export async function getUserPlan(userId: string, client = prisma): Promise<PlanType> {
   const sub = await client.subscription.findUnique({
     where: { userId },

@@ -65,6 +65,17 @@ export function dispatchDomainEmailOriginal(original: DomainEmailOriginal): Prom
           ...(!message.isTransactional && { headers: { 'List-Unsubscribe': '<mailto:hello@ytubviral.com?subject=unsubscribe>' } }),
         }),
       };
+      // Reserve before every web dispatch, including concurrent marketing jobs.
+      // Count uncertain responses too. Fail closed if the budget is unavailable.
+      if (process.env.VERCEL_ENV === 'production') {
+        const { prisma } = await import('@/lib/prisma');
+        const reserved = await prisma.$executeRaw`
+          INSERT INTO resend_daily_budget (day, attempts)
+          VALUES ((now() AT TIME ZONE 'UTC')::date, 1)
+          ON CONFLICT (day) DO UPDATE SET attempts = resend_daily_budget.attempts + 1
+          WHERE resend_daily_budget.attempts < 100`;
+        if (reserved !== 1) return 'not-issued';
+      }
       // No await between the caller's live check/dispatch marker and native fetch.
       // A rejected pre-dispatch guard is known nonissuance, not a lost HTTP ACK.
       own.beforeDispatch?.();

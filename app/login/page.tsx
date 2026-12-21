@@ -9,9 +9,9 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function LoginPage({ searchParams }: {
-  searchParams: Promise<{ invite?: string | string[]; utm_source?: string; utm_campaign?: string; utm_content?: string }>;
+  searchParams: Promise<{ trialCard?: string; invite?: string | string[]; utm_source?: string; utm_campaign?: string; utm_content?: string }>;
 }) {
   const query = await searchParams;
-  return <LoginForm inviteCreator={query.invite === '1'}
+  return <LoginForm trialCard={query.trialCard === '1'} inviteCreator={query.invite === '1'}
     moment={isValueOfferMoment(query.utm_content) ? query.utm_content : undefined} valueOffer={isValueOfferCampaign(query.utm_source, query.utm_campaign)} />;
 }

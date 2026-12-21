@@ -61,7 +61,9 @@ export async function reconcileStripeSubscription(event: Stripe.Event, check: ()
     const statuses = ['active', 'trialing', 'past_due', 'unpaid', 'canceled', 'incomplete', 'incomplete_expired', 'paused'];
     if (!statuses.includes(sub.status)) throw invalid();
     const active = sub.status === 'active' || sub.status === 'trialing';
-    if (!bound && (!active || sub.metadata?.userId !== userId || sub.metadata.service !== 'YTubViral.com')) {
+    // A delayed completion may first be reconciled after the trial has expired.
+    const expiredCheckout = checkout && expected && sub.status === 'canceled' && sub.trial_start;
+    if (!bound && ((!active && !expiredCheckout) || sub.metadata?.userId !== userId || sub.metadata.service !== 'YTubViral.com')) {
       if (checkout && active) throw invalid();
       return;
     }
@@ -78,7 +80,8 @@ export async function reconcileStripeSubscription(event: Stripe.Event, check: ()
     if (!item || sub.items.data.length !== 1 || sub.items.has_more || matches.length !== 1
       || !['eur', 'usd'].includes(sub.currency) || item.price.recurring?.interval !== matches[0].interval) throw unconfirmed();
     const start = sub.current_period_start ?? item.current_period_start ?? sub.trial_start;
-    const end = (sub.status === 'trialing' ? sub.trial_end : null) ?? sub.current_period_end ?? item.current_period_end;
+    const end = (sub.status === 'trialing' ? sub.trial_end : null) ?? sub.current_period_end ?? item.current_period_end
+      ?? (sub.status === 'canceled' ? sub.trial_end : null);
     if (start == null || end == null || !Number.isSafeInteger(start) || !Number.isSafeInteger(end) || start >= end) throw unconfirmed();
     const data = {
       stripeCustomerId: customerId, stripeSubscriptionId: sub.id, stripePriceId: item.price.id,
@@ -87,7 +90,16 @@ export async function reconcileStripeSubscription(event: Stripe.Event, check: ()
     };
     check();
     await tx.subscription.upsert({ where: { userId }, create: { userId, ...data }, update: data });
-    if (checkout && expected) {
+    if (data.plan === 'pro' && sub.trial_start && process.env.MONETIZATION_FUNNEL_ENABLED !== '0') {
+      await tx.extensionEvent.createMany({ skipDuplicates: true, data: [{
+        id: 'funnel:trial_started:' + sub.id, userId, action: 'funnel:trial_started:stripe:checkout',
+        createdAt: new Date(sub.trial_start * 1000),
+      }] });
+    }
+    if (sub.status === 'canceled' && sub.trial_start && data.plan === 'pro' && expected && (checkout ||
+      (existing?.stripeSubscriptionId === sub.id && existing.status !== 'canceled' && attempt.state === 'complete'))) {
+      await tx.checkoutAttempt.deleteMany({ where: { userId, id: attempt.id } });
+    } else if (checkout && expected) {
       await tx.checkoutAttempt.updateMany({
         where: { userId, id: attempt.id }, data: { state: 'complete', stripeSessionId: checkout.sessionId },
       });

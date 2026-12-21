@@ -4,11 +4,14 @@ import { randomUUID } from 'node:crypto';
 import { syncSubscriptionOriginal, validSyncKey, validSyncInput } from '@/lib/subscription-sync';
 
 export const maxDuration = 60;
-export async function GET() {
+export async function GET(request?: Request) {
   const session = await auth();
   const headers = { 'Cache-Control': 'no-store' };
   if (!session?.user?.id) return NextResponse.json({ error: 'Unauthorized' }, { status: 401, headers });
-  const { getUserPlan } = await import('@/lib/plans');
+  const { getUserPlan, canTryPro } = await import('@/lib/plans');
+  if (request && new URL(request.url).searchParams.get('trial') === '1') {
+    return NextResponse.json({ eligible: await canTryPro(session.user.id) }, { headers });
+  }
   const plan = await getUserPlan(session.user.id);
   return NextResponse.json({ plan }, { headers });
 }

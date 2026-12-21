@@ -9,8 +9,8 @@ import { type ValueOfferMoment, signupForPlan, valueOfferPath, VALUE_OFFER_CAMPA
 import PricingCheckout from '@/components/PricingCheckout';
 import { FOUNDER_PRICES, FOUNDER_SEAT_LIMIT, PRICES } from '@/lib/pricing';
 
-export default function PricingSection({ lang, accountPlan, checkout, founderSeats = 0, moment, valueOffer = false }: {
-  lang: Lang; accountPlan?: PlanType; checkout?: CheckoutPlan | null; founderSeats?: number; moment?: ValueOfferMoment; valueOffer?: boolean;
+export default function PricingSection({ trialEligible = true, lang, accountPlan, checkout, founderSeats = 0, moment, valueOffer = false }: {
+  trialEligible?: boolean; lang: Lang; accountPlan?: PlanType; checkout?: CheckoutPlan | null; founderSeats?: number; moment?: ValueOfferMoment; valueOffer?: boolean;
 }) {
   const Check = ({ color = 'text-zinc-500' }: { color?: string }) => (
     <svg className={`shrink-0 mt-0.5 ${color}`} width={16} height={16} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.4}><path d="M5 13l4 4L19 7" /></svg>
@@ -134,10 +134,10 @@ export default function PricingSection({ lang, accountPlan, checkout, founderSea
                 </li>
               ))}
             </ul>
-            {action('monthly', translate(lang, 'tryPro') + ' →')}
+            {action('monthly', translate(lang, trialEligible ? 'tryPro' : 'selectPlan') + ' →')}
             {action('yearly', translate(lang, 'annualPro'), actionClass + ' btn-offset-ghost mt-2')}
             <p className="text-center text-zinc-500 text-xs mt-2">
-              {translate(lang, 'noCharge')}
+              {trialEligible && translate(lang, 'noCharge')}
             </p>
           </div>
 

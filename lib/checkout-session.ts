@@ -1,7 +1,8 @@
+import { t } from '@/lib/i18n';
 import { randomUUID } from 'node:crypto';
 import { prisma } from '@/lib/prisma';
 import { stripe } from '@/lib/stripe';
-import { PRICES, formatPrice, founderPriceLabel, type Currency } from '@/lib/pricing';
+import { FOUNDER_PRICES, PRICES, formatPrice, founderPriceLabel, type Currency } from '@/lib/pricing';
 import { FOUNDER_COUPON_ID, founderSeatsLeft, getProPriceId } from '@/lib/founder-offer';
 import type Stripe from 'stripe';
 import { checkoutURL, isValueOfferMoment, type ValueOfferMoment, type CheckoutPlan, VALUE_OFFER_CAMPAIGN } from '@/lib/checkout-contract';
@@ -39,7 +40,7 @@ function getPlanDescription(plan: CheckoutPlan, isEn: boolean, currency: Currenc
   }
 }
 
-function getSubmitMessage(plan: CheckoutPlan, isEn: boolean, trialEligible: boolean, currency: Currency): string {
+function getSubmitMessage(plan: CheckoutPlan, isEn: boolean, currency: Currency): string {
   const p = formatPrice(planAmount(plan), currency, isEn ? 'en' : 'es');
   if (plan === 'business_monthly' || plan === 'business_yearly') {
     const yearly = plan === 'business_yearly';
@@ -48,21 +49,16 @@ function getSubmitMessage(plan: CheckoutPlan, isEn: boolean, trialEligible: bool
       : (isEn ? 'Your YTubViral.com Business subscription activates instantly. Cancel anytime.' : 'Tu suscripción a YTubViral.com Business se activa al instante. Puedes cancelar en cualquier momento.');
   }
   const yearly = plan === 'yearly';
-  if (trialEligible) {
-    return yearly
-      ? (isEn ? `7 days free, then ${p}/yr. Cancel before day 7 at no cost.` : `7 días gratis, luego ${p}/año. Cancela antes del día 7 sin coste.`)
-      : (isEn ? `7 days free, then ${p}/mo. Cancel before day 7 at no cost.` : `7 días gratis, luego ${p}/mes. Cancela antes del día 7 sin coste.`);
-  }
+
   return yearly
     ? (isEn ? `Annual plan — ${p}/yr. Your Pro access activates instantly. No surprise renewals.` : `Plan anual — ${p}/año. Tu acceso Pro se activa al instante. Sin renovaciones sorpresa.`)
     : (isEn ? 'Your YTubViral.com Pro subscription activates instantly. Cancel anytime.' : 'Tu suscripción a YTubViral.com Pro se activa al instante. Puedes cancelar en cualquier momento.');
 }
 
-function getFounderSubmitMessage(plan: 'monthly' | 'yearly', lang: 'es' | 'en', trialEligible: boolean, currency: Currency) {
+function getFounderSubmitMessage(plan: 'monthly' | 'yearly', lang: 'es' | 'en', currency: Currency) {
   const price = founderPriceLabel(plan, currency, lang);
   const terms = lang === 'en' ? ' while you keep your subscription.' : ' mientras mantengas la suscripción.';
-  const trial = lang === 'en' ? ' 7 days free. Cancel before day 7 at no cost.' : ' 7 días gratis. Cancela antes del día 7 sin coste.';
-  return price + terms + (trialEligible ? trial : '');
+  return price + terms;
 }
 
 
@@ -206,6 +202,7 @@ export async function checkoutOriginal(owner: Owner, input: unknown, key: string
       const customerId = row?.stripeCustomerId;
       if (!customerID(customerId)) throw Error('Checkout customer unconfirmed');
       const tierPlan = plan.startsWith('business') ? 'business' : 'pro';
+      const locale = user.lang && !['es', 'en'].includes(user.lang) ? user.lang : lang;
       const trialEligible = (plan === 'monthly' || plan === 'yearly') && !selection.previousPrice;
       check();
       const session = await stripe.checkout.sessions.create({
@@ -214,10 +211,17 @@ export async function checkoutOriginal(owner: Owner, input: unknown, key: string
         ...(founderPlan ? { discounts: [{ coupon: FOUNDER_COUPON_ID }] } : { allow_promotion_codes: true }),
         success_url: 'https://ytubviral.com/stripe/success', cancel_url: 'https://ytubviral.com/dashboard', metadata: { userId: own.userId, checkoutAttemptId: captured.id },
         subscription_data: { description: getPlanDescription(plan, isEn, currency), metadata: { userId: own.userId, service: 'YTubViral.com', plan: tierPlan },
-          ...(trialEligible ? { trial_period_days: 7 } : {}) },
-        custom_text: { submit: { message: founderPlan
-          ? getFounderSubmitMessage(founderPlan, lang, trialEligible, currency)
-          : getSubmitMessage(plan, isEn, trialEligible, currency) } },
+          ...(trialEligible ? { trial_period_days: 7, trial_settings: { end_behavior: { missing_payment_method: 'cancel' as const } } } : {}) },
+        ...(trialEligible ? { payment_method_collection: 'if_required' as const } : {}),
+        custom_text: { submit: { message: trialEligible
+          ? [t(locale, 'tryPro'), t(locale, 'noCharge'),
+            founderPlan && (locale === 'es' || locale === 'en') ? getFounderSubmitMessage(founderPlan, locale, currency)
+              : (founderPlan ? t(locale, 'founderPrice') + ' ' : '') +
+                formatPrice(founderPlan ? FOUNDER_PRICES[founderPlan] : planAmount(plan), currency, lang)
+                + '/' + t(locale, plan === 'monthly' ? 'monthly' : 'yearly')].join(' · ')
+          : founderPlan
+          ? getFounderSubmitMessage(founderPlan, lang, currency)
+          : getSubmitMessage(plan, isEn, currency) } },
       }, { idempotencyKey: 'ytv-checkout-session:' + captured.id });
       check(); if (!session || !sessionID(session.id) || session.status !== 'open' || !checkoutURL(session.url)) throw Error('Checkout unconfirmed');
       // Provider effects cannot be rolled back with SQL. An ambiguous provider,

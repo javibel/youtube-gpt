@@ -24,6 +24,10 @@ function harness(options={}) {
  // Its real lifecycle handler and SQL writes are exercised by stripe-checkout-lifecycle.
  let verifiedOriginal;
  const route=load('app/api/stripe/webhook/route.ts',{
+  '@/lib/trial-ending':{async notifyTrialEnding(){
+   await original.admitSubscriptionOriginal(verifiedOriginal);
+   throw new contract.WebhookInputError(503,'Synthetic preflight stopped before notification');
+  }},
   '@/lib/stripe-subscription-reconciliation':{async reconcileStripeSubscription(event){
    if(event.type==='checkout.session.completed'||event.type==='checkout.session.async_payment_succeeded'){
     if(!contract.checkoutEventProjection(event))return;

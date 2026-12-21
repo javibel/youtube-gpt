@@ -1,6 +1,8 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { useLocale } from '@/components/LangProvider';
+import { t as translate } from '@/lib/i18n';
 import { toast } from '@/components/Toaster';
 import { CrossIcon, LockIcon, BoltIcon, TargetIcon, ChatIcon, InfinityIcon, UsersIcon, TrophyIcon, RocketIcon, DiamondIcon } from '@/components/icons';
 import { useCurrency } from '@/components/CurrencyProvider';
@@ -16,6 +18,16 @@ interface LimitReachedModalProps {
 }
 
 export default function LimitReachedModal({ onClose, reason = 'limit', lang = 'es' }: LimitReachedModalProps) {
+  const locale = useLocale();
+  const [trialEligible, setTrialEligible] = useState<boolean | null>(null);
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch('/api/stripe/sync?trial=1', { signal: controller.signal })
+      .then(response => response.ok ? response.json() : null)
+      .then(data => { if (!controller.signal.aborted) setTrialEligible(data?.eligible === true); })
+      .catch(() => { if (!controller.signal.aborted) setTrialEligible(false); });
+    return () => controller.abort();
+  }, []);
   const [loading, setLoading] = useState(false);
   const checkoutInFlight = useRef(false);
   const tracked = useRef(false);
@@ -228,7 +240,7 @@ export default function LimitReachedModal({ onClose, reason = 'limit', lang = 'e
           ) : isPro ? (
             <span className="inline-flex items-center justify-center gap-2">
               <RocketIcon size={16} />
-              {t('Probar Pro gratis 7 días', 'Try Pro free for 7 days')} — {founderActive
+              {translate(locale, trialEligible ? 'tryPro' : 'selectPlan')} — {founderActive
                 ? founderPriceLabel(selectedPlan, currency, lang)
                 : selectedPlan === 'yearly' ? t(`${proYr}/año`, `${proYr}/yr`) : t(`${proMo}/mes`, `${proMo}/mo`)}
             </span>

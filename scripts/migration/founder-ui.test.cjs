@@ -61,7 +61,7 @@ for (const fixture of [
     const PricingPage = view('app/pricing/page.tsx', {
       ...deps, 'next/navigation': { redirect() { throw Error('Unexpected redirect'); } },
       '@/auth': { auth: async () => signedOut ? null : ({ user: { id: 'fixture' } }) },
-      '@/lib/plans': { getUserPlan: async () => 'free' },
+      '@/lib/plans': { getUserPlan: async () => 'free', canTryPro: async () => true },
       '@/lib/founder-offer': { founderSeatsLeft: async () => seats },
       '@/lib/server-lang': { getServerLang: () => lang },
       '@/components/PricingSection': PricingSection,
@@ -110,7 +110,8 @@ for (const fixture of [
     const window = { location: { href: '' } };
     const Modal = view('components/LimitReachedModal.tsx', {
       'react/jsx-runtime': jsx,
-      react: { useRef: current => ({ current }), useEffect() {}, useState: initial => [initial === 'monthly' ? plan : initial, () => {}] },
+      react: { useRef: current => ({ current }), useEffect() {}, useState: initial => [initial === 'monthly' ? plan : initial === null ? true : initial, () => {}] },
+      '@/components/LangProvider': { useLocale: () => lang }, '@/lib/i18n': load('lib/i18n/index.ts'),
       '@/components/icons': icons, '@/components/Toaster': { toast() {} },
       '@/components/CurrencyProvider': { useCurrency: () => currency },
       '@/lib/pricing': pricing, '@/lib/use-founder-offer': { useFounderOffer: () => active },
@@ -118,7 +119,7 @@ for (const fixture of [
       '@/lib/hosted-checkout-client': { async requestHostedCheckout(...args) { calls.push(args); return destination; } },
     }, { window });
     const tree = Modal({ lang, onClose() {} });
-    const label = plan.startsWith('business') ? 'Upgrade to Business' : lang === 'es' ? 'Probar Pro' : 'Try Pro';
+    const label = plan.startsWith('business') ? 'Upgrade to Business' : lang === 'es' ? 'Prueba Pro' : 'Try Pro';
     const button = findButton(tree, label);
     assert(renderToStaticMarkup(button).includes(amount));
     if (!active || plan.startsWith('business')) assert(!renderToStaticMarkup(button).includes('forever'));

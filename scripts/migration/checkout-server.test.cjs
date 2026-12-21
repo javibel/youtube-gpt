@@ -48,6 +48,9 @@ async function run(){const results=[],test=async(name,fn)=>{try{await fn();resul
    assert.equal(Object.hasOwn(params,'allow_promotion_codes'),false);
    assert.deepEqual(copy(params.discounts),[{coupon:couponId}]);
    assert.equal(params.subscription_data.trial_period_days,7);
+   assert.equal(params.payment_method_collection,'if_required');
+   assert.equal(params.subscription_data.trial_settings.end_behavior.missing_payment_method,'cancel');
+   assert.match(params.custom_text.submit.message,/sin tarjeta|no card required/);
    assert(params.custom_text.submit.message.includes(amount));
    assert(params.custom_text.submit.message.includes(lang==='es'?'mientras mantengas la suscripción':'while you keep your subscription'));
  });
@@ -63,6 +66,8 @@ async function run(){const results=[],test=async(name,fn)=>{try{await fn();resul
    assert.equal(params.allow_promotion_codes,true);
    assert.equal(Object.hasOwn(params,'discounts'),false);
    if(plan.startsWith('business')) {
+     assert.equal(params.payment_method_collection,undefined);
+     assert.equal(params.subscription_data.trial_settings,undefined);
      assert.deepEqual(h.founder.calls,[]);
      assert.equal(Object.hasOwn(params.subscription_data,'trial_period_days'),false);
    } else assert.equal(params.subscription_data.trial_period_days,7);

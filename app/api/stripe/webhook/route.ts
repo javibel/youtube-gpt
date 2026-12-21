@@ -47,12 +47,16 @@ export async function POST(request: Request) {
         await wait.run(() => recordPaidInvoice(event, wait.check));
         break;
 
-      // Failed invoice, trial-notice and refund events are acknowledged without side
+      case 'customer.subscription.trial_will_end': {
+        const { notifyTrialEnding } = await import('@/lib/trial-ending');
+        await wait.run(() => notifyTrialEnding(event.data.object, wait.check));
+        break;
+      }
+      // Failed invoice and refund events are acknowledged without side
       // effects: subscription status arrives through customer.subscription.*,
       // and a deferred 503 here made Stripe retry for days and wrote denial
       // rows that blocked later checkouts.
       case 'invoice.payment_failed':
-      case 'customer.subscription.trial_will_end':
       case 'charge.refunded':
         break;
     }

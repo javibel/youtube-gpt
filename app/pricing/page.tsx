@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { auth } from '@/auth';
-import { getUserPlan } from '@/lib/plans';
+import { canTryPro, getUserPlan } from '@/lib/plans';
 import { isValueOfferMoment, isValueOfferCampaign, parseCheckoutPlan, signupForPlan } from '@/lib/checkout-contract';
 import { founderSeatsLeft } from '@/lib/founder-offer';
 import PricingSection from '@/components/PricingSection';
@@ -26,9 +26,10 @@ export default async function PricingPage({ searchParams }: {
   const valueOffer = isValueOfferCampaign(query.utm_source, query.utm_campaign);
   const user = session?.user as { id?: string; requiresVerification?: boolean } | undefined;
   if (checkout && !user?.id && !valueOffer) redirect(signupForPlan(checkout, lang));
-  const [accountPlan, founderSeats] = await Promise.all([
+  const [accountPlan, founderSeats, trialEligible] = await Promise.all([
     user?.id ? getUserPlan(user.id) : undefined,
     founderSeatsLeft(),
+    user?.id ? canTryPro(user.id) : true,
   ]);
   const autoCheckout = user?.requiresVerification || valueOffer ? null : checkout;
 
@@ -64,7 +65,7 @@ export default async function PricingPage({ searchParams }: {
         </Link>
         <LangToggle />
       </div>
-      <PricingSection lang={lang} accountPlan={accountPlan} checkout={autoCheckout} moment={isValueOfferMoment(query.utm_content) ? query.utm_content : undefined} valueOffer={valueOffer}
+      <PricingSection trialEligible={trialEligible} lang={lang} accountPlan={accountPlan} checkout={autoCheckout} moment={isValueOfferMoment(query.utm_content) ? query.utm_content : undefined} valueOffer={valueOffer}
         founderSeats={!accountPlan || accountPlan === 'free' ? founderSeats : 0} />
 
       {/* Trust badges */}

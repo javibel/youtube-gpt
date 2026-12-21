@@ -22,6 +22,8 @@ const mocks={'@/auth':{auth:async()=>({user:{id:user.id,email:user.email}})},
   checkout:{sessions:{create:async (params,options)=>{assert.equal(params.customer,'cus_synthetic');assert.equal(params.mode,'subscription');assert.equal(params.locale,'es');assert.equal(params.metadata.userId,user.id);assert.equal(params.subscription_data.trial_period_days,7);assert.equal(options.idempotencyKey,'ytv-checkout-session:'+params.metadata.checkoutAttemptId);return {id:'cs_live_Synthetic123',object:'checkout.session',status:'open',url:'https://checkout.stripe.com/c/pay/cs_live_Synthetic123#fixture'};}}},
  }},
  '@/lib/checkout-contract':compile('lib/checkout-contract.ts'),
+ '@/lib/i18n':require('./route-harness.cjs').load('lib/i18n/index.ts'),
+ '@/lib/monetization-funnel':{trackCheckoutStarted(){}},
  '@/lib/pricing':pricing,
  '@/lib/plans':{isPaidStatus:status=>['active','trialing'].includes(status)},
  'next/server':{NextResponse:Response}};

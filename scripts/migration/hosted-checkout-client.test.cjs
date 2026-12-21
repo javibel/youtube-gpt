@@ -40,6 +40,8 @@ const client = load('lib/hosted-checkout-client.ts', {}, {
       if(name==='react') return {useState:value=>[value,()=>{}],useRef:current=>({current}),useEffect(){}};
       if(name==='react/jsx-runtime') return {jsx,jsxs:jsx,Fragment:'fragment'};
       if(name==='@/components/Toaster') return {toast:(...args)=>toasts.push(args)};
+      if(name==='@/components/LangProvider') return {useLocale:()=> 'es'};
+      if(name==='@/lib/i18n') return load('lib/i18n/index.ts');
       if(name==='@/components/icons') return new Proxy({},{get:(_,name)=>name});
       if(name==='@/components/CurrencyProvider') return {useCurrency:()=> 'eur'};
       if(name==='@/lib/pricing') return load('lib/pricing.ts');

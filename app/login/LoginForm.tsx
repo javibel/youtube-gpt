@@ -11,7 +11,7 @@ import { t as translate } from '@/lib/i18n';
 import PasswordInput from '@/components/PasswordInput';
 import { type ValueOfferMoment, valueOfferPath } from '@/lib/checkout-contract';
 
-export default function LoginForm({ inviteCreator = false, moment, valueOffer = false }: { inviteCreator?: boolean; moment?: ValueOfferMoment; valueOffer?: boolean }) {
+export default function LoginForm({ trialCard = false, inviteCreator = false, moment, valueOffer = false }: { trialCard?: boolean; inviteCreator?: boolean; moment?: ValueOfferMoment; valueOffer?: boolean }) {
   const { status } = useSession();
   const lang = useLocale();
   const context = useRef({});
@@ -31,7 +31,7 @@ export default function LoginForm({ inviteCreator = false, moment, valueOffer = 
   const [showTotp, setShowTotp] = useState(false);
   if (selection.current.email !== email || selection.current.password !== password || selection.current.totp !== totp || selection.current.lang !== lang) selection.current = { email, password, totp, lang };
   const rendered = selection.current;
-  const destination = valueOffer ? valueOfferPath('/pricing', lang, moment) : inviteCreator ? '/dashboard#invite-creator' : '/dashboard';
+  const destination = trialCard ? '/api/stripe/trial-card' : valueOffer ? valueOfferPath('/pricing', lang, moment) : inviteCreator ? '/dashboard#invite-creator' : '/dashboard';
   const google = useGoogleSignin(rendered, destination, !loading && status !== 'loading', () => mounted.current && selection.current === rendered && !loading);
   useEffect(() => { mounted.current = true; const unsubscribe = subscribeSessionCookieWriter(() => setCookieBusy(sessionCookieWriterBusy())); return () => { mounted.current = false; unsubscribe(); observer.current?.retire(); if (command.current) retireCredentialsProgress(command.current.attempt); }; }, []);
 

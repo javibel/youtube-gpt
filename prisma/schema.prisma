@@ -184,6 +184,13 @@ model Generation {
 
 // G4: registro de emails lifecycle enviados — idempotencia (nunca repetir un paso)
 // y tope de 1 email/día/usuario. sequence='paywall' registra toques de paywall para C3.
+model ResendDailyBudget {
+  day      DateTime @id @db.Date
+  attempts Int
+
+  @@map("resend_daily_budget")
+}
+
 model EmailLog {
   id       String   @id @default(cuid())
   userId   String
