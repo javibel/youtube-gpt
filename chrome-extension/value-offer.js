@@ -68,7 +68,8 @@ const extensionValueOffer = (() => {
     const card = doc.createElement('section');
     card.className = 'pop-block ytv-shell-cta ytv-value-offer';
     const title = doc.createElement('strong');
-    title.textContent = text('valueOfferTitle', 'Go further with Pro');
+    title.textContent = offer.trialEligible ? text('tryPro', 'Try Pro free for 7 days, no card required')
+      : text('valueOfferTitle', 'Go further with Pro');
     const description = doc.createElement('p');
     description.textContent = result.planPreview ? text('planBenefits', 'Get a custom plan for your idea with Coach.')
       : moment === 'comparator' ? text('compareLimit', 'Free shows 2 videos. Compare up to 10 with Pro.')
@@ -81,8 +82,6 @@ const extensionValueOffer = (() => {
     link.href = extensionLocale.webUrl('/pricing?checkout=monthly&utm_source=extension&utm_campaign=value_moment&utm_content=' + moment + '#pricing-pro', lang);
     link.target = '_blank';
     link.rel = 'noopener noreferrer';
-    link.textContent = offer.trialEligible
-      ? text('tryPro', 'Try Pro free for 7 days') : text('valueOfferCta', 'See the Pro plan');
     const price = prices?.active === true && prices.monthlyLabel || prices?.regularPrice;
     let busy = false;
     link.addEventListener('click', async event => {
@@ -111,11 +110,11 @@ const extensionValueOffer = (() => {
     if (price) {
       const rate = doc.createElement('p'), terms = doc.createElement('p');
       rate.textContent = prices.active ? price : extensionLocale.text('monthlyPrice', '{price}/month', { price });
-      terms.textContent = (offer.trialEligible ? text('proTrial', '7 days free. Cancel before day 7 to avoid charges.') + ' ' : '')
+      terms.textContent = (offer.trialEligible ? text('proTrial', 'Without a payment method, you’ll return to Free when the trial ends.') + ' ' : '')
         + text('proRenew', 'Renews monthly. Cancel anytime.');
       card.append(rate, terms);
-      if (moment === 'popup' || !offer.trialEligible) link.textContent = text('proStart', 'Try Pro');
-    } else link.textContent = text('valueOfferCta', 'See the Pro plan');
+    }
+    link.textContent = price || offer.trialEligible ? text('proStart', 'Try Pro') : text('valueOfferCta', 'See the Pro plan');
     card.append(link, dismiss);
     if (moment === 'popup' && [offer.quota?.ideas, offer.quota?.videos].every(n => Number.isInteger(n) && n >= 0)) {
       const quota = doc.createElement('p');

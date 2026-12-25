@@ -57,7 +57,7 @@
     "message": "SEO vidéo"
   },
   "tryPro": {
-    "message": "Essayer Pro gratuitement pendant 7 jours"
+    "message": "Essayez Pro gratuitement pendant 7 jours, sans carte"
   },
   "optimize": {
     "message": "Optimiser"
@@ -243,7 +243,7 @@
     "message": "{price}/mois"
   },
   "proTrial": {
-    "message": "7 jours gratuits. Annulez avant le 7e jour pour éviter les frais."
+    "message": "Sans moyen de paiement, vous repasserez à Free à la fin de l’essai."
   },
   "proRenew": {
     "message": "Renouvellement mensuel automatique. Résiliez à tout moment."

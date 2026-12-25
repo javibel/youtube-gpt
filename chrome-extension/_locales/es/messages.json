@@ -57,7 +57,7 @@
     "message": "SEO de vídeos"
   },
   "tryPro": {
-    "message": "Prueba Pro 7 días gratis"
+    "message": "Prueba Pro 7 días gratis, sin tarjeta"
   },
   "optimize": {
     "message": "Optimizar"
@@ -243,7 +243,7 @@
     "message": "{price}/mes"
   },
   "proTrial": {
-    "message": "7 días gratis. Cancela antes del día 7 para evitar el cobro."
+    "message": "Sin método de pago volverás a Free al terminar la prueba."
   },
   "proRenew": {
     "message": "Renovación mensual automática. Cancela cuando quieras."

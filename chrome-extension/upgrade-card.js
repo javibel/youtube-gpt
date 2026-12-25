@@ -27,7 +27,7 @@ const extensionUpgradeCard = (() => {
       const button = doc.createElement('button');
       button.type = 'button';
       button.className = 'btn btn-outline btn-sm ytv-btn ytv-btn-red ytv-btn-sm';
-      button.textContent = quota.trialEligible ? text('tryPro', 'Prueba Pro 7 días gratis', 'Try Pro free for 7 days')
+      button.textContent = quota.trialEligible ? text('tryPro', 'Prueba Pro 7 días gratis, sin tarjeta', 'Try Pro free for 7 days, no card required')
         : text('upgradePro', 'Pásate a Pro', 'Upgrade to Pro');
       const error = doc.createElement('p');
       error.setAttribute('role', 'alert');

@@ -47,7 +47,7 @@ for (const active of [false, true]) {
     await flush();
     assert.equal(card.children.some(child => child.textContent === monthlyLabel), active);
     const cta = card.children.find(child => child.tag === 'button');
-    assert.equal(cta.textContent, 'Prueba Pro 7 días gratis');
+    assert.equal(cta.textContent, 'Prueba Pro 7 días gratis, sin tarjeta');
     await cta.events.click();
     assert.deepEqual(messages, ['GET_FOUNDER_OFFER:es', 'QUOTA_CHECKOUT:es']);
   });

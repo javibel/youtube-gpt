@@ -39,7 +39,7 @@ test('two available days show a localized notice and the UTC reset date', () => 
 });
 
 test('exhausted plans show an accurate localized CTA and request an authenticated checkout', async () => {
-  for (const [feature,lang,label] of [['daily-ideas','es','Prueba Pro 7 días gratis'],['video-batch','en','Try Pro free for 7 days']]) {
+  for (const [feature,lang,label] of [['daily-ideas','es','Prueba Pro 7 días gratis, sin tarjeta'],['video-batch','en','Try Pro free for 7 days, no card required']]) {
     const { card, container } = popup(), messages = [];
     const panel = card.mount(container, quota, feature, lang, async message => {
       messages.push([message.type, message.lang]);

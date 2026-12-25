@@ -444,13 +444,18 @@ async function getFounderOffer(msg, sender) {
 
 let popupProUntil = 0;
 const VALUE_OFFER_COOLDOWN = 7 * 24 * 60 * 60_000;
+// Mounted, but never on screen long enough to be read.
+const VALUE_OFFER_UNSEEN_COOLDOWN = 24 * 60 * 60_000;
 let valueOfferUpdates = Promise.resolve();
 
 // Keep 2.16 impressions and closes in the shared account history.
 const valueOfferKey = id => 'ytv_value_offer:seo_quick_wins:' + id;
 // An existing popup or tab may close before acknowledging the impression.
 const offerPaused = state => state?.dismissals >= 2
-  || (state?.at !== undefined && Date.now() - state.at < (state.shown ? VALUE_OFFER_COOLDOWN : 60_000));
+  || (state?.at !== undefined && Date.now() - state.at < (!state.shown ? 60_000
+    : state.visible || state.dismissed ? VALUE_OFFER_COOLDOWN : VALUE_OFFER_UNSEEN_COOLDOWN));
+// Offers shown before 2.20 asked for a card. Announce the no-card trial once, unless the user closed one.
+const beforeNoCardTrial = state => state?.shown === true && !state.dismissals && state.noCard === undefined;
 
 async function updateValueOffer(msg, sender) {
   const caller = dailyIdeasCaller(sender);
@@ -463,7 +468,8 @@ async function updateValueOffer(msg, sender) {
     const { ytv_user } = await chrome.storage.local.get('ytv_user');
     if (ytv_user?.id) {
       const key = valueOfferKey(ytv_user.id);
-      if (offerPaused((await chrome.storage.local.get(key))[key])) return null;
+      const state = (await chrome.storage.local.get(key))[key];
+      if (offerPaused(state) && !beforeNoCardTrial(state)) return null;
     }
   }
   const identity = claim ? await getExtensionIdentity(popup) : null;
@@ -483,10 +489,17 @@ async function updateValueOffer(msg, sender) {
     const now = Date.now();
     const dismissals = state?.dismissals ?? 0;
     if (claim) {
-      if (!popup && moment !== 'comparator' && offerPaused(state)) return null;
+      const noCard = receipt.trialEligible === true;
+      if (!popup && moment !== 'comparator' && offerPaused(state)) {
+        if (!beforeNoCardTrial(state)) return null;
+        if (!noCard) {
+          await chrome.storage.local.set({ [key]: { ...state, noCard } });
+          return null;
+        }
+      }
       const ref = crypto.randomUUID();
-      await chrome.storage.local.set({ [key]: { ref, lang, moment, at: now, dismissals } });
-      return revision === identityRevision ? { ref, ...(popup ? { quota: receipt.quota } : {}), trialEligible: receipt.trialEligible === true } : null;
+      await chrome.storage.local.set({ [key]: { ref, lang, moment, at: now, dismissals, noCard } });
+      return revision === identityRevision ? { ref, ...(popup ? { quota: receipt.quota } : {}), trialEligible: noCard } : null;
     }
 
     if (!state?.ref || state.ref !== msg.ref || state.lang !== lang || state.moment !== moment || state.dismissed) return null;

@@ -57,7 +57,7 @@
     "message": "Video SEO"
   },
   "tryPro": {
-    "message": "Try Pro free for 7 days"
+    "message": "Try Pro free for 7 days, no card required"
   },
   "optimize": {
     "message": "Optimize"
@@ -243,7 +243,7 @@
     "message": "{price}/month"
   },
   "proTrial": {
-    "message": "7 days free. Cancel before day 7 to avoid charges."
+    "message": "Without a payment method, you’ll return to Free when the trial ends."
   },
   "proRenew": {
     "message": "Renews monthly. Cancel anytime."

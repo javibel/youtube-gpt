@@ -57,7 +57,7 @@
     "message": "SEO video"
   },
   "tryPro": {
-    "message": "Coba Pro gratis 7 hari"
+    "message": "Coba Pro gratis 7 hari tanpa kartu"
   },
   "optimize": {
     "message": "Optimalkan"
@@ -243,7 +243,7 @@
     "message": "{price}/bulan"
   },
   "proTrial": {
-    "message": "Gratis 7 hari. Batalkan sebelum hari ke-7 agar tidak ditagih."
+    "message": "Tanpa metode pembayaran, Anda akan kembali ke Free saat uji coba berakhir."
   },
   "proRenew": {
     "message": "Diperpanjang otomatis setiap bulan. Batalkan kapan saja."

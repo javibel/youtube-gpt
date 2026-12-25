@@ -207,7 +207,9 @@ test('the seven locales get a localized CTA and canonical Pro URL, with Founder 
     await flush();
     const link = view.card.children.find(node => node.tag === 'a');
     assert.equal(link.href, 'https://ytubviral.com' + contract.valueOfferPath('/pricing', lang, moment));
-    assert.equal(link.textContent, catalog(locale).tryPro.message);
+    assert.equal(view.card.children[0].textContent, catalog(locale).tryPro.message);
+    assert.equal(link.textContent, catalog(locale).proStart.message);
+    assert(view.card.children.some(node => node.textContent?.startsWith(catalog(locale).proTrial.message)));
     assert.equal(view.card.children.find(node => node.tag === 'button')['aria-label'], catalog(locale).valueOfferDismiss.message);
     assert(view.card.children.some(node => node.textContent === founder));
     assert(!view.card.children.some(node => node.textContent?.includes('19')));
@@ -244,6 +246,52 @@ test('2.16 dismissals survive the update and different moments compete for one s
   const cards = await Promise.all([panel(h).show(), panel(h).show(batch, undefined, undefined, 'video_batch'),
     panel(h).show(daily, undefined, undefined, 'daily_ideas')]);
   assert.equal(cards.filter(Boolean).length, 1);
+});
+
+test('an offer seen before 2.20 announces the no-card trial once, only to eligible users who never closed one', async () => {
+  const key = 'ytv_value_offer:seo_quick_wins:first', day = 24 * 60 * 60_000;
+  const at = Date.UTC(2026, 11, 11) - day;
+  const old = { ref: randomUUID(), lang: 'es', moment, at, dismissals: 0, shown: true, visible: true };
+  const h = harness();
+  h.signIn('first');
+  h.store[key] = old;
+  assert.ok(await panel(h).show());
+  await flush();
+  assert.equal(h.store[key].noCard, true);
+  assert.equal(await panel(h).show(), undefined);
+
+  for (const state of [{ ...old, dismissals: 1, dismissed: true }, { ...old, dismissals: 1 }]) {
+    const closed = harness();
+    closed.signIn('first');
+    closed.store[key] = state;
+    assert.equal(await panel(closed).show(), undefined);
+    assert.deepEqual(closed.store[key], state);
+  }
+
+  const returning = harness();
+  returning.signIn('first', false, false);
+  returning.store[key] = old;
+  assert.equal(await panel(returning).show(), undefined);
+  assert.equal(returning.store[key].noCard, false);
+  assert.equal(returning.store[key].at, at);
+});
+
+test('an offer that never reached the screen returns after a day, and one that did waits a week', async () => {
+  const key = 'ytv_value_offer:seo_quick_wins:first', day = 24 * 60 * 60_000;
+  const h = harness();
+  h.signIn('first');
+  assert.ok(await panel(h).show());
+  await flush();
+  h.move(day - 1);
+  assert.equal(await panel(h).show(), undefined);
+  h.move(1);
+  assert.ok(await panel(h).show());
+  await flush();
+  h.store[key] = { ...h.store[key], visible: true };
+  h.move(day);
+  assert.equal(await panel(h).show(), undefined);
+  h.move(week - day);
+  assert.ok(await panel(h).show());
 });
 
 test('all moments carry localized copy, campaign, language and event attribution', async () => {
