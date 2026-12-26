@@ -113,12 +113,12 @@ export const A5_feedback: Tpl = {
 
 // ── B · Reactivación ─────────────────────────────────────────────────────────
 export const B1_valueLeft: Tpl = {
-  subject: { es: 'Tus generaciones de este mes siguen ahí', en: 'Your generations this month are still there' },
+  subject: { es: 'Tus generaciones gratis se renuevan cada mes', en: 'Your free generations renew every month' },
   build: (name, lang, uid) => { const en = lang === 'en'; return shell(lang, uid, 'react-b1',
     eyebrow(en ? 'WE MISS YOU' : 'TE ECHAMOS DE MENOS') +
-    h(en ? `Still got free generations, ${name}` : `Aún te quedan generaciones, ${name}`) +
-    p(en ? 'Your monthly generations reset every month and you haven\'t used this month\'s yet. Got a video coming up? Spin up the titles, description and tags in under a minute.' : 'Tus generaciones se renuevan cada mes y aún no has usado las de este mes. ¿Tienes un vídeo en camino? Saca los títulos, la descripción y los tags en menos de un minuto.') +
-    button(utm('/generate', 'react-b1'), en ? 'Use them now →' : 'Usarlas ahora →') +
+    h(en ? `Got a video coming up, ${name}?` : `¿Tienes un vídeo en camino, ${name}?`) +
+    p(en ? 'Your free generations renew every month. Paste your topic and get titles, a description and tags in one go.' : 'Tus generaciones gratis se renuevan cada mes. Pega el tema y saca los títulos, la descripción y los tags de una vez.') +
+    button(utm('/generate', 'react-b1'), en ? 'Write my titles →' : 'Escribir mis títulos →') +
     sign(en)); },
 };
 export const B2_goodbye: Tpl = {

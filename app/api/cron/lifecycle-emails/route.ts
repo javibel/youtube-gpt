@@ -22,6 +22,11 @@ type Lang = 'es' | 'en';
 type Candidate = { userId: string; email: string; name: string; lang: Lang; sequence: LifecycleSequence; step: string; tpl: { subject: { es: string; en: string }; build: (n: string, l: Lang, u: string, e?: Record<string, string | number>) => string }; extra?: Record<string, string | number> };
 
 const DAY = 86400_000;
+// Each dispatch needs about ten database round trips. Stop starting new ones well
+// before maxDuration; whoever is left is still a candidate tomorrow.
+const DISPATCH_WINDOW_MS = 40_000;
+// The Resend allowance (100/day) is shared with verification and trial emails.
+const MAX_PER_RUN = 20;
 
 export async function GET(request: Request) {
   if (!verifyCronSecret(request)) {
@@ -46,11 +51,10 @@ export async function GET(request: Request) {
   const sentSteps = new Set(logs.map((l) => `${l.userId}:${l.sequence}:${l.step}`));
   const sentToday = new Set(logs.filter((l) => l.sentAt.getTime() > now - DAY).map((l) => l.userId));
 
-  // Última generación por usuario (inactividad).
+  // Última generación por usuario (inactividad), en una sola consulta.
   const lastGen = new Map<string, number>();
-  for (const u of users) {
-    const g = await prisma.generation.findFirst({ where: { userId: u.id }, orderBy: { createdAt: 'desc' }, select: { createdAt: true } });
-    if (g) lastGen.set(u.id, g.createdAt.getTime());
+  for (const g of await prisma.generation.groupBy({ by: ['userId'], _max: { createdAt: true } })) {
+    if (g._max.createdAt) lastGen.set(g.userId, g._max.createdAt.getTime());
   }
 
   const candidates: Candidate[] = [];
@@ -101,20 +105,31 @@ export async function GET(request: Request) {
     const cur = byUser.get(c.userId);
     if (!cur || prio(c.sequence) > prio(cur.sequence)) byUser.set(c.userId, c);
   }
-  const final = [...byUser.values()];
+  // Las cuentas nuevas primero: su ventana de onboarding caduca, la reactivación espera.
+  const turn = (seq: string) => (seq === 'onboarding' ? 0 : seq === 'conv' ? 1 : 2);
+  const final = [...byUser.values()].sort((a, b) => turn(a.sequence) - turn(b.sequence));
 
   let sent = 0;
   let unconfirmed = 0;
+  let attempted = 0;
+  const outcomes: Record<string, number> = {};
   const preview: string[] = [];
   for (const c of final) {
     preview.push(`${c.sequence}/${c.step} → ${c.email} (${c.lang})`);
-    if (LIVE) {
+    if (LIVE && attempted < MAX_PER_RUN && Date.now() - now < DISPATCH_WINDOW_MS) {
+      attempted++;
       const original = prepareLifecycleOriginal(c.userId, c.sequence, c.step, c.extra);
       const outcome = original ? await dispatchLifecycleOriginal(original) : 'not-issued';
+      outcomes[outcome] = (outcomes[outcome] ?? 0) + 1;
       if (outcome === 'provider-accepted') sent++;
       if (outcome === 'unconfirmed') unconfirmed++;
     }
   }
+
+  // Counts only, never addresses. An all-failed run must be visible in the logs.
+  const summary = `[lifecycle] candidates=${final.length} attempted=${attempted} outcomes=${JSON.stringify(outcomes)}`;
+  if (LIVE && attempted > 0 && sent === 0) console.error(summary);
+  else console.log(summary);
 
   return NextResponse.json({
     mode: LIVE ? 'LIVE' : 'DRY_RUN',
@@ -122,6 +137,8 @@ export async function GET(request: Request) {
     candidates: final.length,
     sent: LIVE ? sent : 0,
     unconfirmed,
+    attempted,
+    outcomes,
     preview,
   });
 }
