@@ -127,7 +127,8 @@ export async function GET(request: Request) {
   }
 
   // Counts only, never addresses. An all-failed run must be visible in the logs.
-  const summary = `[lifecycle] candidates=${final.length} attempted=${attempted} outcomes=${JSON.stringify(outcomes)}`;
+  const signingKey = (process.env.EMAIL_TOKEN_SECRET || process.env.NEXTAUTH_SECRET || '').trim().length >= 32 ? 'ok' : 'too-short';
+  const summary = `[lifecycle] signingKey=${signingKey} candidates=${final.length} attempted=${attempted} outcomes=${JSON.stringify(outcomes)}`;
   if (LIVE && attempted > 0 && sent === 0) console.error(summary);
   else console.log(summary);
 
