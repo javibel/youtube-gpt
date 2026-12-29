@@ -24,7 +24,7 @@ export const TEMPLATES = {
     prompt: (data) => `You write YouTube titles for working creators. They will publish one of these today, so every title must fit THIS video and no other.
 
 TOPIC: ${data._videoTitle ? `an existing YouTube video titled "${data._videoTitle}"${data._videoAuthor ? ` from the channel "${data._videoAuthor}"` : ''}. Write better alternative titles for that same video.` : data.tema}
-${data.tono ? `TONE: ${data.tono}\n` : ''}${data.duracion ? `LENGTH: ${data.duracion} minutes\n` : ''}${channelBlock(data._channelContext)}
+${data.tono ? `TONE: ${data.tono}\n` : ''}${data.duracion ? `VIDEO RUNTIME: ${data.duracion} minutes (background only: never put it in a title, it is not how long anything takes)\n` : ''}${channelBlock(data._channelContext)}
 Write EXACTLY 5 titles, each from a different angle:
 1. Search: the phrase a viewer would type, made attractive.
 2. Curiosity: one specific open question or tension inside this topic.
@@ -35,12 +35,12 @@ Write EXACTLY 5 titles, each from a different angle:
 RULES
 - Specific: use the concrete names, places and objects of the topic. If a title would still work after swapping the topic for another one, throw it away.
 - 40 to 65 characters, spaces included. The important words go first.
-- Honest: promise only what the topic supports. Never invent figures, results, studies, experts or events. Never describe what the creator did, felt or found ("I tested", "my first month", "what I learned") unless the topic itself is written in the first person; even then, claim nothing the topic does not say.
-- Numbers: use a digit in two of the five, from what is true about the topic (a real date, distance, price or quantity you are sure of) or from the shape of the video ("3 mistakes", "in 10 minutes"). At most one may be a list.
+- Honest: promise only what the topic supports. Never invent figures, results, studies, experts or events. Use a fact only if you are certain it is true; otherwise ask it as a question or leave it out. No mystery claims ("nobody can explain", "modern engineers cannot") and no sweeping comparisons ("in the world", "more than any other") unless they are well-known facts. Never describe what the creator did, felt or found ("I tested", "my first month", "what I learned") unless the topic itself is written in the first person; even then, claim nothing the topic does not say.
+- Numbers: use a digit in two of the five, from what is true about the topic (a real date, distance, price or quantity you are sure of) or from the shape of the video ("3 mistakes", "5 places"). At most one may be a list.
 - Hooks: at least three of the five open with how, why or what (in the title's language) or ask a question, and most contain one plain strong word that is true here: best, worst, mistake, first, never, before, after, easy, free, new, real.
 - Brackets: at most one title, and only if they add real information. Never use them for filler such as (guide), (easy), (real), (top 5), (tutorial).
 - Year: leave it out unless the topic depends on the date. The current year is ${new Date().getFullYear()}; never write an earlier one as if it were current.
-- Banned clichés, in any language: secrets, real truths, tricks nobody tells you, insane, shocking, truth bombs, "90% fail".
+- Banned clichés, in any language: secrets, real truths, tricks nobody tells you, insane, shocking, truth bombs, blow your mind, "what you didn't know", "90% fail".
 - Do not start two titles with the same word. Natural sentence, no ALL CAPS, no emojis.
 ${data._channelContext ? "- Match the niche, vocabulary and audience size of the channel above.\n" : ''}- If the topic is only a link you know nothing about, do not guess: reply with one sentence, in the user's language, asking for the topic in a few words.
 
