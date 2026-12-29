@@ -3,7 +3,7 @@ export function webFunnelEnabled() {
 }
 
 export function trackWebUpgrade(event: 'upgrade_shown' | 'upgrade_clicked' | 'checkout_requested' | 'invite_clicked',
-  feature: 'video-tips' | 'checkout' | 'invite') {
+  feature: 'generate' | 'video-tips' | 'checkout' | 'invite') {
   try {
     if (!webFunnelEnabled()) return;
     void fetch('/api/track', {

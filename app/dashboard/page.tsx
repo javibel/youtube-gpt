@@ -21,9 +21,21 @@ import { useVideoPreviewHistory } from '@/lib/use-video-preview-history';
 import { useGeneratorScreenScope } from '@/lib/use-generator-screen-scope';
 import { useGeneratorMediaLaunch } from '@/lib/use-generator-media-launch';
 import LimitReachedModal from '@/components/LimitReachedModal';
+import TrialOfferCard from '@/components/TrialOfferCard';
 import { CREATOR_REFERRALS_ENABLED } from '@/lib/features';
 import { toast } from '@/components/Toaster';
 import { CheckIcon, CrossIcon, VideoIcon, StarIcon } from '@/components/icons';
+
+// The example decides the language of the first titles a new creator sees.
+const EXAMPLE_TOPIC: Record<string, string> = {
+  en: 'how I started my YouTube channel from scratch',
+  es: 'cómo empecé mi canal de YouTube desde cero',
+  pt: 'como comecei meu canal no YouTube do zero',
+  fr: 'comment j’ai lancé ma chaîne YouTube en partant de zéro',
+  de: 'wie ich meinen YouTube-Kanal von null gestartet habe',
+  id: 'bagaimana saya memulai channel YouTube dari nol',
+  hi: 'मैंने शून्य से अपना YouTube चैनल कैसे शुरू किया',
+};
 
 const VideoPreviewGenerator = lazy(() => import('@/components/VideoPreviewGenerator'));
 const PlaybackModal = lazy(() => import('@/components/PlaybackModal'));
@@ -369,7 +381,7 @@ function handleCopy(id: string, out: string) {
                   </button>
                 </form>
                 <button
-                  onClick={() => runOnboardingGenerate(t('cómo empecé mi canal de YouTube desde cero', 'how I started my YouTube channel from scratch'))}
+                  onClick={() => runOnboardingGenerate(EXAMPLE_TOPIC[locale] ?? EXAMPLE_TOPIC.en)}
                   disabled={onboardingBusy || onboardingError || onboardingGenerationPending}
                   className="text-zinc-500 text-[13px] font-mono-jb hover:text-zinc-300 transition py-2 mt-1 disabled:opacity-40 underline decoration-dotted underline-offset-4"
                 >
@@ -445,6 +457,7 @@ function handleCopy(id: string, out: string) {
                         {t('Saltar, seguir generando', 'Skip, keep generating')}
                       </button>
                     </div>
+                    <TrialOfferCard className="mt-5" />
                   </>
                 ) : (
                   /* Step 3: conectar canal — gratis desde 13/07 (ver project_channel_connect_free.md).

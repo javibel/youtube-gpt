@@ -1,5 +1,5 @@
 import { getMessagesTask } from '@/lib/ai/task-runtime';
-import { TEMPLATES } from '@/utils/prompts';
+import { TEMPLATES, languageInstruction } from '@/utils/prompts';
 import { auth } from '@/auth';
 import { prisma } from '@/lib/prisma';
 import { handleExtensionGenerate, consumeExtensionGenerateContext, extensionGenerateClient, type ExtensionGenerateContext } from '@/lib/extension-generate-native-authorization';
@@ -9,6 +9,7 @@ import { triggerConversionEmail } from '@/lib/lifecycle-trigger';
 import { createHash } from 'node:crypto';
 import { readGenerationQuota } from '@/lib/generation-quota';
 import { unkeyedTextGeneration, keyedTextGeneration, retrieveKeyedTextGeneration } from '@/lib/text-generation-attempt';
+import { readVideoTopic } from '@/lib/youtube-topic';
 import { trackQuotaResponse } from '@/lib/monetization-funnel';
 
 export const maxDuration = 60; // generación con Claude puede pasar de 15s en plantillas largas
@@ -331,15 +332,20 @@ async function generateOriginal(request: Request, context?: ExtensionGenerateCon
       } catch { /* non-critical — generate without context */ }
     }
 
+    if (template === 'title') {
+      delete inputs._videoTitle;
+      delete inputs._videoAuthor;
+      const video = await readVideoTopic(inputs.tema);
+      if (video) { inputs._videoTitle = video.title; inputs._videoAuthor = video.author; }
+    }
+
     // Continuation support — if previousContent is provided, ask Claude to continue
     const previousContent = inputs._previousContent as string | undefined;
     const isContinuation = !!previousContent;
 
     // Llamar a Claude
     const basePrompt = templateData.prompt(inputs);
-    const langInstruction = lang === 'en'
-      ? '\n\nIMPORTANT: Write your ENTIRE response in English. Do not use any other language, regardless of the language used in the inputs above.'
-      : '';
+    const langInstruction = languageInstruction(template, lang);
     const prompt = basePrompt + langInstruction;
 
     const messages: { role: 'user' | 'assistant'; content: string }[] = isContinuation

@@ -5,42 +5,51 @@ ${ctx}
 Use this data to tailor your suggestions to THIS specific channel — its size, niche, recent content, and performance patterns.`;
 }
 
+// Titles follow the language of the topic: the interface only knows Spanish and English here,
+// so a French creator would otherwise get English titles for a French topic.
+export function languageInstruction(template, lang) {
+  if (template === 'title') {
+    return `\n\nLANGUAGE: write in the language the topic is written in (for an existing video, the language of its title). If the topic does not reveal a language, write in ${lang === 'en' ? 'English' : 'Spanish'}.`;
+  }
+  return lang === 'en'
+    ? '\n\nIMPORTANT: Write your ENTIRE response in English. Do not use any other language, regardless of the language used in the inputs above.'
+    : '';
+}
+
 export const TEMPLATES = {
   title: {
     name: '📌 Título de Video',
     description: 'Genera títulos virales y clickbait',
     inputs: ['tema', 'tono', 'duracion'],
-    prompt: (data) => `Eres un experto en títulos virales para YouTube que generan millones de vistas.
+    prompt: (data) => `You write YouTube titles for working creators. They will publish one of these today, so every title must fit THIS video and no other.
 
-TEMA: ${data.tema}
-TONO: ${data.tono}
-DURACIÓN: ${data.duracion} minutos
-${channelBlock(data._channelContext)}
-Genera EXACTAMENTE 5 opciones de títulos únicos. CADA título debe cumplir TODAS estas reglas (son los criterios exactos con los que se puntúa un título de 0 a 100 — el objetivo es que los 5 puntúen 90+):
+TOPIC: ${data._videoTitle ? `an existing YouTube video titled "${data._videoTitle}"${data._videoAuthor ? ` from the channel "${data._videoAuthor}"` : ''}. Write better alternative titles for that same video.` : data.tema}
+${data.tono ? `TONE: ${data.tono}\n` : ''}${data.duracion ? `LENGTH: ${data.duracion} minutes\n` : ''}${channelBlock(data._channelContext)}
+Write EXACTLY 5 titles, each from a different angle:
+1. Search: the phrase a viewer would type, made attractive.
+2. Curiosity: one specific open question or tension inside this topic.
+3. Stakes: what the viewer gains, loses or finds out.
+4. Contrast: an unexpected comparison, contradiction or point of view about this topic.
+5. Payoff: the most useful or surprising concrete detail of the topic, said plainly.
 
-1. LONGITUD: entre 45 y 65 caracteres, espacios incluidos (nunca <40 ni >70).
-2. PALABRAS: entre 4 y 8 palabras en total. OJO: cuenta cada bloque separado por espacios — "(Guía" y "2026)" son 2 palabras.
-3. NÚMERO: los 5 títulos, sin excepción, incluyen una cifra escrita en dígitos ("5 trucos", "2026") — nunca en letras.
-4. PARÉNTESIS O CORCHETES: incluye un bloque tipo "(Guía 2026)", "[Tutorial]" o "(Paso a paso)". Puede ser donde vaya el número.
-5. PALABRAS GANCHO: usa al menos 2 de esta lista — cómo, por qué, mejor, mejores, fácil, rápido, gratis, secreto, secretos, evita, error, errores, verdad, guía, truco, trucos, tutorial, top, real, experto, principiantes (en inglés: how, why, best, easy, fast, free, secret, avoid, mistake, truth, guide, tips, tutorial, top, beginner).
-6. INTENCIÓN DE BÚSQUEDA: empieza con "Cómo", "Por qué" o "Qué" (How/Why/What en inglés), o formula una pregunta terminada en "?".
-7. MAYÚSCULAS: ninguna palabra escrita completamente en MAYÚSCULAS. Como máximo una sigla corta tipo "SEO" si es imprescindible para el tema.
+RULES
+- Specific: use the concrete names, places and objects of the topic. If a title would still work after swapping the topic for another one, throw it away.
+- 40 to 65 characters, spaces included. The important words go first.
+- Honest: promise only what the topic supports. Never invent figures, results, studies, experts or events. Never describe what the creator did, felt or found ("I tested", "my first month", "what I learned") unless the topic itself is written in the first person; even then, claim nothing the topic does not say.
+- Numbers: use a digit in two of the five, from what is true about the topic (a real date, distance, price or quantity you are sure of) or from the shape of the video ("3 mistakes", "in 10 minutes"). At most one may be a list.
+- Hooks: at least three of the five open with how, why or what (in the title's language) or ask a question, and most contain one plain strong word that is true here: best, worst, mistake, first, never, before, after, easy, free, new, real.
+- Brackets: at most one title, and only if they add real information. Never use them for filler such as (guide), (easy), (real), (top 5), (tutorial).
+- Year: leave it out unless the topic depends on the date. The current year is ${new Date().getFullYear()}; never write an earlier one as if it were current.
+- Banned clichés, in any language: secrets, real truths, tricks nobody tells you, insane, shocking, truth bombs, "90% fail".
+- Do not start two titles with the same word. Natural sentence, no ALL CAPS, no emojis.
+${data._channelContext ? "- Match the niche, vocabulary and audience size of the channel above.\n" : ''}- If the topic is only a link you know nothing about, do not guess: reply with one sentence, in the user's language, asking for the topic in a few words.
 
-Además: clickbait pero honestos, fieles al tema, y variados entre sí (no empieces los 5 igual — alterna "Cómo...", "Por qué..." y preguntas).
-
-EJEMPLOS del patrón que cumple todo (imita la estructura, no el contenido):
-- "Cómo grabar mejores vídeos: 5 secretos probados (2026)" → 8 palabras, 54 caracteres
-- "¿Por qué nadie ve tus Shorts? 3 errores (fácil)" → 9 palabras, 47 caracteres
-Fíjate: frases comprimidas con dos puntos, cifra siempre presente, paréntesis corto al final.
-${data._channelContext ? '- Adapt the style, language and references to match this channel\'s niche and audience size' : ''}
-Antes de responder, revisa EN SILENCIO que cada título cumple las 7 reglas (cuenta caracteres y palabras) y corrige el que falle. NO muestres esa verificación: tu respuesta debe contener ÚNICAMENTE las 5 líneas numeradas, sin introducción, explicaciones ni notas.
-
-Formato: Solo devuelve los 5 títulos, uno por línea:
-1. [título]
-2. [título]
-3. [título]
-4. [título]
-5. [título]`
+Check the rules silently. Return only the five numbered lines, with no introduction or notes:
+1. [title]
+2. [title]
+3. [title]
+4. [title]
+5. [title]`
   },
 
   description: {

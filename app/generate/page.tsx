@@ -5,6 +5,7 @@ import { useSession } from 'next-auth/react';
 import DashboardShell from '@/components/DashboardShell';
 import { useRouter } from 'next/navigation';
 import LimitReachedModal from '@/components/LimitReachedModal';
+import TrialOfferCard from '@/components/TrialOfferCard';
 import { TEMPLATES } from '@/utils/prompts';
 import { useGenericGeneration } from '@/lib/use-generic-generation';
 import { useDashboardStats } from '@/lib/use-dashboard-stats';
@@ -562,7 +563,6 @@ export default function GeneratePage() {
                       <button
                         onClick={() => { handleSelect(PIPELINE_NEXT[selectedTemplate]); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
                         className="btn-offset px-4 py-2 text-[13px] font-display"
-                        style={{ borderColor: 'var(--yv-brand)', color: 'var(--yv-brand)' }}
                         title={t('Mismo tema, siguiente paso', 'Same topic, next step')}
                       >
                         {translate(locale, 'nextStep')} · {translate(locale, templateNames[PIPELINE_NEXT[selectedTemplate]] ?? 'generate')} →
@@ -595,6 +595,7 @@ export default function GeneratePage() {
                 )}
               </div>
             )}
+            {output && !loading && !continuing && planStats && !isPro && <TrialOfferCard />}
         </div>
       </div>
       {/* Video Preview Modal */}

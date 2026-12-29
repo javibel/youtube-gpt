@@ -1,5 +1,5 @@
 import { getMessagesTask } from '@/lib/ai/task-runtime';
-import { TEMPLATES } from '@/utils/prompts';
+import { TEMPLATES, languageInstruction } from '@/utils/prompts';
 import { auth } from '@/auth';
 import { getUserPlan, getLimits, isPaid } from '@/lib/plans';
 import { readGenerationQuota } from '@/lib/generation-quota';
@@ -112,9 +112,7 @@ export async function POST(request: Request) {
     const ip = getIp(request);
     const LONG_TEMPLATES = new Set(['script', 'series', 'niche_analysis']);
     const maxTokens = LONG_TEMPLATES.has(template) ? 8192 : 2048;
-    const langInstruction = lang === 'en'
-      ? '\n\nIMPORTANT: Write your ENTIRE response in English.'
-      : '';
+    const langInstruction = languageInstruction(template, lang);
 
     // Process topics sequentially to avoid API rate limits
     const results: { topic: string; content: string; error?: string; retryMayConsume?: true }[] = [];

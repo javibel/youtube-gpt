@@ -31,7 +31,7 @@ function harness(options={}){
   '@/lib/generation-quota':require('./generation-quota-fixture.cjs')(prisma),
   'node:crypto':require('node:crypto'),
   '@/lib/ai/task-runtime':runtime,
-  '@/utils/prompts':{TEMPLATES},'@/auth':{auth:async()=>session},'@/lib/prisma':{prisma},
+  '@/lib/youtube-topic':{readVideoTopic:async()=>null},'@/utils/prompts':load('utils/prompts.js'),'@/auth':{auth:async()=>session},'@/lib/prisma':{prisma},
   '@/lib/extension-auth':{getExtensionUser:async()=>options.extension??null},
   '@/lib/plans':planMock,
   '@/lib/channel-context':{getChannelContext:async()=>options.context?{summary:options.context}:null},
@@ -67,7 +67,7 @@ if(require.main===module)(async()=>{
  await test('per-minute quota prevents provider call',async()=>{const h=harness({hits:6});assert.equal((await h.run()).status,429);assert.equal(h.requests.length,0);});
  await test('IP quota prevents provider call',async()=>{const h=harness({ipUsage:30});assert.equal((await h.run(undefined,{'x-forwarded-for':'192.0.2.1'})).status,429);assert.equal(h.requests.length,0);});
  await test('success preserves response and persistence contract',async()=>{const h=harness();const r=await h.run();assert.deepEqual(r,{status:200,body:{content:'Synthetic output',truncated:false}});assert.equal(h.saved[0].tokensUsed,8);assert.equal(h.saved[0].userId,'synthetic');});
- await test('English generation adds language instruction',async()=>{const h=harness();await h.run({template:'title',inputs:{tema:'Synthetic'},lang:'en'});assert.match(h.requests[0].body.messages[0].content,/ENTIRE response in English/);});
+ await test('English generation adds language instruction',async()=>{const h=harness();await h.run({template:'title',inputs:{tema:'Synthetic'},lang:'en'});assert.match(h.requests[0].body.messages[0].content,/topic does not reveal a language, write in English/);});
  await test('long-form template retains larger output allowance',async()=>{const h=harness();await h.run({template:'script',inputs:{tema:'Synthetic'}});assert.equal(h.requests[0].body.max_tokens,8192);});
  await test('channel context reaches actual prompt builder',async()=>{const h=harness({context:'Synthetic channel context'});await h.run();assert.match(h.requests[0].body.messages[0].content,/Synthetic channel context/);});
  await test('continuation preserves history and combined stored output',async()=>{const h=harness();await h.run({template:'title',inputs:{tema:'Synthetic',_previousContent:'Earlier '}});assert.equal(h.requests[0].body.messages.length,3);assert.equal(h.saved[0].output,'Earlier Synthetic output');});

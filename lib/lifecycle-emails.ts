@@ -137,8 +137,8 @@ export const C1_limitHit: Tpl = {
   build: (name, lang, uid, extra) => { const en = lang === 'en'; const resetDay = extra?.resetDay ?? ''; return shell(lang, uid, 'conv-c1',
     eyebrow(en ? 'YOU HIT YOUR LIMIT' : 'LLEGASTE AL LÍMITE') +
     h(en ? 'Annoying timing, right?' : 'Mal momento, ¿verdad?') +
-    p(en ? `You used all your free generations this month. Two honest options: wait until they reset${resetDay ? ` on the ${resetDay}` : ''} — that\'s totally fine — or move to Pro for 200/month at €9.99, with a 30-day money-back guarantee if it\'s not for you.` : `Has usado todas tus generaciones gratis de este mes. Dos opciones honestas: esperar a que se renueven${resetDay ? ` el día ${resetDay}` : ''} — perfectamente válido — o pasar a Pro por 200/mes a 9,99 €, con garantía de devolución de 30 días si no es para ti.`) +
-    button(utm('/pricing', 'conv-c1'), en ? 'See Pro →' : 'Ver Pro →') +
+    p(en ? `You used all your free generations this month. Two honest options: wait until they reset${resetDay ? ` on the ${resetDay}` : ''} — that\'s totally fine — or try Pro free for 7 days, no card required: 200 generations a month, AI Coach and A/B testing. If you don\'t add a payment method, you simply go back to Free.` : `Has usado todas tus generaciones gratis de este mes. Dos opciones honestas: esperar a que se renueven${resetDay ? ` el día ${resetDay}` : ''} — perfectamente válido — o probar Pro 7 días gratis, sin tarjeta: 200 generaciones al mes, AI Coach y tests A/B. Si no añades un método de pago, vuelves a Free y ya está.`) +
+    button(utm('/pricing', 'conv-c1'), en ? 'Try Pro free for 7 days →' : 'Probar Pro 7 días gratis →') +
     sign(en)); },
 };
 export const C2_powerUser: Tpl = {
@@ -146,8 +146,8 @@ export const C2_powerUser: Tpl = {
   build: (name, lang, uid, extra) => { const en = lang === 'en'; return shell(lang, uid, 'conv-c2',
     eyebrow(en ? 'HEADS UP' : 'AVISO') +
     h(en ? 'You\'re maxing out the free plan' : 'Estás apurando el plan gratis') +
-    p(en ? `You've been using the free plan. Pro gives you 200/month plus the AI Coach, A/B testing and the full toolset — €9.99, cancel anytime, 30-day guarantee.` : `Has estado usando el plan gratis. Pro te da 200/mes más el AI Coach, A/B testing y todas las herramientas — 9,99 €, cancela cuando quieras, garantía de 30 días.`) +
-    button(utm('/pricing', 'conv-c2'), en ? 'Upgrade to Pro →' : 'Pasar a Pro →') +
+    p(en ? `You've been using the free plan. Pro gives you 200/month plus the AI Coach and A/B testing. You can try it free for 7 days, no card required; without a payment method you go back to Free when it ends.` : `Has estado usando el plan gratis. Pro te da 200/mes más el AI Coach y los tests A/B. Puedes probarlo 7 días gratis, sin tarjeta; sin método de pago vuelves a Free al terminar.`) +
+    button(utm('/pricing', 'conv-c2'), en ? 'Try Pro free for 7 days →' : 'Probar Pro 7 días gratis →') +
     sign(en)); },
 };
 export const C3_paywall: Tpl = {
@@ -155,8 +155,8 @@ export const C3_paywall: Tpl = {
   build: (name, lang, uid) => { const en = lang === 'en'; return shell(lang, uid, 'conv-c3',
     eyebrow(en ? 'ABOUT THAT FEATURE' : 'SOBRE ESA FUNCIÓN') +
     h(en ? 'The AI Coach, in plain terms' : 'El AI Coach, en cristiano') +
-    p(en ? 'You tried opening a Pro tool. The AI Coach is a chat that knows your channel — ask it what to make next, why a video underperformed, or how to fix your CTR, and it answers with your real data. It\'s in Pro (€9.99) with a 30-day guarantee.' : 'Intentaste abrir una herramienta Pro. El AI Coach es un chat que conoce tu canal — pregúntale qué hacer después, por qué un vídeo rindió mal o cómo arreglar tu CTR, y responde con tus datos reales. Está en Pro (9,99 €) con garantía de 30 días.') +
-    button(utm('/pricing', 'conv-c3'), en ? 'See what Pro unlocks →' : 'Ver qué desbloquea Pro →') +
+    p(en ? 'You tried opening a Pro tool. The AI Coach is a chat that knows your channel — ask it what to make next, why a video underperformed, or how to fix your CTR, and it answers with your real data. It\'s part of Pro, and you can try Pro free for 7 days, no card required. Without a payment method you go back to Free when it ends.' : 'Intentaste abrir una herramienta Pro. El AI Coach es un chat que conoce tu canal — pregúntale qué hacer después, por qué un vídeo rindió mal o cómo arreglar tu CTR, y responde con tus datos reales. Está en Pro, y puedes probar Pro 7 días gratis, sin tarjeta. Sin método de pago vuelves a Free al terminar.') +
+    button(utm('/pricing', 'conv-c3'), en ? 'Try Pro free for 7 days →' : 'Probar Pro 7 días gratis →') +
     sign(en)); },
 };
 
@@ -217,9 +217,9 @@ const localizedSteps: Record<string, readonly [MessageKey, MessageKey, MessageKe
   'onboarding-a5': ['feedbackTitle', 'feedbackText', 'dashboard', '/dashboard'],
   'react-b1': ['reactivate', 'reactivateText', 'generate', '/generate'],
   'react-b2': ['feedbackTitle', 'feedbackText', 'dashboard', '/dashboard'],
-  'conv-c1': ['quotaUsed', 'quotaText', 'viewPlans', '/pricing'],
-  'conv-c2': ['proTitle', 'proText', 'viewPlans', '/pricing'],
-  'conv-c3': ['coachTitle', 'coachText', 'viewPlans', '/pricing'],
+  'conv-c1': ['quotaUsed', 'quotaText', 'tryPro', '/pricing'],
+  'conv-c2': ['proTitle', 'proText', 'tryPro', '/pricing'],
+  'conv-c3': ['coachTitle', 'coachText', 'tryPro', '/pricing'],
 };
 
 export function localizedLifecycleEmail(locale: unknown, campaign: string, userId: string) {
