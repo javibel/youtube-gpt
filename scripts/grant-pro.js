@@ -2,7 +2,7 @@
 /**
  * Grant (or check) a paid plan for a user by email — for hand-held outreach conversions.
  *
- *   node scripts/grant-pro.js <email>            → grant Pro (12 months)
+ *   node scripts/grant-pro.js <email>            → grant Pro (12 months; add --days=30 for a shorter one)
  *   node scripts/grant-pro.js <email> business   → grant Business
  *   node scripts/grant-pro.js <email> --check     → just show current plan, no change
  *
@@ -22,6 +22,9 @@ const prisma = new PrismaClient();
   const email = (process.argv[2] || '').toLowerCase().trim();
   const arg3 = process.argv[3] || '';
   const check = arg3 === '--check';
+  const daysArg = process.argv.find(a => a.startsWith('--days='));
+  const days = daysArg ? Number(daysArg.slice(7)) : 365;
+  if (!Number.isInteger(days) || days < 1 || days > 365) throw new Error('--days debe ser un entero entre 1 y 365');
   const plan = ['pro', 'business'].includes(arg3) ? arg3 : 'pro';
 
   if (!email) { console.error('Uso: node scripts/grant-pro.js <email> [pro|business|--check]'); process.exit(1); }
@@ -42,7 +45,7 @@ const prisma = new PrismaClient();
   }
 
   const now = new Date();
-  const end = new Date(now.getTime() + 365 * 86400000);
+  const end = new Date(now.getTime() + days * 86400000);
   const data = { plan, status: 'active', stripeCustomerId: 'manual_admin', stripePriceId: 'manual_admin', currentPeriodStart: now, currentPeriodEnd: end, cancelAtPeriodEnd: true };
   if (cur) {
     const changed = await prisma.subscription.updateMany({ where: { userId: user.id, stripeCustomerId: 'manual_admin' }, data });
