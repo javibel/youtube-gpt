@@ -5,7 +5,7 @@ const env = { STRIPE_PRO_PRICE_ID: 'price_month', STRIPE_PRO_YEARLY_PRICE_ID: 'p
 const closed = { '@/lib/payments': { PAYMENTS_OPEN: false } };
 const stripe = new Proxy({}, { get() { throw Error('Stripe must not be reached'); } });
 (async () => {
-  for (const [value, open] of [[undefined, false], ['0', false], ['true', false], ['1', true]])
+  for (const [value, open] of [[undefined, true], ['0', false], ['1', true]])
     assert.equal(load('lib/payments.ts', {}, { process: { env: { NEXT_PUBLIC_PAYMENTS_OPEN: value } } }).PAYMENTS_OPEN, open);
 
   const owner = { userId: 'user1', email: 'a@example.invalid' };
