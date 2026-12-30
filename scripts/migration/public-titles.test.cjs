@@ -127,3 +127,20 @@ test('consented events increment the existing page view only, without content or
     assert.equal(writes.length,3);
   }
 });
+
+test('warming starts the runtime for same-origin visitors only, with no quota, model call or leaked failure', async () => {
+  let starts = 0;
+  const { GET } = load('app/api/public/titles/route.ts', {
+    '@/lib/ai/public-seo-output.cjs': seo, '@/utils/prompts': prompts,
+    '@/lib/public-title-limit': { reserveTitleTrial: () => assert.fail('no quota') },
+    '@/lib/ai/task-runtime': { getMessagesTask: () => assert.fail('no task') },
+    '@/lib/ai/operational-readiness': { waitForOperationalWebRuntime: async () => { starts += 1; throw Error('private'); } },
+  }, { AbortSignal });
+  const get = site => GET(new Request('https://synthetic.invalid/api/public/titles', { headers: site ? { 'sec-fetch-site': site } : {} }));
+  for (const site of ['same-origin', 'cross-site', undefined]) {
+    const response = await get(site);
+    assert.equal(response.status, 204);
+    assert.equal(await response.text(), '');
+  }
+  assert.equal(starts, 1);
+});

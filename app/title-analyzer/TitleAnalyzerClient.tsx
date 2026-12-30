@@ -1,6 +1,7 @@
 'use client';
 
 import { TitleTrial } from '@/components/LandingHeroDemo';
+import { warmTitleTrial } from '@/lib/public-title-client';
 import Link from 'next/link';
 import Image from 'next/image';
 import { useState, useMemo } from 'react';
@@ -90,7 +91,7 @@ export default function TitleAnalyzerClient({ embedded = false }: { embedded?: b
             aria-label={toolText(locale, 'titleInput')}
             className="w-full px-4 py-3.5 rounded-xl text-base font-mono-jb"
             style={{ background: 'var(--yv-surface)', border: '1px solid var(--yv-border)', color: 'var(--yv-text)', outline: 'none' }}
-            onFocus={e => { e.target.style.borderColor = 'var(--yv-brand)'; }}
+            onFocus={e => { warmTitleTrial(); e.target.style.borderColor = 'var(--yv-brand)'; }}
             onBlur={e => { e.target.style.borderColor = 'var(--yv-border)'; }}
           />
           <div className="flex items-center justify-between mt-2 px-1">

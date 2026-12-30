@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { t } from '@/lib/i18n';
 import type { Lang } from '@/lib/language';
 import { incomingCampaign, toolCampaign } from '@/lib/tool-routes';
-import { rememberTitleTopic, trackTitleTrial } from '@/lib/public-title-client';
+import { rememberTitleTopic, trackTitleTrial, warmTitleTrial } from '@/lib/public-title-client';
 
 const titleKeys = ['demoTitleOne', 'demoTitleTwo', 'demoTitleThree'] as const;
 
@@ -16,7 +16,7 @@ export default function LandingHeroDemo({ lang = 'en' }: { lang?: Lang }) {
       <label htmlFor="trial-topic" className="block font-display text-white mb-3">{t(lang, 'newVideoTopic')}</label>
       <input id="trial-topic" form="title-trial" type="text" autoComplete="off" minLength={3} maxLength={200} required
         data-clarity-mask="true" className="yv-input min-w-0" placeholder={t(lang, 'demoTopic')}
-        value={topic} onChange={event => setTopic(event.target.value)} />
+        value={topic} onFocus={warmTitleTrial} onChange={event => setTopic(event.target.value)} />
       <TitleTrial key={topic.trim()} topic={topic.trim()} lang={lang} source="landing" />
     </div>
   );
@@ -47,7 +47,7 @@ export function TitleTrial({ topic, lang, source }: { topic: string; lang: Lang;
     if (!valid || active.current || state === 'demoLimit') return;
     const request = new AbortController();
     active.current = request;
-    const timer = setTimeout(() => request.abort(), 30_000);
+    const timer = setTimeout(() => request.abort(), 50_000);
     setState('pending');
     void trackTitleTrial('title_trial_used', source);
     try {

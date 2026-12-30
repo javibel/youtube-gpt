@@ -3,6 +3,14 @@ import { titleTrialView, webFunnelEnabled } from '@/lib/monetization-funnel-clie
 
 export { rememberTitleTopic } from '@/lib/public-title-topic';
 
+let warmed = false;
+// Best effort: the first use of a cold server is slow, so start it on focus.
+export function warmTitleTrial() {
+  if (warmed) return;
+  warmed = true;
+  void fetch('/api/public/titles', { credentials: 'omit' }).catch(() => {});
+}
+
 export async function trackTitleTrial(
   event: 'title_trial_used' | 'title_result_shown' | 'title_signup_clicked',
   source: 'landing' | 'title-analyzer',

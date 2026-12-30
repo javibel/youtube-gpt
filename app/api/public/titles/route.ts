@@ -1,4 +1,5 @@
 import type { OutputSchema } from '@/contracts/ai/v1/core.cjs';
+import { waitForOperationalWebRuntime } from '@/lib/ai/operational-readiness';
 import { getMessagesTask } from '@/lib/ai/task-runtime';
 import { titleTrialVersion } from '@/lib/ai/public-seo-output.cjs';
 import { isLang } from '@/lib/language';
@@ -10,6 +11,9 @@ const schema: OutputSchema = {
   properties: { titles: { type: 'array', minItems: 3, maxItems: 3,
     items: { type: 'string', minLength: 3, maxLength: 100 } } },
 };
+// A cold instance needs about 13 s to start the AI runtime before the call itself.
+export const maxDuration = 60;
+export const dynamic = 'force-dynamic';
 const headers = { 'Cache-Control': 'private, no-store' };
 const invalidText = /[\p{Cc}\p{Cs}\u2028\u2029\u202a-\u202e\u2066-\u2069]/u;
 
@@ -62,6 +66,13 @@ function readTitles(text: string, topic: string) {
   });
 }
 
+// Starts the runtime while the visitor types. No model call, no quota, no cost.
+export async function GET(request: Request) {
+  if (request.headers.get('sec-fetch-site') !== 'same-origin') return new Response(null, { status: 204, headers });
+  await waitForOperationalWebRuntime().catch(() => {});
+  return new Response(null, { status: 204, headers });
+}
+
 export async function POST(request: Request) {
   const input = await readInput(request).catch(() => undefined);
   if (!input) return Response.json({ error: 'invalid_topic' }, { status: 400, headers });
@@ -69,7 +80,7 @@ export async function POST(request: Request) {
     if (!await reserveTitleTrial(request)) {
       return Response.json({ error: 'rate_limited' }, { status: 429, headers });
     }
-    const signal = AbortSignal.any([request.signal, AbortSignal.timeout(25_000)]);
+    const signal = AbortSignal.any([request.signal, AbortSignal.timeout(45_000)]);
     const task = await getMessagesTask({
       serviceId: 'public-seo', taskType: 'public.seo-tip', instructionsVersion: titleTrialVersion,
       language: input.lang, outputSchema: schema,
