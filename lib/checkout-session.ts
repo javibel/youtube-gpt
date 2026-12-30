@@ -46,14 +46,14 @@ function getSubmitMessage(plan: CheckoutPlan, isEn: boolean, currency: Currency)
   if (plan === 'business_monthly' || plan === 'business_yearly') {
     const yearly = plan === 'business_yearly';
     return yearly
-      ? (isEn ? `Annual plan — ${p}/yr. Your Business access activates instantly. No surprise renewals.` : `Plan anual — ${p}/año. Tu acceso Business se activa al instante. Sin renovaciones sorpresa.`)
-      : (isEn ? 'Your YTubViral.com Business subscription activates instantly. Cancel anytime.' : 'Tu suscripción a YTubViral.com Business se activa al instante. Puedes cancelar en cualquier momento.');
+      ? (isEn ? `Annual plan — ${p}/yr. Your Business access activates instantly. It renews every year until you cancel; we email you at least 15 days before.` : `Plan anual — ${p}/año. Tu acceso Business se activa al instante. Se renueva cada año hasta que canceles; te avisamos por correo al menos 15 días antes.`)
+      : (isEn ? 'Your YTubViral.com Business subscription activates instantly. It renews every month until you cancel. Cancel anytime.' : 'Tu suscripción a YTubViral.com Business se activa al instante. Se renueva cada mes hasta que canceles. Puedes cancelar en cualquier momento.');
   }
   const yearly = plan === 'yearly';
 
   return yearly
-    ? (isEn ? `Annual plan — ${p}/yr. Your Pro access activates instantly. No surprise renewals.` : `Plan anual — ${p}/año. Tu acceso Pro se activa al instante. Sin renovaciones sorpresa.`)
-    : (isEn ? 'Your YTubViral.com Pro subscription activates instantly. Cancel anytime.' : 'Tu suscripción a YTubViral.com Pro se activa al instante. Puedes cancelar en cualquier momento.');
+    ? (isEn ? `Annual plan — ${p}/yr. Your Pro access activates instantly. It renews every year until you cancel; we email you at least 15 days before.` : `Plan anual — ${p}/año. Tu acceso Pro se activa al instante. Se renueva cada año hasta que canceles; te avisamos por correo al menos 15 días antes.`)
+    : (isEn ? 'Your YTubViral.com Pro subscription activates instantly. It renews every month until you cancel. Cancel anytime.' : 'Tu suscripción a YTubViral.com Pro se activa al instante. Se renueva cada mes hasta que canceles. Puedes cancelar en cualquier momento.');
 }
 
 function getFounderSubmitMessage(plan: 'monthly' | 'yearly', lang: 'es' | 'en', currency: Currency) {

@@ -4,7 +4,7 @@ import { useLang } from '@/components/LangProvider';
 
 export default function LegalPage() {
   const lang = useLang();
-  const t = (es: string, en: string) => lang === 'en' ? en : es;
+  const t = (es: string, en: string) => lang === 'es' ? es : en;
 
   return (
     <div className="min-h-screen grain" style={{ background: 'var(--ink)', color: 'var(--text)' }}>
@@ -73,13 +73,6 @@ export default function LegalPage() {
             ),
           },
           {
-            title: t('Resolución de litigios en línea', 'Online dispute resolution'),
-            body: t(
-              'Conforme al Reglamento (UE) 524/2013, los usuarios residentes en la UE pueden acceder a la plataforma de resolución de litigios en línea de la Comisión Europea en:',
-              'Pursuant to Regulation (EU) 524/2013, users resident in the EU may access the European Commission\'s online dispute resolution platform at:'
-            ),
-          },
-          {
             title: t('Contacto', 'Contact'),
             body: t(
               'Para cualquier consulta legal: legal@ytubviral.com',
@@ -90,17 +83,6 @@ export default function LegalPage() {
           <section key={i} className="space-y-3 pb-8 last:pb-0 [&:not(:last-child)]:shadow-[inset_0_-1px_0_rgba(255,255,255,.05)]">
             <h2 className="font-display font-bold text-lg text-white">{s.title}</h2>
             <p className="text-zinc-400 text-sm leading-relaxed whitespace-pre-line">{s.body}</p>
-            {s.title.includes('litigios') || s.title.includes('dispute') ? (
-              <a
-                href="https://ec.europa.eu/consumers/odr"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-block text-sm font-mono-jb hover:text-zinc-300 transition"
-                style={{ color: 'var(--red)' }}
-              >
-                https://ec.europa.eu/consumers/odr ↗
-              </a>
-            ) : null}
           </section>
         ))}
 

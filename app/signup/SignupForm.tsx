@@ -276,7 +276,9 @@ export default function SignupForm() {
             {t('Al registrarte aceptas nuestros', 'By signing up you agree to our')}{' '}
             <a href="/terms" className="text-zinc-400 hover:text-white transition underline">{translate(lang, 'terms')}</a>{' '}
             {t('y la', 'and our')}{' '}
-            <a href="/privacy" className="text-zinc-400 hover:text-white transition underline">{translate(lang, 'privacy')}</a>.
+            <a href="/privacy" className="text-zinc-400 hover:text-white transition underline">{translate(lang, 'privacy')}</a>.{' '}
+            {t('Te enviaremos consejos y novedades de YTubViral. Si no los quieres, date de baja en cualquier correo o escribe a', 'We will send you YTubViral tips and news. If you do not want them, unsubscribe in any email or write to')}{' '}
+            <a href="mailto:privacy@ytubviral.com" className="text-zinc-400 hover:text-white transition underline">privacy@ytubviral.com</a>.
           </p>
         </div>
 

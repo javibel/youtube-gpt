@@ -186,7 +186,8 @@ export default function PricingSection({ trialEligible = true, lang, accountPlan
         </div>
 
         {PAYMENTS_OPEN && <p className="text-center text-zinc-500 text-[13px] font-mono-jb mt-6">
-          {translate(lang, 'guarantee')} · {translate(lang, 'cancelAnytime')}
+          {translate(lang, 'guarantee')} · {translate(lang, 'cancelAnytime')} ·{' '}
+          <Link href="/withdraw" className="underline">{lang === 'es' ? 'Desistir del contrato aquí' : 'Withdraw from the contract here'}</Link>
         </p>}
 
       </div>

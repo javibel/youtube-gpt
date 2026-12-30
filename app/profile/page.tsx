@@ -334,6 +334,7 @@ function ProfileAccount({ isCurrent, logout }: { isCurrent: () => boolean; logou
               )}
             </div>
           </div>
+          {data?.subscription && isPro && <a href="/withdraw" className="mt-3 inline-block text-[13px] underline" style={{ color: 'var(--yv-text-3)' }}>{t('Desistir del contrato aquí', 'Withdraw from the contract here')}</a>}
           {checkout.waiting && <p role="status">{t('Consultando la sesión de pago original...', 'Checking the original checkout session...')}</p>}
           {(checkout.outcome?.status === 'unconfirmed' || checkout.blocked && checkout.outcome?.status !== 'confirmed') && !checkout.waiting && <p role="alert">{t('Sesión de pago sin confirmar. Puedes volver a intentarlo en unos minutos.', 'Checkout session unconfirmed. You can try again in a few minutes.')} {checkout.pending && t('La solicitud original sigue pendiente.', 'The original request is still pending.')}</p>}
           {checkout.outcome?.status === 'confirmed' && <p role="status">{t('Sesión de Stripe preparada.', 'Stripe session ready.')}</p>}

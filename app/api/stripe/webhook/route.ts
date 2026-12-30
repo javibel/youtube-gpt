@@ -41,6 +41,12 @@ export async function POST(request: Request) {
       case 'customer.subscription.updated':
       case 'customer.subscription.deleted':
         await wait.run(() => reconcileStripeSubscription(event, wait.check));
+        if (event.type === 'checkout.session.completed' && event.data.object.metadata?.userId) {
+          // Best effort: the daily renewals cron repeats it if this one fails.
+          const { userId } = event.data.object.metadata;
+          await import('@/lib/subscription-notices').then(m => m.confirmContractFor(userId))
+            .catch(() => console.error('Contract confirmation deferred'));
+        }
         break;
 
       case 'invoice.payment_succeeded':

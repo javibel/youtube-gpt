@@ -91,7 +91,7 @@ function ChatConversation({ lang, account }: { lang: Lang; account: string }) {
             <div className="flex items-center gap-2">
               <div className="w-2 h-2 rounded-full bg-green-400 flex-shrink-0" />
               <span className="text-sm font-semibold text-white">
-                {t(lang, 'Asistente YTubViral', 'YTubViral Assistant')}
+                {t(lang, 'Asistente con IA de YTubViral', 'YTubViral AI Assistant')}
               </span>
             </div>
             <button
