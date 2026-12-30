@@ -54,6 +54,7 @@ for (const fixture of [
       '@/components/icons': icons, '@/lib/pricing': pricing, '@/lib/checkout-contract': contract,
       '@/components/CurrencyProvider': { useCurrency: () => currency },
       '@/components/PricingCheckout': PricingCheckout,
+      '@/lib/payments': { PAYMENTS_OPEN: true }, '@/components/PlanInterestButton': () => null,
       '@/lib/language': load('lib/language.ts'), '@/lib/i18n': load('lib/i18n/index.ts'),
     };
     deps['@/components/PriceTag'] = view('components/PriceTag.tsx', deps);
@@ -115,7 +116,7 @@ for (const fixture of [
       '@/components/icons': icons, '@/components/Toaster': { toast() {} },
       '@/components/CurrencyProvider': { useCurrency: () => currency },
       '@/lib/pricing': pricing, '@/lib/use-founder-offer': { useFounderOffer: () => active },
-      '@/lib/monetization-funnel-client': { trackWebUpgrade() {} },
+      '@/lib/payments': { PAYMENTS_OPEN: true }, '@/lib/monetization-funnel-client': { trackWebUpgrade() {} },
       '@/lib/hosted-checkout-client': { async requestHostedCheckout(...args) { calls.push(args); return destination; } },
     }, { window });
     const tree = Modal({ lang, onClose() {} });
@@ -128,3 +129,25 @@ for (const fixture of [
     assert.equal(window.location.href, destination);
   });
 }
+
+test('with payments closed no plan can be bought, only the first Pro trial starts', async () => {
+  const contract = load('lib/checkout-contract.ts');
+  const deps = {
+    'react/jsx-runtime': jsx, 'next/link': ({ href, children }) => React.createElement('a', { href }, children),
+    '@/components/icons': icons, '@/lib/pricing': pricing, '@/lib/checkout-contract': contract,
+    '@/components/PriceTag': () => null, '@/lib/payments': { PAYMENTS_OPEN: false },
+    '@/components/PricingCheckout': ({ plan }) => React.createElement('button', { 'data-plan': plan }),
+    '@/components/PlanInterestButton': ({ plan }) => React.createElement('button', { 'data-interest': plan }),
+    '@/lib/language': load('lib/language.ts'), '@/lib/i18n': load('lib/i18n/index.ts'),
+  };
+  const PricingSection = view('components/PricingSection.tsx', deps);
+  const actions = props => {
+    const html = renderToStaticMarkup(React.createElement(PricingSection, { lang: 'es', ...props }));
+    return [...html.matchAll(/data-(?:plan|interest)="\w+"|href="[^"]+"/g)].map(match => match[0].replace(/&amp;/g, '&'));
+  };
+  assert.deepEqual(actions({}), ['href="/signup"', 'href="/signup?plan=monthly&lang=es"', 'href="/signup?plan=business_monthly&lang=es"']);
+  assert.deepEqual(actions({ accountPlan: 'free', trialEligible: true }), ['data-plan="monthly"', 'data-interest="business"']);
+  assert.deepEqual(actions({ accountPlan: 'free', trialEligible: false }), ['data-interest="pro"', 'data-interest="business"']);
+  assert.deepEqual(actions({ accountPlan: 'pro' }), ['data-interest="pro"', 'data-interest="business"']);
+  assert.deepEqual(actions({ accountPlan: 'business' }), []);
+});

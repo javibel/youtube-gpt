@@ -1,6 +1,7 @@
 import { t } from '@/lib/i18n';
 import { randomUUID } from 'node:crypto';
 import { prisma } from '@/lib/prisma';
+import { PAYMENTS_OPEN } from '@/lib/payments';
 import { stripe } from '@/lib/stripe';
 import { FOUNDER_PRICES, PRICES, formatPrice, founderPriceLabel, type Currency } from '@/lib/pricing';
 import { FOUNDER_COUPON_ID, founderSeatsLeft, getProPriceId } from '@/lib/founder-offer';
@@ -141,6 +142,9 @@ export async function checkoutOriginal(owner: Owner, input: unknown, key: string
     if (!user || user.id !== own.userId || user.email !== own.email) return { ok: false, status: 401, error: 'Unauthorized' };
     const alreadySubscribed = (): Outcome => ({ ok: false, status: 409, error: 'already_subscribed' });
     if (paid(user.subscription)) return alreadySubscribed();
+    // Without payments, the only session allowed is the first no-card trial.
+    if (!PAYMENTS_OPEN && (plan.startsWith('business') || user.subscription?.stripePriceId))
+      return { ok: false, status: 423, error: 'payments_closed' };
     const founderPlan = (plan === 'monthly' || plan === 'yearly') && await founderSeatsLeft() > 0 ? plan : null;
     check();
     const selection = Object.freeze({ name: user.name, subscriptionId: user.subscription?.id ?? null,
@@ -213,7 +217,7 @@ export async function checkoutOriginal(owner: Owner, input: unknown, key: string
         subscription_data: { description: getPlanDescription(plan, isEn, currency), metadata: { userId: own.userId, service: 'YTubViral.com', plan: tierPlan },
           ...(trialEligible ? { trial_period_days: 7, trial_settings: { end_behavior: { missing_payment_method: 'cancel' as const } } } : {}) },
         ...(trialEligible ? { payment_method_collection: 'if_required' as const } : {}),
-        custom_text: { submit: { message: trialEligible
+        custom_text: { submit: { message: trialEligible && !PAYMENTS_OPEN ? t(locale, 'tryPro') + ' · ' + t(locale, 'trialFreeEnd') : trialEligible
           ? [t(locale, 'tryPro'), t(locale, 'noCharge'),
             founderPlan && (locale === 'es' || locale === 'en') ? getFounderSubmitMessage(founderPlan, locale, currency)
               : (founderPlan ? t(locale, 'founderPrice') + ' ' : '') +

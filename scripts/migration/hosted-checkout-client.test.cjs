@@ -46,6 +46,7 @@ const client = load('lib/hosted-checkout-client.ts', {}, {
       if(name==='@/components/CurrencyProvider') return {useCurrency:()=> 'eur'};
       if(name==='@/lib/pricing') return load('lib/pricing.ts');
       if(name==='@/lib/hosted-checkout-client') return client;
+      if(name==='@/lib/payments') return {PAYMENTS_OPEN:true};
       if(name==='@/lib/monetization-funnel-client') return {trackWebUpgrade(){}};
       if(name==='@/lib/use-founder-offer') return {useFounderOffer:()=>false};
       throw Error('Unexpected dependency '+name);

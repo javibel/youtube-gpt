@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useLocale } from '@/components/LangProvider';
 import { CrossIcon } from '@/components/icons';
 import { t } from '@/lib/i18n';
+import { PAYMENTS_OPEN } from '@/lib/payments';
 import { hostedCheckoutError, requestHostedCheckout } from '@/lib/hosted-checkout-client';
 import { trackWebUpgrade } from '@/lib/monetization-funnel-client';
 
@@ -63,7 +64,7 @@ export default function TrialOfferCard({ className = '' }: { className?: string 
         className="btn-offset mt-4 px-5 py-3 font-display text-sm disabled:opacity-40">
         {t(locale, busy ? 'signInStripe' : 'tryPro')}
       </button>
-      <p className="mt-3 text-[13px]" style={{ color: 'var(--yv-text-3)' }}>{t(locale, 'noCharge')}</p>
+      <p className="mt-3 text-[13px]" style={{ color: 'var(--yv-text-3)' }}>{t(locale, PAYMENTS_OPEN ? 'noCharge' : 'trialFreeEnd')}</p>
       {error && <p role="alert" className="mt-2 text-sm text-red-300">{error}</p>}
     </aside>
   );

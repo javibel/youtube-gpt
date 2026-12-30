@@ -8,6 +8,7 @@ import { founderSeatsLeft } from '@/lib/founder-offer';
 import PricingSection from '@/components/PricingSection';
 import PricingComparisonTable from '@/components/PricingComparisonTable';
 import PricingFAQ from '@/components/PricingFAQ';
+import { PAYMENTS_OPEN } from '@/lib/payments';
 import { getServerLang } from '@/lib/server-lang';
 import { t } from '@/lib/i18n';
 import { localizedMetadata } from '@/lib/i18n/metadata';
@@ -53,8 +54,8 @@ export default async function PricingPage({ searchParams }: {
             url: 'https://ytubviral.com/pricing',
             offers: [
               { '@type': 'Offer', name: 'Free', price: '0', priceCurrency: 'EUR', availability: 'https://schema.org/InStock', url: 'https://ytubviral.com/signup' },
-              { '@type': 'Offer', name: 'Pro', price: '9.99', priceCurrency: 'EUR', availability: 'https://schema.org/InStock', url: 'https://ytubviral.com/signup' },
-              { '@type': 'Offer', name: 'Business', price: '29.99', priceCurrency: 'EUR', availability: 'https://schema.org/InStock', url: 'https://ytubviral.com/signup' },
+              ...(PAYMENTS_OPEN ? [{ '@type': 'Offer', name: 'Pro', price: '9.99', priceCurrency: 'EUR', availability: 'https://schema.org/InStock', url: 'https://ytubviral.com/signup' },
+              { '@type': 'Offer', name: 'Business', price: '29.99', priceCurrency: 'EUR', availability: 'https://schema.org/InStock', url: 'https://ytubviral.com/signup' }] : []),
             ],
           }),
         }}
@@ -69,7 +70,7 @@ export default async function PricingPage({ searchParams }: {
         founderSeats={!accountPlan || accountPlan === 'free' ? founderSeats : 0} />
 
       {/* Trust badges */}
-      <div style={{ background: 'var(--yv-bg-0)' }}>
+      {PAYMENTS_OPEN && <div style={{ background: 'var(--yv-bg-0)' }}>
         <div className="max-w-4xl mx-auto px-6 py-8 grid grid-cols-2 md:grid-cols-4 gap-6 text-center">
           {([
             { Icon: LockIcon, label: 'securePayment' },
@@ -85,7 +86,7 @@ export default async function PricingPage({ searchParams }: {
             </div>
           ))}
         </div>
-      </div>
+      </div>}
 
       <PricingComparisonTable lang={lang} />
       <PricingFAQ lang={lang} />

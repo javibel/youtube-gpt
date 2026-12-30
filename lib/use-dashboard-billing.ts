@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { beginCheckout, checkoutBlocked, checkoutRetryDelay, observeCheckoutOriginal, retainedCheckout, trustedCheckoutOutcome } from '@/lib/profile-checkout-client';
 import type { CheckoutAttempt, CheckoutOutcome, CheckoutPlan } from '@/lib/profile-checkout-client';
 
+import { PAYMENTS_OPEN } from '@/lib/payments';
 import { useSubscriptionSync } from '@/lib/use-subscription-sync';
 import type { SyncSelection } from '@/lib/subscription-sync-client';
 import { useSubscriptionCancellation } from '@/lib/use-subscription-cancellation';
@@ -56,6 +57,7 @@ export function useDashboardBilling(userId: string|undefined, email: string|null
     return flight;
   }
   function handleUpgrade(plan: CheckoutPlan) {
+    if (!PAYMENTS_OPEN) { window.location.href = '/pricing#pricing-pro'; return Promise.resolve(); }
     if (!current() || cancellation.waiting || synchronization.waiting) return Promise.resolve();
     if (scope.flight) return scope.action === 'checkout' && scope.key === plan+':'+lang ? scope.flight : Promise.resolve();
     if (!plans.includes(plan) || !plans.includes(selectedPlan) || (lang !== 'es' && lang !== 'en')) {

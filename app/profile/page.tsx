@@ -11,6 +11,7 @@ import { passwordInputError } from '@/lib/password-change-client';
 import type { PasswordReceipt } from '@/lib/password-change-client';
 import { useSubscriptionDowngrade } from '@/lib/use-subscription-downgrade';
 import { useSubscriptionCancellation } from '@/lib/use-subscription-cancellation';
+import { PAYMENTS_OPEN } from '@/lib/payments';
 import { useProfileCheckout } from '@/lib/use-profile-checkout';
 import type { CheckoutPlan } from '@/lib/profile-checkout-client';
 import { claimConfirmedProfileLanguage } from '@/lib/profile-update-client';
@@ -125,7 +126,10 @@ function ProfileAccount({ isCurrent, logout }: { isCurrent: () => boolean; logou
     password.observe(receipt => passwordConfirmed(receipt, false));
   }
 
-  function handleUpgrade(plan: CheckoutPlan) { checkout.start(plan); }
+  function handleUpgrade(plan: CheckoutPlan) {
+    if (!PAYMENTS_OPEN) window.location.href = '/pricing#pricing-pro';
+    else checkout.start(plan);
+  }
 
   function handleDowngrade() { if(!upgrading&&!cancelling)void downgrade.start(); }
 

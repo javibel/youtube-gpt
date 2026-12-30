@@ -7,6 +7,8 @@ import type { CSSProperties } from 'react';
 import type { PlanType } from '@/lib/plans';
 import { type ValueOfferMoment, signupForPlan, valueOfferPath, VALUE_OFFER_CAMPAIGN, type CheckoutPlan } from '@/lib/checkout-contract';
 import PricingCheckout from '@/components/PricingCheckout';
+import PlanInterestButton from '@/components/PlanInterestButton';
+import { PAYMENTS_OPEN } from '@/lib/payments';
 import { FOUNDER_PRICES, FOUNDER_SEAT_LIMIT, PRICES } from '@/lib/pricing';
 
 export default function PricingSection({ trialEligible = true, lang, accountPlan, checkout, founderSeats = 0, moment, valueOffer = false }: {
@@ -19,6 +21,17 @@ export default function PricingSection({ trialEligible = true, lang, accountPlan
   const actionClass = 'btn-offset w-full px-5 py-3 text-sm font-display block text-center';
   const currentLabel = translate(lang, 'currentPlan');
   function action(plan: CheckoutPlan, label: string, className = actionClass, style?: CSSProperties) {
+    if (!PAYMENTS_OPEN) {
+      if (plan.endsWith('yearly')) return null;
+      const tier = plan === 'monthly' ? 'pro' : 'business';
+      if (accountPlan === 'business') return tier === 'business' ? <p className="text-sm text-center font-display">{currentLabel}</p> : null;
+      if (tier === 'business' && !accountPlan) return <Link href={signupForPlan(plan, lang)} className={className} style={style}>
+        {translate(lang, 'notifyPlan', { plan: 'Business' })}</Link>;
+      if (accountPlan && !(tier === 'pro' && accountPlan === 'free' && trialEligible)) return <>
+        {accountPlan === tier && <p className="mb-3 text-sm text-center font-display">{currentLabel}</p>}
+        <PlanInterestButton plan={tier} locale={lang} className={className} style={style} />
+      </>;
+    }
     if (!accountPlan) return <Link href={valueOffer ? valueOfferPath('/login', lang, moment) : signupForPlan(plan, lang)}
       className={className} style={style}>{label}</Link>;
     if (accountPlan === 'free') return <PricingCheckout plan={plan} lang={legacyLang(lang)} locale={lang} auto={checkout === plan}
@@ -70,7 +83,7 @@ export default function PricingSection({ trialEligible = true, lang, accountPlan
             {translate(lang, 'plansTitle')}
           </h2>
           <p className="text-zinc-400 text-lg mt-4 max-w-xl mx-auto">
-            {translate(lang, 'plansDescription')}
+            {translate(lang, PAYMENTS_OPEN ? 'plansDescription' : 'paymentsSoon')}
           </p>
         </div>
 
@@ -137,7 +150,7 @@ export default function PricingSection({ trialEligible = true, lang, accountPlan
             {action('monthly', translate(lang, trialEligible ? 'tryPro' : 'selectPlan') + ' →')}
             {action('yearly', translate(lang, 'annualPro'), actionClass + ' btn-offset-ghost mt-2')}
             <p className="text-center text-zinc-500 text-xs mt-2">
-              {trialEligible && translate(lang, 'noCharge')}
+              {trialEligible && (PAYMENTS_OPEN || !accountPlan || accountPlan === 'free') && translate(lang, PAYMENTS_OPEN ? 'noCharge' : 'trialFreeEnd')}
             </p>
           </div>
 
@@ -172,9 +185,9 @@ export default function PricingSection({ trialEligible = true, lang, accountPlan
           </div>
         </div>
 
-        <p className="text-center text-zinc-500 text-[13px] font-mono-jb mt-6">
+        {PAYMENTS_OPEN && <p className="text-center text-zinc-500 text-[13px] font-mono-jb mt-6">
           {translate(lang, 'guarantee')} · {translate(lang, 'cancelAnytime')}
-        </p>
+        </p>}
 
       </div>
     </section>

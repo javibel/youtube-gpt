@@ -1,14 +1,16 @@
 import type { Lang } from '@/lib/language';
 import { t } from '@/lib/i18n';
+import { PAYMENTS_OPEN } from '@/lib/payments';
 
 const questions = [
   ['faqTrialQ', 'faqTrialA'], ['faqCancelQ', 'faqCancelA'], ['faqRefundQ', 'faqRefundA'],
   ['faqPaymentQ', 'faqPaymentA'], ['faqFreeQ', 'faqFreeA'], ['faqLanguagesQ', 'faqLanguagesA'],
   ['faqLimitsQ', 'faqLimitsA'], ['faqInvoiceQ', 'faqInvoiceA'],
 ] as const;
+const paymentQuestions = ['faqCancelQ', 'faqRefundQ', 'faqPaymentQ', 'faqInvoiceQ'];
 
 export default function PricingFAQ({ lang }: { lang: Lang }) {
-  const items = questions.map(([q, a]) => ({ question: t(lang, q), answer: t(lang, a) }));
+  const items = questions.filter(([q]) => PAYMENTS_OPEN || !paymentQuestions.includes(q)).map(([q, a]) => ({ question: t(lang, q), answer: t(lang, a) }));
   const jsonLd = {
     '@context': 'https://schema.org',
     '@type': 'FAQPage',

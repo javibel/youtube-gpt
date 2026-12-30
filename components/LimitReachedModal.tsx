@@ -9,6 +9,7 @@ import { useCurrency } from '@/components/CurrencyProvider';
 import { FOUNDER_PRICES, PRICES, formatPrice, founderPriceLabel } from '@/lib/pricing';
 import { useFounderOffer } from '@/lib/use-founder-offer';
 import { hostedCheckoutError, requestHostedCheckout } from '@/lib/hosted-checkout-client';
+import { PAYMENTS_OPEN } from '@/lib/payments';
 import { trackWebUpgrade } from '@/lib/monetization-funnel-client';
 
 interface LimitReachedModalProps {
@@ -52,6 +53,7 @@ export default function LimitReachedModal({ onClose, reason = 'limit', lang = 'e
     if (checkoutInFlight.current) return;
     checkoutInFlight.current = true;
     trackWebUpgrade('upgrade_clicked', 'video-tips');
+    if (!PAYMENTS_OPEN && !(isPro && trialEligible)) { window.location.href = '/pricing#pricing-pro'; return; }
     trackWebUpgrade('checkout_requested', 'video-tips');
     setLoading(true);
     try {
@@ -237,6 +239,8 @@ export default function LimitReachedModal({ onClose, reason = 'limit', lang = 'e
               <span className="w-4 h-4 rounded-full border-2 border-transparent animate-spin" style={{ borderTopColor: '#000' }} />
               {t('Redirigiendo…', 'Redirecting…')}
             </span>
+          ) : !PAYMENTS_OPEN ? (
+            translate(locale, isPro && trialEligible ? 'tryPro' : 'pricing')
           ) : isPro ? (
             <span className="inline-flex items-center justify-center gap-2">
               <RocketIcon size={16} />
@@ -253,7 +257,8 @@ export default function LimitReachedModal({ onClose, reason = 'limit', lang = 'e
         </button>
 
         <p className="text-center text-[13px] text-gray-700 mt-3">
-          {t('Cancela cuando quieras · Sin permanencia', 'Cancel anytime · No commitment')}
+          {PAYMENTS_OPEN ? t('Cancela cuando quieras · Sin permanencia', 'Cancel anytime · No commitment')
+            : translate(locale, 'paymentsSoon')}
         </p>
       </div>
     </div>

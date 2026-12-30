@@ -1,5 +1,6 @@
 import type Stripe from 'stripe';
 import { stripe } from '@/lib/stripe';
+import { PAYMENTS_OPEN } from '@/lib/payments';
 import { FOUNDER_PERCENT_OFF, FOUNDER_SEAT_LIMIT, PRICES } from '@/lib/pricing';
 
 export const FOUNDER_COUPON_ID = 'ytv-fundador-50';
@@ -78,6 +79,7 @@ let cache: { seatsLeft: number; expiresAt: number } | undefined;
 let refresh: Promise<number> | undefined;
 
 export async function founderSeatsLeft(): Promise<number> {
+  if (!PAYMENTS_OPEN) return 0;
   if (cache && cache.expiresAt > Date.now()) return cache.seatsLeft;
   refresh ??= ensureFounderCoupon().then(coupon =>
     coupon.valid && Number.isSafeInteger(coupon.times_redeemed) && coupon.times_redeemed >= 0
