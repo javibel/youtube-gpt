@@ -24,7 +24,7 @@ function TopNav({ lang }: { lang: Locale }) {
 
   return (
     <nav className="sticky top-0 z-50 backdrop-blur-xl" style={{ background: 'rgba(12,10,15,0.72)', boxShadow: 'inset 0 -1px 0 rgba(255,255,255,.08), 0 24px 50px -30px rgba(0,0,0,.8)' }}>
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 min-h-16 py-2 flex flex-wrap items-center justify-between gap-2">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 min-h-16 py-2 flex max-[355px]:flex-wrap items-center justify-between gap-2">
         <Link href="/" className="flex items-center gap-1.5 group">
           <svg width="18" height="18" viewBox="7 7 18 18" fill="none">
             <circle cx="16" cy="16" r="8" fill="#e84d5b"/>
