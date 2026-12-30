@@ -5,13 +5,13 @@ import { isLang, LANGUAGES, LANGUAGE_NAMES } from '@/lib/language';
 import { localizedToolRoute, toolPath } from '@/lib/tool-routes';
 import { t } from '@/lib/i18n';
 
-export default function LangToggle({ disabled, reload = true }: { disabled?: boolean; reload?: boolean }) {
+export default function LangToggle({ disabled, reload = true, compact = false }: { disabled?: boolean; reload?: boolean; compact?: boolean }) {
   const lang = useLocale();
   const setLang = useSetLang();
 
   return (
     <select value={lang} disabled={disabled} aria-label={t(lang, 'language')}
-      className="yv-chip max-w-[9rem] bg-zinc-900 px-2 py-1 text-[13px]"
+      className={`yv-chip ${compact ? 'max-w-[5rem] sm:max-w-[9rem]' : 'max-w-[9rem]'} bg-zinc-900 px-2 py-1 text-[13px]`}
       onChange={event => {
         const selected = event.target.value;
         if (!isLang(selected)) return;
