@@ -4,7 +4,7 @@ import { localizedMetadata } from '@/lib/i18n/metadata';
 import LandingContent from '@/components/LandingContent';
 
 export async function generateMetadata(): Promise<Metadata> {
-  return localizedMetadata('/', await getServerLang(), 'landingTitle', 'heroDescription');
+  return localizedMetadata('/', await getServerLang(), 'landingTitle', 'demoIntro');
 }
 
 export default async function LandingPage() {

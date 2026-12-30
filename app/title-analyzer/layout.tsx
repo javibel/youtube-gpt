@@ -49,7 +49,7 @@ const faqLd = {
     {
       '@type': 'Question',
       name: '¿Esta herramienta es gratis?',
-      acceptedAnswer: { '@type': 'Answer', text: 'Sí, totalmente gratis y sin registro. El análisis se hace al instante en tu navegador. Si quieres que la IA genere títulos optimizados por ti, puedes crear una cuenta gratuita con 10 generaciones al mes.' },
+      acceptedAnswer: { '@type': 'Answer', text: 'Sí. Tu navegador calcula la puntuación al instante. Si pides alternativas, enviamos el título a la IA para que proponga tres opciones sin necesidad de crear una cuenta.' },
     },
   ],
 };

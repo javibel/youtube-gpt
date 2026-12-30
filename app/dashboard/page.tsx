@@ -359,6 +359,7 @@ function handleCopy(id: string, out: string) {
                   <input
                     type="text"
                     value={onboardingTopic}
+                    data-clarity-mask="true"
                     onChange={(e) => setOnboardingTopic(e.target.value)}
                     placeholder={t('Ej: cómo edité este vídeo en 1 hora', 'E.g. how I edited this video in 1 hour')}
                     autoFocus

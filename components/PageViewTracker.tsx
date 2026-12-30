@@ -3,7 +3,7 @@
 import { useEffect, useRef } from 'react';
 import { isToolPath } from '@/lib/tool-routes';
 import { usePathname, useSearchParams } from 'next/navigation';
-import { webFunnelEnabled } from '@/lib/monetization-funnel-client';
+import { trackCurrentView, webFunnelEnabled } from '@/lib/monetization-funnel-client';
 
 export default function PageViewTracker() {
   const pathname = usePathname();
@@ -40,7 +40,7 @@ export default function PageViewTracker() {
       }
     }
 
-    fetch('/api/track', {
+    const response = fetch('/api/track', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -48,7 +48,9 @@ export default function PageViewTracker() {
         referrer: document.referrer || undefined,
         ...(funnel ? { funnel } : {}),
       }),
-    }).catch(() => {});
+    });
+    void response.catch(() => {});
+    trackCurrentView(response, pathname);
   }, [pathname, params]);
 
   return null;

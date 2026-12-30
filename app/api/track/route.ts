@@ -87,6 +87,22 @@ export async function POST(req: NextRequest) {
 
     if (body.event !== undefined) {
       try {
+        if (['title_trial_used', 'title_result_shown', 'title_signup_clicked'].includes(body.event)) {
+          const landing = path === '/' && body.source === 'landing';
+          const analyzer = body.source === 'title-analyzer' && typeof path === 'string'
+            && (path === '/title-analyzer' || localizedToolRoute(path)?.slug === 'title-analyzer');
+          if (funnelEnabled() && (landing || analyzer) && req.cookies.get('ytv_consent')?.value === 'accepted'
+              && typeof body.viewId === 'string' && /^c[a-z0-9]{24}$/.test(body.viewId)
+              && await rateLimitRequest(req, 'track-funnel', 60, 1, true)) {
+            // Count each stage on the original view, preserving UTM and internal traffic flags.
+            await prisma.$executeRaw`UPDATE page_views
+              SET funnel_context = COALESCE(funnel_context, '{}'::jsonb) ||
+                jsonb_build_object(${body.event}::text, COALESCE((funnel_context ->> ${body.event}::text)::int, 0) + 1)
+              WHERE id = ${body.viewId} AND path = ${path}
+                AND created_at >= (NOW() AT TIME ZONE 'UTC') - interval '1 hour'`;
+          }
+          return NextResponse.json({ ok: true });
+        }
         if (body.event === 'onboarding_step') {
           const install = extensionInstallAttribution({ source: 'cws_install', ref: body.ref });
           if (funnelEnabled() && install && body.source === 'extension' && typeof body.completed === 'boolean'
@@ -167,12 +183,13 @@ export async function POST(req: NextRequest) {
     // Sintoma: /api/track devolvia 200, el limitador (que SI hace await) escribia su
     // fila, y la visita no se guardaba. ~20h sin registrar una sola visita mientras
     // habia trafico real. Un INSERT tarda milisegundos: no hay nada que ahorrar aqui.
+    let viewId: string | undefined;
     try {
       const install = funnelEnabled() && path === '/extension' ? extensionInstallAttribution(funnel) : undefined;
       const context = !funnelEnabled() ? undefined
         : isToolPath(path) ? toolAttribution(funnel)
         : path === '/pricing' ? pricingAttribution(funnel, referrer) : install;
-      await prisma.pageView.create({
+      const view = await prisma.pageView.create({
         select: { id: true },
         data: {
           path,
@@ -185,11 +202,14 @@ export async function POST(req: NextRequest) {
           ...(context ? { funnelContext: { ...context, lang } } : {}),
         },
       });
+      if (funnelEnabled() && (path === '/' || path === '/title-analyzer' || localizedToolRoute(path)?.slug === 'title-analyzer')) {
+        viewId = view?.id;
+      }
     } catch {
       // Una analitica nunca debe romper la navegacion del usuario.
     }
 
-    const res = NextResponse.json({ ok: true });
+    const res = NextResponse.json({ ok: true, viewId });
     if (req.cookies.has(RETIRED_VISITOR_COOKIE)) res.cookies.delete(RETIRED_VISITOR_COOKIE);
     return res;
   } catch {

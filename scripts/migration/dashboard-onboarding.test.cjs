@@ -12,7 +12,8 @@ function harness({storage}={}){
  const readWait=load('lib/client-read-wait.ts',{}, {AbortController,setTimeout(fn,ms){timers.set(++timer,{fn,ms,at:clock+ms});return timer;},clearTimeout(id){timers.delete(id);}});
  const recovery=load('lib/onboarding-generation-recovery.ts',{}, {sessionStorage:storage});
  const entry={exports:{}};
- vm.runInNewContext(compiled,{module:entry,exports:entry.exports,require(name){if(name==='@/lib/client-read-wait')return readWait;if(name==='@/lib/onboarding-generation-recovery')return recovery;assert.equal(name,'react');return hooks;},Date,Number,Object,AbortController,crypto:{randomUUID:()=>state.key || "onboarding-fixture-"+(++keyNumber)},
+ const draft=load('lib/public-title-topic.ts',{}, {sessionStorage:storage});
+ vm.runInNewContext(compiled,{module:entry,exports:entry.exports,require(name){if(name==='@/lib/public-title-topic')return draft;if(name==='@/lib/client-read-wait')return readWait;if(name==='@/lib/onboarding-generation-recovery')return recovery;assert.equal(name,'react');return hooks;},Date,Number,Object,AbortController,crypto:{randomUUID:()=>state.key || "onboarding-fixture-"+(++keyNumber)},
   sessionStorage:storage,navigator:{clipboard:{writeText:async content=>{copies.push(content);if(state.copy)await state.copy();}}},setTimeout(fn,ms){timers.set(++timer,{fn,ms,at:clock+ms});return timer;},clearTimeout(id){timers.delete(id);},
   fetch:async(url,init)=>{assert.ok(['/api/onboarding','/api/generate'].includes(url));if(!init.method)assert.equal(init.cache,'no-store');const request={url,method:init.method||'GET',body:init.body?JSON.parse(init.body):null,rawBody:init.body,headers:init.headers,signal:init.signal,user:state.user};requests.push(request);if(state.send)return state.send(request);if(url==='/api/generate')return reply({content:'Synthetic first titles',truncated:false});if(init.method)state.step=Math.max(state.step,request.body.step);return reply({userId:state.user,step:state.step,name:'Synthetic'});}});
  const runEffects=()=>{while(effects.length)effects.shift()();};
@@ -21,6 +22,16 @@ function harness({storage}={}){
 }
 const results=[];async function test(name,fn){await fn();results.push({name,status:'PASS'});}
 if(require.main===module)(async()=>{
+ await test('signup draft reaches the first authenticated title form once, without generating',async()=>{
+  const rows=new Map(),storage={getItem:k=>rows.get(k),setItem:(k,v)=>rows.set(k,v),removeItem:k=>rows.delete(k)};
+  const draft=load('lib/public-title-topic.ts',{}, {sessionStorage:storage});
+  draft.rememberTitleTopic('Tortilla sin cebolla');
+  const h=harness({storage});h.state.auth='unauthenticated';h.view();assert.equal(rows.size,1);
+  h.state.auth='authenticated';await h.ready();await h.view().advanceOnboarding(1);
+  assert.equal(h.view().onboardingTopic,'Tortilla sin cebolla');assert.equal(rows.size,0);
+  assert.ok(h.requests.every(r=>r.url==='/api/onboarding'&&!JSON.stringify(r).includes('Tortilla')));
+  h.unmount();const other=harness({storage});await other.ready();assert.equal(other.view().onboardingTopic,'');other.unmount();
+ });
  for(const mode of [401,404,503,'network','JSON','missing','other user','fractional','negative','too large','bad name'])await test(mode+' initial read is retryable without inventing step zero',async()=>{const h=harness();h.state.send=async()=>{if(mode==='network')throw Error('private');if(mode==='JSON')return{ok:true,json:async()=>{throw Error('private');}};let data={userId:h.state.user,step:0,name:null};if(mode==='missing')data={};if(mode==='other user')data.userId='other';if(mode==='fractional')data.step=0.5;if(mode==='negative')data.step=-1;if(mode==='too large')data.step=100;if(mode==='bad name')data.name={};return reply(data,typeof mode==='number'?mode:200);};await h.ready();assert.equal(h.view().onboardingStep,null);assert.equal(h.view().onboardingError,true);h.state.send=null;await h.view().retryOnboarding();assert.equal(h.view().onboardingStep,0);assert.equal(h.view().onboardingError,false);h.unmount();});
  await test('step changes only after confirmed acknowledgement; same clicks coalesce and competing step cannot overtake',async()=>{const h=harness();await h.ready();const d=deferred();h.state.send=()=>d.promise;const v=h.view(),one=v.advanceOnboarding(1),two=v.advanceOnboarding(1);assert.equal(h.view().onboardingStep,0);assert.equal(h.view().onboardingBusy,true);assert.equal(await v.advanceOnboarding(4),false);assert.equal(h.requests.length,2);d.resolve(reply({userId:h.state.user,step:1,name:null}));assert.deepEqual(await Promise.all([one,two]),[true,true]);assert.equal(h.view().onboardingStep,1);h.unmount();});
  for(const mode of [503,'JSON','lower step','other user'])await test(mode+' acknowledgement retains step and retries the same absolute target',async()=>{const h=harness();await h.ready();h.state.send=async()=>mode==='JSON'?{ok:true,json:async()=>{throw Error();}}:reply({userId:mode==='other user'?'other':h.state.user,step:mode==='lower step'?0:4,name:null},mode===503?503:200);assert.equal(await h.view().advanceOnboarding(4),false);assert.equal(h.view().onboardingStep,0);assert.equal(h.view().onboardingError,true);h.state.send=null;assert.equal(await h.view().retryOnboarding(),true);assert.equal(h.requests.at(-1).body.step,4);assert.equal(h.view().onboardingStep,4);h.unmount();});

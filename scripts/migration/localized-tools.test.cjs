@@ -33,8 +33,12 @@ const cache = new Map();
 let headers;
 let inputs = [];
 let featureSegment = null;
+const trial = { state: 'idle', events: [], topics: [] };
 const mocks = {
-
+  '@/lib/public-title-client': {
+    rememberTitleTopic: topic => trial.topics.push(topic),
+    trackTitleTrial: (...args) => trial.events.push(args),
+  },
   'next-auth': () => ({ auth: handler => handler }),
   'next-auth/react': { useSession: () => ({ status: 'unauthenticated' }) },
   'next/headers': { headers: async () => headers, cookies: async () => ({ get: () => undefined }) },
@@ -60,7 +64,27 @@ function load(relative) {
     fileName: filename,
     compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS, esModuleInterop: true, target: ts.ScriptTarget.ES2022 },
   });
-  const localRequire = id => id === 'react' && /(?:SeoScoreClient|TitleAnalyzerClient|CtrCalculatorClient|LocalThumbnailPreview)\.tsx$/.test(filename)
+  const localRequire = id => id === 'react' && filename.endsWith('LandingHeroDemo.tsx')
+    ? {
+      ...React,
+      useState: initial => initial === 'idle'
+        ? [trial.state, state => { trial.state = state; }]
+        : React.useState(inputs.length ? inputs.shift() : initial),
+      useEffect: callback => { trial.effects.push(callback); },
+    }
+    : id === 'react/jsx-runtime' && filename.endsWith('LandingHeroDemo.tsx')
+    ? {
+      ...require(id),
+      jsxs(type, props, key) {
+        if (type === 'form') trial.submit = props.onSubmit;
+        return require(id).jsxs(type, props, key);
+      },
+      jsx(type, props, key) {
+        if (type === 'a') trial.click = props.onClick;
+        return require(id).jsx(type, props, key);
+      },
+    }
+    : id === 'react' && /(?:SeoScoreClient|TitleAnalyzerClient|CtrCalculatorClient|LocalThumbnailPreview)\.tsx$/.test(filename)
     ? { ...React, useState: initial => React.useState(inputs.length ? inputs.shift() : initial) }
     : Object.hasOwn(mocks, id) ? mocks[id]
     : id.startsWith('@/') ? load(id.slice(2))
@@ -93,6 +117,8 @@ function request(path) {
 }
 
 function render(element, lang) {
+  trial.effects = [];
+  trial.click = trial.submit = undefined;
   return renderToStaticMarkup(React.createElement(LangProvider, { lang }, element));
 }
 
@@ -202,7 +228,6 @@ test('unsupported locales and tools are rejected and account routes retain their
 });
 
 for (const [tool, values, result] of [
-  ['title-analyzer', ['Cómo preparar un buen café en casa'], '/100'],
   ['ctr-calculator', ['1000', '10'], '1.00%'],
   ['thumbnail-preview', [null, 'blob:local-preview', true], 'blob:local-preview'],
 ]) {
@@ -221,6 +246,85 @@ for (const [tool, values, result] of [
     }
     if (tool === 'thumbnail-preview') assert(block.includes('chromewebstore.google.com'));
   });
+}
+
+for (const lang of langs) {
+  for (const source of ['landing', 'title-analyzer']) {
+    test(`${source} in ${lang}: submit a draft, show three titles, then invite once`, async context => {
+      const { t } = load('lib/i18n');
+      const topic = 'x'.repeat(200);
+      const titles = ['A'.repeat(100), 'B'.repeat(100), 'C'.repeat(100)];
+      const landing = source === 'landing';
+      const utm = { utm_source: 'youtube', utm_content: 'A & B', unrelated: 'private' };
+      const page = landing ? React.createElement(load('components/LandingHeroDemo').default, { lang })
+        : await route.default({ params: { lang, tool: source }, searchParams: utm });
+      function draw(draft = topic) {
+        inputs = [draft];
+        const html = render(page, lang);
+        for (const effect of trial.effects) effect();
+        return html;
+      }
+
+      trial.state = 'idle';
+      trial.topics = [];
+      trial.events = [];
+      const empty = draw('');
+      assert.match(empty, /maxLength="200"[^>]+data-clarity-mask="true"/i);
+      assert(!empty.includes('data-tool-result'));
+      const short = draw('ab');
+      assert(short.includes(t(lang, 'demoInvalid')));
+      const before = draw();
+      assert(before.includes(t(lang, landing ? 'demoShow' : 'demoAlternatives')));
+      assert(!before.includes('data-tool-result') && !trial.click);
+      assert(before.includes('[overflow-wrap:anywhere]'));
+      if (!landing) assert(before.includes('/100') && before.includes('grid-cols-1'));
+
+      const send = async response => {
+        const fetch = context.mock.method(globalThis, 'fetch', async () => response);
+        const old = globalThis.window;
+        globalThis.window = { location: { search: '?' + new URLSearchParams(utm) } };
+        try {
+          await trial.submit({ preventDefault() {} });
+        } finally {
+          if (old === undefined) delete globalThis.window;
+          else globalThis.window = old;
+          fetch.mock.restore();
+        }
+        assert.equal(fetch.mock.callCount(), 1);
+        const [path, request] = fetch.mock.calls[0].arguments;
+        assert.equal(path, '/api/public/titles');
+        assert.equal(request.method, 'POST');
+        assert.equal(request.credentials, 'omit');
+        assert.deepEqual(JSON.parse(request.body), { topic, lang });
+        return draw();
+      };
+      const success = await send(Response.json({ titles }));
+      const start = success.indexOf(`data-tool-result="${source}"`);
+      assert(start > 0);
+      if (!landing) assert(success.indexOf('/100') < start && start < success.indexOf('id="tool-faq"'));
+      const block = success.slice(start, success.indexOf('</aside>', start));
+      assert(titles.every(title => block.includes(title)));
+      assert.equal(block.match(/href="\/signup/g)?.length, 1);
+      assert(block.includes(`href="/signup?lang=${lang}&amp;utm_source=youtube&amp;`));
+      assert(block.includes('utm_content=A+%26+B'));
+      assert(!block.includes('private') && !block.includes(topic));
+      assert.deepEqual(trial.topics, []);
+      trial.click();
+      assert.deepEqual(trial.topics, [topic]);
+      assert.deepEqual(trial.events, ['title_trial_used', 'title_result_shown', 'title_signup_clicked'].map(e => [e, source]));
+
+      for (const [status, message] of [[503, 'demoError'], [200, 'demoError'], [429, 'demoLimit']]) {
+        trial.events = [];
+        const fallback = await send(Response.json({ titles: ['partial'] }, { status }));
+        assert(fallback.includes(t(lang, message)));
+        assert(fallback.includes(t(lang, 'generationExamples')));
+        assert.equal(fallback.match(/<li [^>]*dir="auto"/g)?.length, 3);
+        assert(!trial.click);
+        assert.deepEqual(trial.events, [['title_trial_used', source]]);
+      }
+      trial.state = 'idle';
+    });
+  }
 }
 
 test('campaign survives signup, store, low CTR, niche and full-tool links', async () => {

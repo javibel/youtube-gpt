@@ -19,7 +19,7 @@ export default function LocalizedToolPage({ lang, slug, incoming, children }: {
   return (
     <div className="min-h-screen grain" style={{ background: 'var(--ink)', color: 'var(--text)' }}>
       <PublicNav toolSuffix={suffix} signupHref={`/signup?lang=${lang}&${campaign}`} />
-      <main className="mx-auto max-w-4xl space-y-8 px-6 py-10">
+      <main className="mx-auto max-w-4xl space-y-8 px-6 py-10 [overflow-wrap:anywhere]">
         <header className="space-y-3">
           <h1 className="font-display text-4xl font-bold text-white">{copy.title}</h1>
           <p className="text-sm leading-relaxed" style={{ color: 'var(--yv-text-2)' }}>{copy.description}</p>
@@ -52,8 +52,10 @@ export default function LocalizedToolPage({ lang, slug, incoming, children }: {
           <a className="btn-offset px-5 py-3 text-sm font-bold" href={`${CHROME_STORE}?${campaign}`}>
             {toolText(lang, 'install')}
           </a>
-          <a className="px-2 py-3 text-sm font-bold underline underline-offset-4"
-            href={`/signup?lang=${lang}&${campaign}`}>{t(lang, 'signup')}</a>
+          {slug !== 'title-analyzer' && (
+            <a className="px-2 py-3 text-sm font-bold underline underline-offset-4"
+              href={`/signup?lang=${lang}&${campaign}`}>{t(lang, 'signup')}</a>
+          )}
         </div>
       </main>
     </div>

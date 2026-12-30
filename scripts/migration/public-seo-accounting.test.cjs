@@ -8,13 +8,13 @@ const {harness,entries}=require('./shared-runtime.test.cjs'),{load}=require('./r
 const model='claude-haiku-4-5-20251001',tasks=['public.seo-tip','public.thumbnail-review'];
 const release=require('../../lib/ai/ytubviral-native-release.json');
 const thumbnailCap=release.policies[tasks[1]].budget.maxOutputTokens;
-async function exercise({geo='not_available',minimal=false,stop='end_turn',selectedModel=model,responseModel=selectedModel,extraUsage={},requiredTokens=126,seoTokens=126,fence=null}={}){
+async function exercise({trial=false,geo='not_available',minimal=false,stop='end_turn',selectedModel=model,responseModel=selectedModel,extraUsage={},requiredTokens=126,seoTokens=126,fence=null}={}){
  const h=harness(),runs=new Map(),reservations=new Map(),results=new Map(),calls=[];
  const ownerFile=path.resolve(__dirname,'../../lib/ai/adapters/native-provider-owner.cjs'),entry={exports:{}},nativeRequire=createRequire(ownerFile);
  const fakeFetch=()=>{const fetch=async(url,options)=>{
   const body=JSON.parse(options.body),count=url.endsWith('/count_tokens'),vision=body.messages.some(m=>m.content.some(p=>p.type==='image'));calls.push({count,body});
   const reason=(vision?requiredTokens:seoTokens)>body.max_tokens?'max_tokens':vision?stop:'end_turn';
-  const value=count?{input_tokens:370}:{model:responseModel,stop_reason:reason,content:[{type:'text',text:reason!=='end_turn'?'{"es":"truncated':JSON.stringify({es:'Consejo sintético completo: aumenta el contraste del texto para que destaque en pantallas pequeñas.',en:'Complete synthetic tip: increase text contrast so it stands out on small screens.',...(vision?{rating:'good'}:{})})}],usage:{input_tokens:370,output_tokens:vision?(reason==='max_tokens'?body.max_tokens:requiredTokens):seoTokens,...(minimal?{}:{cache_read_input_tokens:0,cache_creation_input_tokens:0}),service_tier:'standard',inference_geo:geo,...extraUsage}};
+  const value=count?{input_tokens:370}:{model:responseModel,stop_reason:reason,content:[{type:'text',text:reason!=='end_turn'?'{"es":"truncated':JSON.stringify(trial?{titles:['Tortilla de lacuna con cebolla','Cómo preparar la tortilla de lacuna','¿Queda jugosa la tortilla de lacuna?']}:{es:'Consejo sintético completo: aumenta el contraste del texto para que destaque en pantallas pequeñas.',en:'Complete synthetic tip: increase text contrast so it stands out on small screens.',...(vision?{rating:'good'}:{})})}],usage:{input_tokens:370,output_tokens:vision?(reason==='max_tokens'?body.max_tokens:requiredTokens):seoTokens,...(minimal?{}:{cache_read_input_tokens:0,cache_creation_input_tokens:0}),service_tier:'standard',inference_geo:geo,...extraUsage}};
   if(!count&&reason==='end_turn'&&fence)value.content[0].text=fence.leading+'```json'+fence.opening+value.content[0].text+'\n```';
   const response=new Response(JSON.stringify(value),{headers:{'content-type':'application/json'}});Object.defineProperty(response,'url',{value:url});response.nativeClosed=async()=>{};return response;
  };fetch.stop=async()=>({drained:true,uncertain:false});return fetch;};
@@ -46,6 +46,15 @@ async function exercise({geo='not_available',minimal=false,stop='end_turn',selec
  };
  try{
   const e=entries(h);await e.first.installSharedRuntime(h.options);
+  if(trial){
+   const route=load('app/api/public/titles/route.ts',{
+    '@/lib/ai/public-seo-output.cjs':require('../../lib/ai/public-seo-output.cjs'),'@/lib/ai/task-runtime':e.task,
+    '@/utils/prompts':load('utils/prompts.js'),'@/lib/public-title-limit':{reserveTitleTrial:async()=>true},
+   },{AbortSignal});
+   const response=await route.POST(new Request('https://synthetic.invalid/api/public/titles',{
+    method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({topic:'Tortilla de lacuna',lang:'es'})}));
+   return {status:response.status,body:await response.json(),calls,runs:[...runs.values()],results:[...results.values()],budget};
+  }
   const route=load('app/api/youtube/seo-score-url/route.ts',{
   '@/lib/ai/public-seo-output.cjs':require('../../lib/ai/public-seo-output.cjs'),'next/server':{NextResponse:Response},'@/lib/ai/task-runtime':e.task,'@/lib/prisma':{prisma:{$queryRaw:async()=>[{hits:1}]}}},{process:{env:{YOUTUBE_API_KEY:'synthetic-only'}},fetch:async url=>{assert.equal(new URL(url).hostname,'www.googleapis.com');return Response.json({items:[{snippet:{title:'Synthetic educational video',description:'Synthetic description',tags:['synthetic'],thumbnails:{high:{url:'https://synthetic.invalid/thumbnail.jpg'}}},statistics:{viewCount:'100',likeCount:'8',commentCount:'2'},contentDetails:{duration:'PT2M'}}]});}});
   const response=await route.POST(new Request('https://synthetic.invalid/api/youtube/seo-score-url',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({url:'synthetic01'})}));assert.equal(response.status,200);
@@ -80,6 +89,22 @@ for(const requiredTokens of [320,512])test('complete thumbnail beyond old 250-to
 });
 test('contrary geography, different model, unknown fees and missing tokens retain the quoted reservations',async()=>{
  for(const change of [{geo:'us'},{responseModel:'claude-sonnet-4-6'},{extraUsage:{new_billing_metric:1}},{extraUsage:{input_tokens:null}},{stop:'max_tokens',extraUsage:{new_billing_metric:1}}]){const out=await exercise(change);assert(out.runs.every(r=>r.usage.costMicros===null));assert(out.reservations.every(q=>q.state==='uncertain'));assert.equal(out.budget.reserved_micros,7045+250000+thumbnailCap*5);if(change.stop)assert.equal(out.runs.find(r=>r.task_type===tasks[1]).status,'incomplete');}
+});
+
+test('public trial settles usage without retaining the topic or generated content',async()=>{
+ for(const change of [{},{geo:'us'},{seoTokens:210}]){
+  const out=await exercise({trial:true,...change});
+  assert.equal(out.calls.length,2);
+  assert.equal(out.results.length,1);
+  assert.doesNotMatch(JSON.stringify([out.results,out.runs]),/lacuna/);
+  assert.equal(out.results[0].instructionsVersion,'public.title-trial-v1');
+  if(change.geo||change.seoTokens){
+   assert.equal(out.status,503);assert.equal(out.body.titles,undefined);
+  }else{
+   assert.equal(out.status,200);assert.equal(out.body.titles.length,3);
+   assert.equal(out.budget.settled_micros,1000);assert.equal(out.budget.reserved_micros,0);
+  }
+ }
 });
 
 test('active Haiku 4.5 production payloads are byte-identical to c69a0b3c',async()=>{

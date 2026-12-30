@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createClientReadWait } from '@/lib/client-read-wait';
+import { takeTitleTopic } from '@/lib/public-title-topic';
 import { readWelcomeRecovery, storeWelcomeRecovery, clearWelcomeRecovery } from '@/lib/onboarding-generation-recovery';
 
 const initial = () => ({ step: null as number|null, name: '', topic: '', result: null as string|null,
@@ -48,7 +49,9 @@ export function useDashboardOnboarding(userId: string|undefined, email: string|n
         if (!response.ok) throw Error('Onboarding unavailable');
         const data = decode(await waiting.wait(response.json()), userId!, target ?? 0);
         if (!current()) return false;
-        update(v => ({ ...v, ...data })); scope.step=data.step;scope.target = null;
+        const draft = target === null ? takeTitleTopic() : '';
+        const prefill = data.step <= 1 && !scope.operation && !scope.generated ? draft : '';
+        update(v => ({ ...v, ...data, topic: v.topic || prefill })); scope.step=data.step;scope.target = null;
         // Confirmed result + step (or confirmed close) discards only this tab
         // selector, never server work or reservations.
         if ((data.step >= 4 || (data.step >= 2 && scope.generated)) && scope.operation) {

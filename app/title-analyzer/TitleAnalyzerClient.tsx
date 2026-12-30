@@ -1,26 +1,17 @@
 'use client';
 
-import ToolNextStep from '@/components/ToolNextStep';
+import { TitleTrial } from '@/components/LandingHeroDemo';
+import Link from 'next/link';
+import Image from 'next/image';
 import { useState, useMemo } from 'react';
 import { toolCheckLabel } from '@/lib/i18n/tools/check-labels';
 import { toolText } from '@/lib/i18n/tools';
 import { useLocale } from '@/components/LangProvider';
 import PublicNav from '@/components/PublicNav';
-import ExitIntentPopup from '@/components/ExitIntentPopup';
 import FreeToolsCrossLinks from '@/components/FreeToolsCrossLinks';
 import { analyzeTitle as analyze } from '@/lib/title-score';
 
 type Lang = 'es' | 'en';
-
-interface Check {
-  key: string;
-  label: { es: string; en: string };
-  earned: number;
-  weight: number;
-  tip: { es: string; en: string };
-}
-
-
 
 function scoreColor(score: number): string {
   if (score >= 70) return '#22c55e';
@@ -53,7 +44,7 @@ const FAQ = [
   },
   {
     q: { es: '¿Esta herramienta es gratis?', en: 'Is this tool free?' },
-    a: { es: 'Sí, totalmente gratis y sin registro. El análisis se hace al instante en tu navegador. Si quieres que la IA genere títulos optimizados por ti, puedes crear una cuenta gratuita con 10 generaciones al mes.', en: 'Yes, completely free and no signup. The analysis runs instantly in your browser. If you want AI to generate optimized titles for you, you can create a free account with 10 generations per month.' },
+    a: { es: 'Sí. Tu navegador calcula la puntuación al instante. Si pides alternativas, enviamos el título a la IA para que proponga tres opciones sin necesidad de crear una cuenta.', en: 'Yes. Your browser calculates the score instantly. If you request alternatives, we send the title to AI for three suggestions without requiring an account.' },
   },
 ];
 
@@ -92,7 +83,7 @@ export default function TitleAnalyzerClient({ embedded = false }: { embedded?: b
         {/* Input */}
         <div className="mb-6">
           <input
-            type="text"
+            type="text" form={result ? 'title-trial' : undefined} maxLength={200} autoComplete="off" data-clarity-mask="true"
             value={title}
             onChange={e => setTitle(e.target.value)}
             placeholder={toolText(locale, 'titleInput')}
@@ -114,7 +105,7 @@ export default function TitleAnalyzerClient({ embedded = false }: { embedded?: b
 
         {!embedded && !result && (
           <div className="text-center py-16">
-            <div className="mb-4"><img src="/icons/title.webp" alt="" width={56} height={56} className="inline-block object-contain" /></div>
+            <div className="mb-4"><Image src="/icons/title.webp" alt="" width={56} height={56} className="inline-block object-contain" /></div>
             <p className="font-mono-jb text-sm" style={{ color: 'var(--yv-text-2)' }}>
               {t('Escribe un título arriba para analizarlo gratis.', 'Type a title above to analyze it for free.')}
             </p>
@@ -124,7 +115,7 @@ export default function TitleAnalyzerClient({ embedded = false }: { embedded?: b
         {result && (
           <>
             {/* Score + preview */}
-            <div className="grid sm:grid-cols-[auto_1fr] gap-4 mb-6">
+            <div className="grid grid-cols-1 sm:grid-cols-[auto_minmax(0,1fr)] gap-4 mb-6 [overflow-wrap:anywhere]">
               <div
                 className="flex flex-col items-center justify-center px-6 py-5 rounded-xl"
                 style={{ background: scoreBg(result.score), border: `1px solid ${scoreColor(result.score)}33` }}
@@ -140,14 +131,16 @@ export default function TitleAnalyzerClient({ embedded = false }: { embedded?: b
                 </div>
                 <div className="min-w-0">
                   <p className="font-mono-jb text-[11px] mb-1" style={{ color: 'var(--yv-text-4)' }}>{toolText(locale, 'searchPreview')}</p>
-                  <p className="text-white text-sm font-medium leading-snug" style={{ display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
+                  <p data-clarity-mask="true" className="text-white text-sm font-medium leading-snug" style={{ display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
                     {previewTitle || t('(vacío)', '(empty)')}
                   </p>
                 </div>
               </div>
             </div>
 
-            {embedded && <div className="mb-6"><ToolNextStep lang={locale} slug="title-analyzer" /></div>}
+            <div className="mb-6">
+              <TitleTrial key={trimmed} topic={trimmed} lang={locale} source="title-analyzer" />
+            </div>
 
             {/* Checks */}
             <div className="space-y-2 mb-10">
@@ -175,19 +168,6 @@ export default function TitleAnalyzerClient({ embedded = false }: { embedded?: b
                 );
               })}
             </div>
-
-            {/* CTA AI */}
-            {!embedded && <div className="mb-12 p-8 rounded-xl text-center" style={{ background: 'linear-gradient(135deg, rgba(232,77,91,0.06), rgba(0,229,255,0.04))', border: '1px solid rgba(232,77,91,0.2)' }}>
-              <p className="font-display font-bold text-white text-xl mb-2">
-                {t('¿Quieres que la IA escriba títulos de 90+ por ti?', 'Want AI to write 90+ titles for you?')}
-              </p>
-              <p className="font-mono-jb text-sm mb-5" style={{ color: 'var(--yv-text-3)' }}>
-                {t('10 generaciones gratis al mes. Sin tarjeta de crédito.', '10 free generations per month. No credit card required.')}
-              </p>
-              <a href="/signup" className="btn-offset inline-flex px-8 py-3.5 text-sm font-display font-bold">
-                {t('Crear cuenta gratis →', 'Create free account →')}
-              </a>
-            </div>}
           </>
         )}
 
@@ -226,9 +206,9 @@ export default function TitleAnalyzerClient({ embedded = false }: { embedded?: b
                 '¿De dónde salen estos criterios? Analizamos 1.814 títulos reales de YouTube con la API oficial. ',
                 'Where do these criteria come from? We analyzed 1,814 real YouTube titles with the official API. '
               )}
-              <a href="/youtube-title-study" className="underline hover:text-white transition">
+              <Link href="/youtube-title-study" className="underline hover:text-white transition">
                 {t('Ver el estudio completo →', 'See the full study →')}
-              </a>
+              </Link>
             </p>
           </div>
 
@@ -249,8 +229,6 @@ export default function TitleAnalyzerClient({ embedded = false }: { embedded?: b
         </section>
         </>}
       </div>
-
-      {!embedded && <ExitIntentPopup lang={lang} />}
     </div>
   );
 }

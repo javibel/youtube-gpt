@@ -24,7 +24,7 @@ function TopNav({ lang }: { lang: Locale }) {
 
   return (
     <nav className="sticky top-0 z-50 backdrop-blur-xl" style={{ background: 'rgba(12,10,15,0.72)', boxShadow: 'inset 0 -1px 0 rgba(255,255,255,.08), 0 24px 50px -30px rgba(0,0,0,.8)' }}>
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-2">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 min-h-16 py-2 flex flex-wrap items-center justify-between gap-2">
         <Link href="/" className="flex items-center gap-1.5 group">
           <svg width="18" height="18" viewBox="7 7 18 18" fill="none">
             <circle cx="16" cy="16" r="8" fill="#e84d5b"/>
@@ -64,25 +64,21 @@ function Hero({ lang }: { lang: Locale }) {
       <div className="absolute inset-x-0 top-[10%] font-display font-bold text-center select-none pointer-events-none opacity-[0.022] whitespace-nowrap leading-none" style={{ fontSize: 'clamp(110px,28vw,400px)' }}>YTUBVIRAL</div>
 
       <div className="relative max-w-7xl mx-auto px-6 pt-16 pb-20">
-        <h1 className="font-display font-bold text-center leading-[0.95] tracking-tight" style={{ fontSize: 'clamp(44px,7vw,104px)' }}>
+        <h1 className="font-display font-bold text-center leading-[0.95] tracking-tight [overflow-wrap:anywhere]" style={{ fontSize: 'clamp(44px,7vw,104px)' }}>
           <span className="block">{t(lang, 'heroTitle')}</span>
           <span className="block red-underline">{t(lang, 'heroAccent')}</span>
         </h1>
 
         <p className="max-w-2xl mx-auto text-center text-zinc-400 text-lg md:text-xl mt-8 leading-relaxed">
-          {t(lang, 'heroDescription')}
+          {t(lang, 'demoIntro')}
         </p>
 
-        <div className="flex flex-col sm:flex-row gap-4 justify-center mt-10">
-          <Link href="/seo-score" className="btn-offset px-8 py-4 text-[15px] font-display font-bold">
+        <LandingHeroDemo lang={lang} />
+        <div className="flex justify-center mt-6">
+          <Link href="/seo-score" className="btn-offset btn-offset-ghost max-w-full px-6 py-3 text-[15px] font-display font-bold">
             {t(lang, 'seoAction')} →
           </Link>
-          <Link href="/signup" className="btn-offset btn-offset-ghost px-8 py-4 text-[15px] font-display font-bold inline-flex items-center gap-2 justify-center">
-            {t(lang, 'signup')}
-          </Link>
         </div>
-
-        <LandingHeroDemo lang={lang} />
       </div>
     </section>
   );
